@@ -59,4 +59,13 @@ export class HeaderBar {
       await expect(this.userName(username), `Account menu should name ${username}`).toBeVisible();
     });
   }
+
+  /** Logs out through the account menu and waits until the header offers "Sign in" again. */
+  async logOut(): Promise<void> {
+    await test.step('Log out', async () => {
+      await this.accountButton.hover();
+      await this.logOutButton.click();
+      await expect(this.signInLink).toBeVisible();
+    });
+  }
 }

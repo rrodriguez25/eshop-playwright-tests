@@ -1,4 +1,4 @@
-import { claims, expect, test } from '../../fixtures/test';
+import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { addToBag } from '../../helpers/setup/basket';
 import { HeaderBar } from '../../pages/components/header-bar';
 import { ItemPage } from '../../pages/item-page';
@@ -202,5 +202,75 @@ test.describe('Shopping bag', () => {
 
     await expect(cartPage.header.shoppingBagLink).toHaveAccessibleName(`${HeaderBar.TEXTS.shoppingBag}, 100 items`);
     await expect(cartPage.header.shoppingBagLink).toHaveText('99+');
+  });
+
+  test('the cart sends a logged-out visitor to the login page', claims('BSK-AUTHZ-CART-LOGIN', 'ui'), async ({ cartPage, loginPage }) => {
+    await cartPage.goto();
+
+    await loginPage.verifyPageIsOpen();
+  });
+
+  test('a logged-out visitor is offered Log in to purchase, which leads to the login page', claims('BSK-AUTHZ-ADD-LOGGED-OUT', 'ui'), async ({ itemPage, loginPage, catalogItem }) => {
+    await itemPage.goto({ itemId: catalogItem.id });
+    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
+    await expect(itemPage.addToBagButton).toBeHidden();
+
+    await itemPage.logInToPurchaseButton.click();
+
+    await loginPage.verifyPageIsOpen();
+  });
+
+  test("another user's bag doesn't hold what this user added", claims('BSK-AUTHZ-OWN-BAG', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser: _, anotherTestUser, switchUser }) => {
+    await addToBag(itemPage, catalogItem);
+
+    await switchUser(anotherTestUser);
+    await cartPage.goto();
+
+    await expect(cartPage.emptyHeading).toBeVisible();
+  });
+
+  test('the bag keeps its items after logging out and back in', claims('BSK-READ-KEPT-AFTER-LOGOUT', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser, switchUser }) => {
+    await addToBag(itemPage, catalogItem);
+    await itemPage.header.logOut();
+
+    await switchUser(testUser);
+    await cartPage.goto();
+
+    await expect(cartPage.item(catalogItem.name)).toBeVisible();
+  });
+
+  test("a line shows the product's current price after the catalog price changes", claims('BSK-READ-CURRENT-PRICE', 'ui'), async ({ itemPage, cartPage, catalog, catalogItems, testUser: _ }) => {
+    const item = await catalogItems.create({ price: 12.5 });
+    await addToBag(itemPage, item);
+
+    await catalog.updateItem(item.id, { price: 15 });
+    await cartPage.goto();
+
+    await expect(cartPage.itemUnitPrice(item.name)).toHaveText('$15.00');
+  });
+
+  test('the cart still loads when a product in the bag was deleted from the catalog', claims('BSK-READ-DELETED-PRODUCT', 'ui'), async ({ itemPage, cartPage, catalogItems, testUser: _ }) => {
+    const item = await catalogItems.create();
+    await addToBag(itemPage, item);
+    await catalogItems.delete(item);
+
+    // Known bug: once a bagged product is deleted from the catalog, every page hangs for that user.
+    // The navigation is inside too: the hang can surface while loading or while waiting to render.
+    await knownBug('issue-2026-11-30-24324', async () => {
+      await cartPage.goto();
+      await cartPage.verifyPageIsOpen();
+    });
+  });
+
+  test('placing an order empties the bag', claims('BSK-FX-EMPTY-AFTER-ORDER', 'ui'), async ({ itemPage, cartPage, checkoutPage, ordersPage, catalogItem, testUser: _ }) => {
+    await addToBag(itemPage, catalogItem);
+    await checkoutPage.goto();
+    await checkoutPage.verifyPageIsOpen();
+
+    await checkoutPage.placeOrderButton.click();
+    await ordersPage.verifyPageIsOpen();
+    await cartPage.goto();
+
+    await expect(cartPage.emptyHeading).toBeVisible();
   });
 });

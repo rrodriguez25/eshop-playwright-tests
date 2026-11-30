@@ -28,5 +28,15 @@
     "expected": "The login page's stylesheets and scripts load",
     "actual": "404 for /lib/bootstrap/dist/css/bootstrap.min.css, /lib/bootstrap/dist/js/bootstrap.bundle.min.js and /lib/jquery/dist/jquery.slim.min.js",
     "source": "src/Identity.API/Views/Shared/_Layout.cshtml"
+  },
+  "issue-2026-11-30-24324": {
+    "title": "A product deleted from the catalog after a user bagged it makes every page hang for that user",
+    "priority": "high",
+    "status": "open",
+    "module": "basket",
+    "found": "writing",
+    "expected": "Pages, the cart included, still load for that user",
+    "actual": "Every page, / and /cart included, returns 200 and never renders",
+    "source": "src/WebApp/Services/BasketState.cs:138"
   }
 }

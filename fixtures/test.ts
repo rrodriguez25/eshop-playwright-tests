@@ -14,6 +14,8 @@ import { createTestUser, deleteTestUser, type TestUser } from '../helpers/setup/
 import { CartPage } from '../pages/cart-page';
 import { CheckoutPage } from '../pages/checkout-page';
 import { HomePage } from '../pages/home-page';
+import { LoginPage } from '../pages/login-page';
+import { OrdersPage } from '../pages/orders-page';
 import { ItemPage } from '../pages/item-page';
 import { apiServiceFixture, pageFixture } from './factory';
 
@@ -29,11 +31,17 @@ type TestFixtures = {
   itemPage: ItemPage;
   cartPage: CartPage;
   checkoutPage: CheckoutPage;
+  loginPage: LoginPage;
+  ordersPage: OrdersPage;
   api: ApiClient;
   /** A uniquely named catalog item created for this test and deleted after it. */
   catalogItem: CreatedCatalogItem;
   /** Creates uniquely named catalog items for this test (`await catalogItems.create({ price: 12.5 })`); all are deleted after it. */
-  catalogItems: { create(overrides?: Partial<NewCatalogItem>): Promise<CreatedCatalogItem> };
+  catalogItems: {
+    create(overrides?: Partial<NewCatalogItem>): Promise<CreatedCatalogItem>;
+    /** Deletes an item now, through the Catalog API; teardown then skips it. */
+    delete(item: CreatedCatalogItem): Promise<void>;
+  };
   /** The static user the browser is logged in as: `test.use({ user: 'alice' })`. None by default. */
   user: StaticUserKey | undefined;
   /**
@@ -41,6 +49,10 @@ type TestFixtures = {
    * For tests that change the basket, orders or profile. Needs the database settings in `.env`.
    */
   testUser: TestUser;
+  /** A second user created for this test, not logged in; deleted after the test. Log in as them with `switchUser`. */
+  anotherTestUser: TestUser;
+  /** Replaces the browser's session with a fresh login as `user`: to become another user, or to log the same user back in. */
+  switchUser: (user: TestUser) => Promise<void>;
 };
 
 type WorkerFixtures = {
@@ -60,6 +72,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   itemPage: pageFixture(ItemPage),
   cartPage: pageFixture(CartPage),
   checkoutPage: pageFixture(CheckoutPage),
+  loginPage: pageFixture(LoginPage),
+  ordersPage: pageFixture(OrdersPage),
   user: [undefined, { option: true }],
   storageState: async ({ user, sessions, staticCredentials, storageState }, use) => {
     await use(user === undefined ? storageState : await sessions.sessionFile(user, staticCredentials(user)));
@@ -76,6 +90,21 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     } finally {
       await deleteTestUser(db.identity, testUser);
     }
+  },
+  anotherTestUser: async ({ db }, use) => {
+    const anotherTestUser = await createTestUser(db.identity, env.userPassword);
+    try {
+      await use(anotherTestUser);
+    } finally {
+      await deleteTestUser(db.identity, anotherTestUser);
+    }
+  },
+  switchUser: async ({ identity, context }, use) => {
+    await use(async (user) => {
+      const session = await identity.logIn(user);
+      await context.clearCookies();
+      await context.addCookies(session.cookies);
+    });
   },
   api: async ({ playwright }, use) => {
     const context = await playwright.request.newContext({
@@ -97,6 +126,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         const item = await createCatalogItem(catalog, overrides);
         created.push(item);
         return item;
+      },
+      delete: async (item) => {
+        await catalog.deleteItem(item.id);
+        created.splice(created.indexOf(item), 1);
       },
     });
     for (const item of created) await catalog.deleteItem(item.id);
