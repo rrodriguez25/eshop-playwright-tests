@@ -333,7 +333,11 @@ export class CheckoutPage extends BasePage {
 - A known eShop bug is logged in `data/bugs.json` first, with
   `pnpm bugs:add --title "…" --priority <high|medium|low> [--module …] [--found <mining|writing>]
   [--expected …] [--actual …] [--source …]`, which prints its id. The test then wraps only the
-  assertion that shows it: `await knownBug('<bug id>', async () => { … })`.
+  steps where the bug shows: `await knownBug('<bug id>', async () => { … })`. Usually that is one
+  assertion, but a bug can surface at a different step depending on the run: an empty 404 makes
+  `goto` throw in a headed browser and leaves a blank page in a headless one, so that wrapper
+  holds the navigation too. Run a new `knownBug` test both headless and `--headed` before
+  committing it.
   - The id is `issue-<year>-<month>-<day>-<5 random digits>`: the date the bug was logged, such as
     `issue-2026-11-25-49350`. `bugs:add` makes it; never write one by hand. Loading `bugs.json`
     rejects any other id. Ids carry no meaning, so put a one-line comment naming the bug above
