@@ -8,9 +8,11 @@ import { env } from '../config/env';
 import { SESSION_DIR } from '../config/paths';
 import { DbClient } from '../db/db-client';
 import { createCatalogItem, type CreatedCatalogItem } from '../helpers/api/catalog';
+import type { NewCatalogItem } from '../api/catalog-api-service';
 import { staticUser, type StaticUserKey } from '../helpers/setup/static-users';
 import { createTestUser, deleteTestUser, type TestUser } from '../helpers/setup/test-users';
 import { CartPage } from '../pages/cart-page';
+import { CheckoutPage } from '../pages/checkout-page';
 import { HomePage } from '../pages/home-page';
 import { ItemPage } from '../pages/item-page';
 import { apiServiceFixture, pageFixture } from './factory';
@@ -26,9 +28,12 @@ type TestFixtures = {
   homePage: HomePage;
   itemPage: ItemPage;
   cartPage: CartPage;
+  checkoutPage: CheckoutPage;
   api: ApiClient;
   /** A uniquely named catalog item created for this test and deleted after it. */
   catalogItem: CreatedCatalogItem;
+  /** Creates uniquely named catalog items for this test (`await catalogItems.create({ price: 12.5 })`); all are deleted after it. */
+  catalogItems: { create(overrides?: Partial<NewCatalogItem>): Promise<CreatedCatalogItem> };
   /** The static user the browser is logged in as: `test.use({ user: 'alice' })`. None by default. */
   user: StaticUserKey | undefined;
   /**
@@ -54,6 +59,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   homePage: pageFixture(HomePage),
   itemPage: pageFixture(ItemPage),
   cartPage: pageFixture(CartPage),
+  checkoutPage: pageFixture(CheckoutPage),
   user: [undefined, { option: true }],
   storageState: async ({ user, sessions, staticCredentials, storageState }, use) => {
     await use(user === undefined ? storageState : await sessions.sessionFile(user, staticCredentials(user)));
@@ -83,6 +89,17 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     const item = await createCatalogItem(catalog);
     await use(item);
     await catalog.deleteItem(item.id);
+  },
+  catalogItems: async ({ catalog }, use) => {
+    const created: CreatedCatalogItem[] = [];
+    await use({
+      create: async (overrides = {}) => {
+        const item = await createCatalogItem(catalog, overrides);
+        created.push(item);
+        return item;
+      },
+    });
+    for (const item of created) await catalog.deleteItem(item.id);
   },
   catalog: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
   ordering: [apiServiceFixture(OrderingApiService, env.orderingApiUrl), { scope: 'worker' }],
