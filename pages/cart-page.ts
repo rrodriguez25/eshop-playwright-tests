@@ -105,7 +105,7 @@ export class CartPage extends BasePage {
     return this.item(productName).locator('.catalog-item-total');
   }
 
-  // Unverified: from CartPage.razor, same condition as item(). Disabled while the quantity is 1.
+  /** Disabled while the quantity is 1. */
   decreaseQuantityButton(productName: string): Locator {
     return this.page
       .getByRole('main')
@@ -119,14 +119,13 @@ export class CartPage extends BasePage {
       .getByRole('spinbutton', { name: `${CartPage.TEXTS.quantityPrefix} ${productName}`, exact: true });
   }
 
-  // Unverified: from CartPage.razor, same condition as item().
   increaseQuantityButton(productName: string): Locator {
     return this.page
       .getByRole('main')
       .getByRole('button', { name: `${CartPage.TEXTS.increaseQuantityPrefix} ${productName}`, exact: true });
   }
 
-  // Unverified: from CartPage.razor, same condition as item(). Shows "Remove"; its accessible name names the product.
+  /** Shows "Remove"; its accessible name names the product. */
   removeButton(productName: string): Locator {
     return this.page.getByRole('main').getByRole('button', {
       name: `${CartPage.TEXTS.removePrefix} ${productName} ${CartPage.TEXTS.removeSuffix}`,

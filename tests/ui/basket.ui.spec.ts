@@ -109,4 +109,98 @@ test.describe('Shopping bag', () => {
 
     await homePage.verifyPageIsOpen();
   });
+
+  test('adding a product already in the bag raises its quantity instead of adding a line', claims('BSK-WRITE-ADD-AGAIN', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser: _ }) => {
+    await addToBag(itemPage, catalogItem, 2);
+
+    await cartPage.goto();
+
+    await expect(cartPage.itemRows).toHaveCount(1);
+    await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('2');
+  });
+
+  test("the increase button raises a line's quantity by 1", claims('BSK-WRITE-INCREASE', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser: _ }) => {
+    await addToBag(itemPage, catalogItem);
+    await cartPage.goto();
+
+    await cartPage.increaseQuantityButton(catalogItem.name).click();
+
+    await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('2');
+  });
+
+  test("the decrease button lowers a line's quantity by 1", claims('BSK-WRITE-DECREASE', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser: _ }) => {
+    await addToBag(itemPage, catalogItem, 2);
+    await cartPage.goto();
+
+    await cartPage.decreaseQuantityButton(catalogItem.name).click();
+
+    await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('1');
+  });
+
+  test('the decrease button is disabled at quantity 1', claims('BSK-VAL-DECREASE-AT-ONE', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser: _ }) => {
+    await addToBag(itemPage, catalogItem);
+
+    await cartPage.goto();
+
+    await expect(cartPage.decreaseQuantityButton(catalogItem.name)).toBeDisabled();
+  });
+
+  test('a typed quantity is kept for the line', claims('BSK-WRITE-TYPED-QUANTITY', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser: _ }) => {
+    await addToBag(itemPage, catalogItem);
+    await cartPage.goto();
+
+    await cartPage.setQuantity(catalogItem.name, 4);
+    await expect(cartPage.summaryQuantity).toHaveText('4');
+    await cartPage.goto();
+
+    await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('4');
+  });
+
+  // `e` is what a user can type into a number box that isn't a number: the box is then empty.
+  for (const typed of ['0', '-3', 'e']) {
+    test(`a typed quantity of "${typed}" becomes 1`, claims('BSK-VAL-TYPED-BELOW-ONE', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser: _ }) => {
+      await addToBag(itemPage, catalogItem, 2);
+      await cartPage.goto();
+      const input = cartPage.quantityInput(catalogItem.name);
+
+      await input.clear();
+      await input.pressSequentially(typed);
+      await input.press('Enter');
+
+      await expect(input).toHaveValue('1');
+      await expect(cartPage.summaryQuantity).toHaveText('1');
+    });
+  }
+
+  test('Remove takes the line out of the bag', claims('BSK-WRITE-REMOVE', 'ui'), async ({ itemPage, cartPage, catalogItems, testUser: _ }) => {
+    const kept = await catalogItems.create();
+    const removed = await catalogItems.create();
+    await addToBag(itemPage, kept);
+    await addToBag(itemPage, removed);
+    await cartPage.goto();
+
+    await cartPage.removeButton(removed.name).click();
+
+    await expect(cartPage.item(removed.name)).toHaveCount(0);
+    await expect(cartPage.item(kept.name)).toBeVisible();
+  });
+
+  test("removing the bag's last line shows the empty bag", claims('BSK-WRITE-REMOVE-LAST', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser: _ }) => {
+    await addToBag(itemPage, catalogItem);
+    await cartPage.goto();
+
+    await cartPage.removeButton(catalogItem.name).click();
+
+    await expect(cartPage.emptyHeading).toBeVisible();
+  });
+
+  test("the header's bag badge shows 99+ above 99 items", claims('BSK-UI-HEADER-OVER-99', 'ui'), async ({ itemPage, cartPage, catalogItem, testUser: _ }) => {
+    await addToBag(itemPage, catalogItem);
+    await cartPage.goto();
+
+    await cartPage.setQuantity(catalogItem.name, 100);
+
+    await expect(cartPage.header.shoppingBagLink).toHaveAccessibleName(`${HeaderBar.TEXTS.shoppingBag}, 100 items`);
+    await expect(cartPage.header.shoppingBagLink).toHaveText('99+');
+  });
 });
