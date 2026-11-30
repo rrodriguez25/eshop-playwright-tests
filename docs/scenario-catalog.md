@@ -50,6 +50,16 @@ pnpm test:tooling                  # the tooling's own tests
 - **`behaviour`** is one sentence, present tense, that a reader can check without opening a test:
   not "Name filter" but "Listing items filtered by name returns only items whose name starts with
   it." If it needs an "and" between two unrelated things, it is two rows.
+- **Write `behaviour` in business terms,** as a user or caller would say it. Never name an HTTP
+  method, a path, a header or code; the endpoint goes in `endpoints`, and implementation detail in
+  `sourceNote`. Name a status only when it's the outcome a caller relies on, in words plus the
+  code:
+
+  | Not | But |
+  | --- | --- |
+  | GET /api/orders returns only the calling user's orders. | A user's order list contains only the orders they placed. |
+  | POST /api/orders with no items returns 400 and creates no order. | An order with no items is refused as invalid (400), and no order is created. |
+  | PUT /api/orders/cancel on a 'Paid' order is refused. | A paid order can't be cancelled; it stays 'Paid'. |
 - **`kind`**: `happy` (the normal path), `error` (eShop refuses or reports a problem), `edge` (a
   boundary: empty, the maximum, unusual input) or `regression` (a bug that came back once).
 - **`source`**: `screen` (read from a page), `business-rule` (a rule in eShop's code),
@@ -86,8 +96,18 @@ layer:
 
 - **List a screen** when the behaviour is seen on that page. The row then owes a UI test.
 - **List an endpoint** when the behaviour is that endpoint's contract, something a caller of the
-  API observes. The row then owes an API test. A page behaviour the web app happens to implement
-  by calling an endpoint does not list it.
+  API observes. The row then owes an API test.
+- **List both** when the rule lives in the endpoint and a page shows its result unchanged: the web
+  app's server calls the API, and the page adds no logic of its own. "A user's order list contains
+  only the orders they placed" is one rule, seen on the orders page and in `GET /api/orders`, so
+  it is one row owing both tests.
+- **Keep separate rows** when the page adds its own logic (its own validation, wording or empty
+  state) or the endpoint does something no page reaches. Checkout's required-field messages and
+  the Ordering API's validator are two rules, so two rows.
+
+The browser itself never calls these APIs; the web app's server does. A request the browser
+sends to a page (Blazor's form posts, such as `POST /cart`) belongs to that page's screen, not to
+an endpoint.
 
 A row may list both, and then owes both. A row naming another module's screen or endpoint is
 allowed, with a warning; usually the row belongs to that module.

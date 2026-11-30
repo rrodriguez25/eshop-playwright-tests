@@ -5,14 +5,14 @@
   "scenarios": [
     {
       "id": "CAT-READ-LIST-PAGINATED",
-      "behaviour": "Listing catalog items returns the first page, page index 0, with a total count and each item's id, name and price.",
+      "behaviour": "The catalog list comes in pages: the first page has a total count and each item's id, name and price.",
       "screens": [],
       "endpoints": ["GET /api/catalog/items"],
       "kind": "happy",
       "source": "existing-test",
       "sourceNote": "tests/api/catalog.api.spec.ts 'returns paginated items with correct shape'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "CAT-READ-FILTER-NAME-PREFIX",
@@ -93,25 +93,25 @@
     },
     {
       "id": "CAT-VAL-ITEM-ID-INVALID",
-      "behaviour": "Getting an item with an id of 0 or less returns 400.",
+      "behaviour": "Asking for an item with an id of 0 or less is refused as invalid (400).",
       "screens": [],
       "endpoints": ["GET /api/catalog/items/{id}"],
       "kind": "error",
       "source": "existing-test",
       "sourceNote": "tests/api/catalog-contract.api.spec.ts; rule in eShop src/Catalog.API/Apis/CatalogApi.cs:222",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "CAT-VAL-ITEM-MISSING",
-      "behaviour": "Getting an item that doesn't exist returns 404.",
+      "behaviour": "Asking for an item that doesn't exist is answered 'not found' (404).",
       "screens": [],
       "endpoints": ["GET /api/catalog/items/{id}"],
       "kind": "error",
       "source": "existing-test",
       "sourceNote": "tests/api/catalog-contract.api.spec.ts 'GET /items/{id} for a missing item returns the documented 404'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "CAT-READ-TYPES",
@@ -148,14 +148,14 @@
     },
     {
       "id": "CAT-VAL-CREATE-NO-NAME",
-      "behaviour": "Creating an item without a name returns 400.",
+      "behaviour": "An item without a name is refused as invalid (400).",
       "screens": [],
       "endpoints": ["POST /api/catalog/items"],
       "kind": "error",
       "source": "existing-test",
       "sourceNote": "tests/api/catalog-contract.api.spec.ts 'POST /items without a name returns the documented 400'. Known eShop bug: returns an undocumented 500.",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "CAT-WRITE-UPDATE-PRICE",
@@ -170,25 +170,25 @@
     },
     {
       "id": "CAT-WRITE-DELETE",
-      "behaviour": "Deleting an item removes it, so getting it afterwards returns 404.",
+      "behaviour": "A deleted item is gone: asking for it afterwards is answered 'not found' (404).",
       "screens": [],
       "endpoints": ["DELETE /api/catalog/items/{id}"],
       "kind": "happy",
       "source": "existing-test",
       "sourceNote": "tests/api/catalog.api.spec.ts 'deleteItem removes the item'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "CAT-VAL-DELETE-MISSING",
-      "behaviour": "Deleting an item that doesn't exist returns 404.",
+      "behaviour": "Deleting an item that doesn't exist is answered 'not found' (404).",
       "screens": [],
       "endpoints": ["DELETE /api/catalog/items/{id}"],
       "kind": "error",
       "source": "existing-test",
       "sourceNote": "tests/api/catalog-contract.api.spec.ts 'DELETE /items/{id} for a missing item returns the documented 404'. 'deleteItem on non-existent id throws' in catalog.api.spec.ts checks only that it fails, so it does not claim this row.",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "CAT-UI-HOME-OPENS",
