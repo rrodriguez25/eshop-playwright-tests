@@ -16,14 +16,14 @@
     },
     {
       "id": "ORD-READ-ORDERS-ROW",
-      "behaviour": "Each order on the orders page shows its number, date, total and status.",
+      "behaviour": "Each order in a user's order list shows its number, date, status and total.",
       "screens": ["webapp:/user/orders"],
-      "endpoints": [],
+      "endpoints": ["GET /api/orders"],
       "kind": "happy",
       "source": "screen",
       "sourceNote": "src/WebApp/Components/Pages/User/Orders.razor:31-56",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-READ-ORDERS-TOTAL",
@@ -38,14 +38,14 @@
     },
     {
       "id": "ORD-READ-ORDERS-OWN",
-      "behaviour": "The orders page lists only the logged-in user's own orders.",
+      "behaviour": "A user's order list contains only the orders they placed.",
       "screens": ["webapp:/user/orders"],
-      "endpoints": [],
+      "endpoints": ["GET /api/orders"],
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Application/Queries/OrderQueries.cs:40 filters by the buyer's identity; src/Ordering.API/Apis/OrdersApi.cs:95 takes it from the caller's token",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-READ-LIST-OWN",
@@ -54,75 +54,75 @@
       "endpoints": ["GET /api/orders"],
       "kind": "happy",
       "source": "business-rule",
-      "sourceNote": "src/Ordering.API/Apis/OrdersApi.cs:93-98; src/Ordering.API/Application/Queries/OrderQueries.cs:37-49; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'GetAllStoredOrdersWorks' (status only)",
-      "status": "active",
-      "lastUpdated": "2026-11-27"
+      "sourceNote": "Retired 2026-11-30: merged into ORD-READ-ORDERS-OWN and ORD-READ-ORDERS-ROW, which now list GET /api/orders (the orders page shows that endpoint's result unchanged). src/Ordering.API/Apis/OrdersApi.cs:93-98; src/Ordering.API/Application/Queries/OrderQueries.cs:37-49; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'GetAllStoredOrdersWorks' (status only)",
+      "status": "retired",
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-READ-LIST-EMPTY",
-      "behaviour": "GET /api/orders returns an empty list for a user who has placed no orders.",
+      "behaviour": "A user who has placed no orders gets an empty order list.",
       "screens": [],
       "endpoints": ["GET /api/orders"],
       "kind": "edge",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Application/Queries/OrderQueries.cs:37-49",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-READ-DETAIL",
-      "behaviour": "GET /api/orders/{orderId} returns the order's status, shipping address, lines (product name, units, unit price) and total.",
+      "behaviour": "An order's details show its status, shipping address, lines (product name, units, unit price) and total.",
       "screens": [],
       "endpoints": ["GET /api/orders/{orderId}"],
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Application/Queries/OrderQueries.cs:6-35; eShop test tests/Ordering.UnitTests/Application/OrdersWebApiTest.cs 'Get_order_success'",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-READ-DETAIL-NOT-FOUND",
-      "behaviour": "GET /api/orders/{orderId} for an order number that doesn't exist returns 404.",
+      "behaviour": "Asking for an order that doesn't exist is answered 'not found' (404).",
       "screens": [],
       "endpoints": ["GET /api/orders/{orderId}"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Apis/OrdersApi.cs:80-91; eShop tests tests/Ordering.FunctionalTests/OrderingApiTests.cs 'GetStoredOrdersWithOrderId' and tests/Ordering.UnitTests/Application/OrdersWebApiTest.cs 'Get_order_fails'; OpenAPI documents 404",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-READ-CARD-TYPES",
-      "behaviour": "GET /api/orders/cardtypes returns the card types Amex, Visa and MasterCard with ids 1, 2 and 3.",
+      "behaviour": "The accepted card types are Amex, Visa and MasterCard, with ids 1, 2 and 3.",
       "screens": [],
       "endpoints": ["GET /api/orders/cardtypes"],
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Infrastructure/OrderingContextSeed.cs:19-24; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'GetAllOrdersCardType' (status only)",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-READ-DRAFT-TOTAL",
-      "behaviour": "POST /api/orders/draft returns one line per product in the given items and a total equal to the sum of quantity times unit price, without creating an order.",
+      "behaviour": "A draft order has one line per product and a total equal to the sum of quantity times unit price, and creates no order.",
       "screens": [],
       "endpoints": ["POST /api/orders/draft"],
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Application/Commands/CreateOrderDraftCommandHandler.cs:10-20 (Order.NewDraft is never saved); eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'CreateOrderDraftSucceeds'",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-READ-DRAFT-SAME-PRODUCT",
-      "behaviour": "POST /api/orders/draft with the same product in two items returns a single line whose units are the sum of both.",
+      "behaviour": "A draft with the same product in two items has a single line for it, with the units of both.",
       "screens": [],
       "endpoints": ["POST /api/orders/draft"],
       "kind": "edge",
       "source": "business-rule",
       "sourceNote": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:71-91; eShop test tests/Ordering.UnitTests/Domain/OrderAggregateTest.cs 'when_add_two_times_on_the_same_item_then_the_total_of_order_should_be_the_sum_of_the_two_items'",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-WRITE-PLACE-ORDER",
@@ -150,12 +150,12 @@
       "id": "ORD-WRITE-PLACE-ORDER-SUBMITTED",
       "behaviour": "A newly placed order starts with status 'Submitted'.",
       "screens": ["webapp:/user/orders"],
-      "endpoints": [],
+      "endpoints": ["POST /api/orders"],
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:57. Seen live 2026-11-27.",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-WRITE-SHIPPING-ADDRESS",
@@ -186,9 +186,9 @@
       "endpoints": ["POST /api/orders"],
       "kind": "happy",
       "source": "business-rule",
-      "sourceNote": "src/Ordering.API/Apis/OrdersApi.cs:118-168; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:129-152; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'AddNewOrder' (status only)",
-      "status": "active",
-      "lastUpdated": "2026-11-27"
+      "sourceNote": "Retired 2026-11-30: merged into ORD-WRITE-PLACE-ORDER-SUBMITTED, which now lists POST /api/orders (checkout places the order through that endpoint). src/Ordering.API/Apis/OrdersApi.cs:118-168; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:129-152; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'AddNewOrder' (status only)",
+      "status": "retired",
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-WRITE-CREATE-SAME-PRODUCT",
@@ -203,25 +203,25 @@
     },
     {
       "id": "ORD-WRITE-CREATE-DUPLICATE-REQUEST",
-      "behaviour": "Posting the same order again with the same x-requestid returns 200 and creates no second order.",
+      "behaviour": "Submitting the same order twice under the same request id creates only one order.",
       "screens": [],
       "endpoints": ["POST /api/orders"],
       "kind": "edge",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:275-279; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:167-170; eShop test tests/Ordering.UnitTests/Application/IdentifiedCommandHandlerTest.cs 'Handler_sends_no_command_when_order_already_exists'",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-WRITE-CANCEL",
-      "behaviour": "PUT /api/orders/cancel on an order that is still 'Submitted' returns 200 and sets its status to 'Cancelled'.",
+      "behaviour": "A submitted order can be cancelled, and its status becomes 'Cancelled'.",
       "screens": [],
       "endpoints": ["PUT /api/orders/cancel"],
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:142-153; src/Ordering.API/Apis/OrdersApi.cs:22-49; eShop test tests/Ordering.UnitTests/Application/OrdersWebApiTest.cs 'Cancel_order_with_requestId_success'. Orders stay 'Submitted' for the grace period (1 minute, src/OrderProcessor/appsettings.json), so a test has that long",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-WRITE-CANCEL-SHOWN",
@@ -236,14 +236,14 @@
     },
     {
       "id": "ORD-WRITE-SHIP",
-      "behaviour": "PUT /api/orders/ship on a 'Paid' order returns 200 and sets its status to 'Shipped'.",
+      "behaviour": "A paid order can be shipped, and its status becomes 'Shipped'.",
       "screens": [],
       "endpoints": ["PUT /api/orders/ship"],
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:130-140; eShop test tests/Ordering.UnitTests/Application/OrdersWebApiTest.cs 'Ship_order_with_requestId_success'",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-WRITE-CANCEL-AGAIN",
@@ -258,168 +258,168 @@
     },
     {
       "id": "ORD-VAL-CANCEL-PAID",
-      "behaviour": "PUT /api/orders/cancel on a 'Paid' order is refused, and the order stays 'Paid'.",
+      "behaviour": "A paid order can't be cancelled; it stays 'Paid'.",
       "screens": [],
       "endpoints": ["PUT /api/orders/cancel"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:144-148. The refusal reaches the caller as 500 'Cancel order failed to process.' (src/Ordering.API/Apis/OrdersApi.cs:43-46, pinned by eShop test tests/Ordering.UnitTests/Application/OrdersWebApiTest.cs 'Cancel_order_returns_problem_when_command_fails'); OpenAPI documents only 200, 400, 401 and 403 for this endpoint",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CANCEL-SHIPPED",
-      "behaviour": "PUT /api/orders/cancel on a 'Shipped' order is refused, and the order stays 'Shipped'.",
+      "behaviour": "A shipped order can't be cancelled; it stays 'Shipped'.",
       "screens": [],
       "endpoints": ["PUT /api/orders/cancel"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:144-148. Refused as 500 (src/Ordering.API/Apis/OrdersApi.cs:43-46); OpenAPI documents only 200, 400, 401 and 403",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-SHIP-NOT-PAID",
-      "behaviour": "PUT /api/orders/ship on an order that isn't 'Paid' (such as one still 'Submitted') is refused, and the order keeps its status.",
+      "behaviour": "An order that isn't paid yet, such as one still 'Submitted', can't be shipped; it keeps its status.",
       "screens": [],
       "endpoints": ["PUT /api/orders/ship"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:132-135. Refused as 500 'Ship order failed to process.' (src/Ordering.API/Apis/OrdersApi.cs:72-75, pinned by eShop test tests/Ordering.UnitTests/Application/OrdersWebApiTest.cs 'Ship_order_returns_problem_when_command_fails'); OpenAPI documents only 200, 400, 401 and 403",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-SHIP-CANCELLED",
-      "behaviour": "PUT /api/orders/ship on a 'Cancelled' order is refused, and the order stays 'Cancelled'.",
+      "behaviour": "A cancelled order can't be shipped; it stays 'Cancelled'.",
       "screens": [],
       "endpoints": ["PUT /api/orders/ship"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:132-135. Refused as 500 (src/Ordering.API/Apis/OrdersApi.cs:72-75); OpenAPI documents only 200, 400, 401 and 403",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CANCEL-NOT-FOUND",
-      "behaviour": "PUT /api/orders/cancel for an order number that doesn't exist is refused.",
+      "behaviour": "Cancelling an order that doesn't exist is refused.",
       "screens": [],
       "endpoints": ["PUT /api/orders/cancel"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:25-29; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'CancelNonExistentOrderFails' pins 500, which the OpenAPI document doesn't list (200, 400, 401, 403)",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-SHIP-NOT-FOUND",
-      "behaviour": "PUT /api/orders/ship for an order number that doesn't exist is refused.",
+      "behaviour": "Shipping an order that doesn't exist is refused.",
       "screens": [],
       "endpoints": ["PUT /api/orders/ship"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Application/Commands/ShipOrderCommandHandler.cs:25-29; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'ShipNonExistentOrderFails' pins 500, which the OpenAPI document doesn't list (200, 400, 401, 403)",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CANCEL-EMPTY-REQUEST-ID",
-      "behaviour": "PUT /api/orders/cancel with an empty x-requestid (all zeros) returns 400 and cancels nothing.",
+      "behaviour": "A cancellation with an empty request id is refused as invalid (400), and nothing is cancelled.",
       "screens": [],
       "endpoints": ["PUT /api/orders/cancel"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Apis/OrdersApi.cs:27-30; eShop tests tests/Ordering.FunctionalTests/OrderingApiTests.cs 'CancelWithEmptyGuidFails' and tests/Ordering.UnitTests/Application/OrdersWebApiTest.cs 'Cancel_order_bad_request'",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-SHIP-EMPTY-REQUEST-ID",
-      "behaviour": "PUT /api/orders/ship with an empty x-requestid (all zeros) returns 400 and ships nothing.",
+      "behaviour": "A shipment with an empty request id is refused as invalid (400), and nothing is shipped.",
       "screens": [],
       "endpoints": ["PUT /api/orders/ship"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Apis/OrdersApi.cs:56-59; eShop tests tests/Ordering.FunctionalTests/OrderingApiTests.cs 'ShipWithEmptyGuidFails' and tests/Ordering.UnitTests/Application/OrdersWebApiTest.cs 'Ship_order_bad_request'",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CREATE-EMPTY-REQUEST-ID",
-      "behaviour": "POST /api/orders with an empty x-requestid (all zeros) returns 400 and creates no order.",
+      "behaviour": "An order submitted with an empty request id is refused as invalid (400), and no order is created.",
       "screens": [],
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Apis/OrdersApi.cs:132-136; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'AddNewEmptyOrder'",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CREATE-NO-ITEMS",
-      "behaviour": "POST /api/orders with no items returns 400 and creates no order.",
+      "behaviour": "An order with no items is refused as invalid (400), and no order is created.",
       "screens": [],
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:14 refuses an order with no items and OpenAPI documents 400, but the validation exception is swallowed (src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:333-336 returns false) and src/Ordering.API/Apis/OrdersApi.cs:157-166 returns 200 whatever the result. eShop's own test 'AddNewOrder' (tests/Ordering.FunctionalTests/OrderingApiTests.cs:136-160) posts an order the validator refuses (no address, expired card, 10-character security number) and expects 200. Not checked live: the Ordering API needs a bearer token, and this suite has no way to get one (api/ordering-api-service.ts).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CREATE-ADDRESS-REQUIRED",
-      "behaviour": "POST /api/orders missing any of street, city, state, country or zip code returns 400 and creates no order.",
+      "behaviour": "An order missing its street, city, state, country or zip code is refused as invalid (400), and no order is created.",
       "screens": [],
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:7-11; same swallowed refusal and 200 as ORD-VAL-CREATE-NO-ITEMS (IdentifiedCommandHandler.cs:333-336, OrdersApi.cs:166). Not checked live (no bearer token).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CREATE-CARD-NUMBER-LENGTH",
-      "behaviour": "POST /api/orders accepts card numbers of 12 and 19 digits and refuses 11 and 20 with 400, creating no order.",
+      "behaviour": "An order's card number must have 12 to 19 digits: 11 or 20 digits are refused as invalid (400), and no order is created.",
       "screens": [],
       "endpoints": ["POST /api/orders"],
       "kind": "edge",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug for the refusals. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:12 (Length(12, 19)); refusals come back 200 as in ORD-VAL-CREATE-NO-ITEMS. Not checked live (no bearer token).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CREATE-CARD-EXPIRED",
-      "behaviour": "POST /api/orders with a card expiration in the past returns 400 and creates no order.",
+      "behaviour": "An order paid with an expired card is refused as invalid (400), and no order is created.",
       "screens": [],
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:14,25-28 (message 'Please specify a valid card expiration date'); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS, and eShop's 'AddNewOrder' test posts a 2023 expiry expecting 200. Not checked live (no bearer token).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CREATE-SECURITY-NUMBER-LENGTH",
-      "behaviour": "POST /api/orders with a card security number that isn't 3 characters returns 400 and creates no order.",
+      "behaviour": "An order whose card security number isn't 3 characters is refused as invalid (400), and no order is created.",
       "screens": [],
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:15 (Length(3)); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS. Not checked live (no bearer token).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CREATE-ZERO-UNITS",
-      "behaviour": "POST /api/orders with an item whose quantity is 0 or less returns 400 and creates no order.",
+      "behaviour": "An order with an item of 0 or fewer units is refused as invalid (400), and no order is created.",
       "screens": [],
       "endpoints": ["POST /api/orders"],
       "kind": "edge",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. src/Ordering.Domain/AggregatesModel/OrderAggregate/OrderItem.cs:225-228 throws 'Invalid number of units' (eShop test tests/Ordering.UnitTests/Domain/OrderAggregateTest.cs 'Invalid_number_of_units'); the exception is swallowed by IdentifiedCommandHandler.cs:333-336 and OrdersApi.cs:166 returns 200. Not checked live (no bearer token).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-VAL-CHECKOUT-EMPTY-BAG",
@@ -522,58 +522,58 @@
     },
     {
       "id": "ORD-AUTHZ-API-TOKEN",
-      "behaviour": "Every Ordering API endpoint returns 401 to a request without a bearer token.",
+      "behaviour": "Every order request from a caller who isn't logged in is refused as unauthenticated (401).",
       "screens": [],
       "endpoints": ["GET /api/orders", "GET /api/orders/{orderId}", "GET /api/orders/cardtypes", "POST /api/orders", "POST /api/orders/draft", "PUT /api/orders/cancel", "PUT /api/orders/ship"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Program.cs:21-22 (RequireAuthorization on the whole group); OpenAPI documents 401 on each. tests/api/ordering.api.spec.ts already checks GET /api/orders and GET /api/orders/cardtypes",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-AUTHZ-DETAIL-OWN",
-      "behaviour": "GET /api/orders/{orderId} for another user's order does not return that order.",
+      "behaviour": "A user can't see another user's order.",
       "screens": [],
       "endpoints": ["GET /api/orders/{orderId}"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. GET /api/orders scopes to the caller (src/Ordering.API/Apis/OrdersApi.cs:95, OrderQueries.cs:40) and OpenAPI documents 403, but GetOrderAsync (OrdersApi.cs:80-91, OrderQueries.cs:6-10) looks the order up by id alone, so any logged-in user would read any order, address included. Not checked live (no bearer token; the web app has no order details page).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-AUTHZ-CANCEL-OWN",
-      "behaviour": "PUT /api/orders/cancel on another user's order is refused, and the order keeps its status.",
+      "behaviour": "A user can't cancel another user's order; it keeps its status.",
       "screens": [],
       "endpoints": ["PUT /api/orders/cancel"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. The handler is for a 'customer [who] executes cancel order' (src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:17-20) and OpenAPI documents 403, but it loads the order by number alone (line 25) with no buyer check. Not checked live (no bearer token).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-AUTHZ-SHIP-ADMIN",
-      "behaviour": "PUT /api/orders/ship from a customer who isn't an administrator is refused with 403, and the order keeps its status.",
+      "behaviour": "Only an administrator can ship an order: a customer is refused as forbidden (403), and the order keeps its status.",
       "screens": [],
       "endpoints": ["PUT /api/orders/ship"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. Shipping is what an 'administrator executes' (src/Ordering.API/Application/Commands/ShipOrderCommandHandler.cs:17-20) and OpenAPI documents 403, but the endpoint needs only a logged-in user (src/Ordering.API/Program.cs:22) and checks no role. eShop's seeded users (alice, bob) are both customers. Not checked live (no bearer token).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-AUTHZ-CREATE-OWN",
-      "behaviour": "POST /api/orders creates the order for the calling user, whatever user id the body carries.",
+      "behaviour": "An order is always placed for the logged-in user, whatever user it names.",
       "screens": [],
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. Every read takes the buyer from the caller's token (src/Ordering.API/Apis/OrdersApi.cs:95), but create uses request.UserId from the body (OrdersApi.cs:141; CreateOrderCommandHandler.cs:132,140), so a caller could place an order in another user's name and empty their bag (OrderStartedIntegrationEvent). Not checked live (no bearer token).",
       "status": "active",
-      "lastUpdated": "2026-11-27"
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "ORD-FX-STATUS-TO-PAID",

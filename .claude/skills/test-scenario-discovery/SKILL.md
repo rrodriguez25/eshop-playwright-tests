@@ -74,13 +74,20 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
      `testUser` stays in orderingdb after the user is deleted). Say so in the report.
    - Never change static users (`data/users.json`) or seeded data to reach a state.
 
-6. **Write the rows.** One checkable sentence each; split a sentence that needs "and" between
-   unrelated things. Choose screens and endpoints by what the row should owe:
+6. **Write the rows.** One checkable sentence each, in business terms as a user or caller would
+   say it, with no HTTP method, path, header or code in it (`docs/scenario-catalog.md`, "A row",
+   has examples). Split a sentence that needs "and" between unrelated things. Choose screens and
+   endpoints by what the row should owe:
    - A screen when the behaviour is seen on that page. Behaviour in the header shows on every
      page: list the module's own screen.
-   - An endpoint only when the behaviour is that endpoint's contract. A page behaviour is not an
-     endpoint's even when the page calls one, and the web app's own form posts (Blazor's
-     `POST /cart` with `_handler`) are the screen, not an API.
+   - An endpoint when the behaviour is that endpoint's contract.
+   - **Both, in one row,** when the rule lives in the endpoint and a page shows its result
+     unchanged. Find which endpoints the web app's server calls (`src/WebApp/Services`, such as
+     `OrderingService.cs`); for each, ask whether its page adds logic of its own. If it doesn't,
+     write one row owing both tests, not a UI row and an API row that say the same thing.
+   - Separate rows when the page adds its own logic (validation, wording, an empty state) or the
+     endpoint does something no page reaches. The web app's own form posts (Blazor's `POST /cart`
+     with `_handler`) are the screen, not an API.
    - Another module's screen or endpoint is allowed when the behaviour is this module's and that is
      the only place it can be seen (stock drops in the Catalog API after an order is paid); the
      check warns.
@@ -124,5 +131,7 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
 | Logging a suspected bug | Write the correct behaviour as a row, evidence in `sourceNote` (step 5) |
 | Writing the row as the buggy behaviour ("returns 500") | Write what eShop should do; the failing test proves the bug |
 | Listing every endpoint a page calls | Only the endpoint whose contract the row is (step 6) |
+| A UI row and an API row saying the same thing | One row listing both, when the page shows the endpoint's result unchanged (step 6) |
+| A `behaviour` that starts "GET /api/orders returns…" | Business terms: "A user's order list contains only the orders they placed." (step 6) |
 | Changing a static user's bag to check something | A throwaway probe with `testUser` (step 5) |
 | Adding `claims()` to tests | Report them; claiming is the test writer's job |
