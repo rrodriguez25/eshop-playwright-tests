@@ -55,7 +55,7 @@ type ApiFixtures = {
 type ApiWorkerFixtures = {
   catalog: CatalogApiService;
   /** Internal: the Ordering API with no token, which `ordering` binds to a user. Specs use `ordering`. */
-  orderingApi: OrderingApiService;
+  _orderingApi: OrderingApiService;
 };
 
 /** eShop's databases. */
@@ -90,14 +90,6 @@ type UserFixtures = {
    * by key, or `loggedInUser` to switch back.
    */
   logInAs: (user: Credentials | StaticUserKey) => Promise<void>;
-  /**
-   * Internal to the API fixtures: access tokens for eShop's APIs, one per user, fetched on first
-   * use and kept for the test; without a user, for the logged-in one. Specs call the API through
-   * its fixture (`ordering`), which sends the token itself.
-   */
-  accessTokens: {
-    ordering(user?: Credentials | StaticUserKey): Promise<string>;
-  };
   /** Internal to `user: 'new'`, shared by `context` and `loggedInUser`. Specs use `loggedInUser`. */
   newUser: TestUser | undefined;
 };
@@ -139,6 +131,21 @@ type OrderLineSpec = { quantity: number } & ({ item: CreatedCatalogItem } | { pr
 /** Two lines whose total (27.00) no single line can make. */
 const DEFAULT_ORDER_LINES: OrderLineSpec[] = [{ price: 12.5, quantity: 1 }, { price: 7.25, quantity: 2 }];
 
+/**
+ * The credentials to call an API as: `who` when given (a user or a static key), otherwise the user
+ * the `user` option logged in.
+ */
+function credentialsFor(who: Credentials | StaticUserKey | undefined, user: StaticUserKey | 'new' | undefined, newUser: TestUser | undefined): Credentials {
+  if (typeof who === 'string') return staticCredentials(who);
+  if (who !== undefined) return who;
+  if (user === undefined) {
+    throw new Error('No one is logged in to call the API as: set test.use({ user }), or use .as(user) or .anonymous()');
+  }
+  if (user !== 'new') return staticCredentials(user);
+  if (!newUser) throw new Error("user is 'new' but no user was created");
+  return newUser;
+}
+
 export const test = base.extend<
   PageFixtures & ApiFixtures & UserFixtures & DataFixtures,
   ApiWorkerFixtures & DbWorkerFixtures & UserWorkerFixtures
@@ -161,10 +168,21 @@ export const test = base.extend<
     await context.dispose();
   },
   catalog: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
-  orderingApi: [apiServiceFixture(OrderingApiService, env.orderingApiUrl), { scope: 'worker', box: true }],
-  ordering: async ({ orderingApi, accessTokens }, use) => {
-    const as = (who?: Credentials | StaticUserKey) => orderingApi.withToken(() => accessTokens.ordering(who));
-    await use(Object.assign(as(), { as, anonymous: () => orderingApi.withToken(undefined) }));
+  _orderingApi: [apiServiceFixture(OrderingApiService, env.orderingApiUrl), { scope: 'worker', box: true }],
+  ordering: async ({ _orderingApi, identity, user, newUser }, use) => {
+    // One token per user, fetched on the first call made as them and kept for the test.
+    const tokens = new Map<string, Promise<string>>();
+    const tokenFor = (who?: Credentials | StaticUserKey): Promise<string> => {
+      const credentials = credentialsFor(who, user, newUser);
+      let token = tokens.get(credentials.username);
+      if (!token) {
+        token = identity.requestAccessToken(credentials, TOKEN_CLIENTS.ordering);
+        tokens.set(credentials.username, token);
+      }
+      return token;
+    };
+    const as = (who?: Credentials | StaticUserKey) => _orderingApi.withToken(() => tokenFor(who));
+    await use(Object.assign(as(), { as, anonymous: () => _orderingApi.withToken(undefined) }));
   },
 
   // Databases
@@ -240,30 +258,6 @@ export const test = base.extend<
       });
     });
   },
-  accessTokens: [async ({ identity, user, newUser }, use) => {
-    const tokens = new Map<string, Promise<string>>();
-    const credentialsOf = (who: Credentials | StaticUserKey | undefined): Credentials => {
-      if (typeof who === 'string') return staticCredentials(who);
-      if (who !== undefined) return who;
-      if (user === undefined) {
-        throw new Error("No one is logged in to call the API as: set test.use({ user }), or use .as(user) or .anonymous()");
-      }
-      if (user !== 'new') return staticCredentials(user);
-      if (!newUser) throw new Error("accessTokens: user is 'new' but no user was created");
-      return newUser;
-    };
-    await use({
-      ordering: (who) => {
-        const credentials = credentialsOf(who);
-        let token = tokens.get(credentials.username);
-        if (!token) {
-          token = identity.requestAccessToken(credentials, TOKEN_CLIENTS.ordering);
-          tokens.set(credentials.username, token);
-        }
-        return token;
-      },
-    });
-  }, { box: true }],
   identity: [async ({ playwright }, use) => {
     await use(new IdentityClient(playwright.request, env.baseUrl));
   }, { scope: 'worker' }],
