@@ -41,11 +41,21 @@ type PageFixtures = {
 /** eShop's APIs. */
 type ApiFixtures = {
   api: ApiClient;
+  /**
+   * The Ordering API, called as the logged-in user: their token is fetched on first use and sent
+   * with every call. `ordering.as(user)` calls it as another user (a created one, a static key, or
+   * `loggedInUser`); `ordering.anonymous()` sends no token.
+   */
+  ordering: OrderingApiService & {
+    as(user: Credentials | StaticUserKey): OrderingApiService;
+    anonymous(): OrderingApiService;
+  };
 };
 
 type ApiWorkerFixtures = {
   catalog: CatalogApiService;
-  ordering: OrderingApiService;
+  /** Internal: the Ordering API with no token, which `ordering` binds to a user. Specs use `ordering`. */
+  orderingApi: OrderingApiService;
 };
 
 /** eShop's databases. */
@@ -81,8 +91,9 @@ type UserFixtures = {
    */
   logInAs: (user: Credentials | StaticUserKey) => Promise<void>;
   /**
-   * Access tokens for eShop's APIs, one per user, fetched on first use and kept for the test.
-   * Without a user, for the user `user` logged in.
+   * Internal to the API fixtures: access tokens for eShop's APIs, one per user, fetched on first
+   * use and kept for the test; without a user, for the logged-in one. Specs call the API through
+   * its fixture (`ordering`), which sends the token itself.
    */
   accessTokens: {
     ordering(user?: Credentials | StaticUserKey): Promise<string>;
@@ -150,7 +161,11 @@ export const test = base.extend<
     await context.dispose();
   },
   catalog: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
-  ordering: [apiServiceFixture(OrderingApiService, env.orderingApiUrl), { scope: 'worker' }],
+  orderingApi: [apiServiceFixture(OrderingApiService, env.orderingApiUrl), { scope: 'worker', box: true }],
+  ordering: async ({ orderingApi, accessTokens }, use) => {
+    const as = (who?: Credentials | StaticUserKey) => orderingApi.withToken(() => accessTokens.ordering(who));
+    await use(Object.assign(as(), { as, anonymous: () => orderingApi.withToken(undefined) }));
+  },
 
   // Databases
   db: [async ({}, use) => {
@@ -225,12 +240,14 @@ export const test = base.extend<
       });
     });
   },
-  accessTokens: async ({ identity, user, newUser }, use) => {
+  accessTokens: [async ({ identity, user, newUser }, use) => {
     const tokens = new Map<string, Promise<string>>();
     const credentialsOf = (who: Credentials | StaticUserKey | undefined): Credentials => {
       if (typeof who === 'string') return staticCredentials(who);
       if (who !== undefined) return who;
-      if (user === undefined) throw new Error("accessTokens: no one is logged in; pass a user or set test.use({ user })");
+      if (user === undefined) {
+        throw new Error("No one is logged in to call the API as: set test.use({ user }), or use .as(user) or .anonymous()");
+      }
       if (user !== 'new') return staticCredentials(user);
       if (!newUser) throw new Error("accessTokens: user is 'new' but no user was created");
       return newUser;
@@ -246,7 +263,7 @@ export const test = base.extend<
         return token;
       },
     });
-  },
+  }, { box: true }],
   identity: [async ({ playwright }, use) => {
     await use(new IdentityClient(playwright.request, env.baseUrl));
   }, { scope: 'worker' }],
@@ -282,7 +299,7 @@ export const test = base.extend<
     const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
     if (errors.length > 0) throw new AggregateError(errors, `catalogItems: ${errors.length} item(s) not deleted`);
   },
-  orders: async ({ ordering, accessTokens, catalogItems, user, newUser }, use) => {
+  orders: async ({ ordering, catalogItems, user, newUser }, use) => {
     // One order at a time: two placed at once for the same buyer couldn't be told apart.
     let queue: Promise<unknown> = Promise.resolve();
     await use({
@@ -297,7 +314,7 @@ export const test = base.extend<
             item: 'item' in line ? line.item : await catalogItems.create(line.price === undefined ? {} : { price: line.price }),
             quantity: line.quantity,
           })));
-          return placeOrder(ordering, await accessTokens.ordering(owner), owner, ordered);
+          return placeOrder(ordering.as(owner), owner, ordered);
         });
         queue = placing.catch(() => undefined);
         return placing;

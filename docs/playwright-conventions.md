@@ -324,11 +324,13 @@ export class CheckoutPage extends BasePage {
   makes one (not logged in, deleted after the test) in any project, with no browser.
   `logInAs(user)` replaces the browser's session with a fresh login; it takes a created user, a
   static key (`'bob'`) or `loggedInUser`, so a UI test can switch users and back.
-- An API that needs a user's token gets it from `accessTokens` (`accessTokens.ordering(user)`,
-  or no argument for the logged-in user): one per user, fetched on first use. Tokens come from
-  the public Swagger UI client eShop's Identity registers for each protected API, which needs no
-  secret (`config/token-clients.ts` names them). Why: the web app's own client needs a secret
-  from eShop's configuration, which the suite never copies.
+- An API that needs a user's token is called through its fixture, bound to the logged-in user:
+  `ordering.getOrders()`. `ordering.as(user)` calls it as another user and
+  `ordering.anonymous()` with no token, so specs never handle tokens. Each user's token is
+  fetched on first use and kept for the test. Tokens come from the public Swagger UI client
+  eShop's Identity registers for each protected API, which needs no secret
+  (`config/token-clients.ts` names them). Why: the web app's own client needs a secret from
+  eShop's configuration, which the suite never copies.
 - Orders a test needs to start with come from `orders.place()`, for a buyer the test owns. eShop
   can't delete orders, so they stay under the deleted buyer; never place one for a static user.
 - A test that must not be logged in leaves `user` unset. In a `describe` that sets it, give those

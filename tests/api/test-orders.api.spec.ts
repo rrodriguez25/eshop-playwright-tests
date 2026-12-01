@@ -1,27 +1,27 @@
 import { expect, test } from '../../fixtures/test';
 
-// Proves the `orders` and `accessTokens` fixtures, not eShop's ordering rows: those are claimed by
-// the ordering specs.
+// Proves the `orders` fixture and the user-bound `ordering` fixture, not eShop's ordering rows:
+// those are claimed by the ordering specs.
 test.describe('Test orders', () => {
   test.describe('for the logged-in new user', () => {
     test.use({ user: 'new' });
 
-    test('are placed through the Ordering API and listed for their buyer', async ({ orders, ordering, accessTokens }) => {
+    test('are placed through the Ordering API and listed for their buyer', async ({ orders, ordering }) => {
       const order = await orders.place();
 
-      const listed = await ordering.getOrders(await accessTokens.ordering());
+      const listed = await ordering.getOrders();
 
       expect(listed.map(summary => summary.orderNumber)).toEqual([order.orderNumber]);
       expect(order.total, '1 × 12.50 + 2 × 7.25').toBe(27);
     });
 
-    test("for another buyer don't show in the logged-in user's orders", async ({ orders, ordering, accessTokens, users }) => {
+    test("for another buyer don't show in the logged-in user's orders", async ({ orders, ordering, users }) => {
       const buyer = await users.create();
 
       const order = await orders.place({ buyer, lines: [{ price: 30, quantity: 3 }] });
 
-      const buyersOrders = await ordering.getOrders(await accessTokens.ordering(buyer));
-      const loggedInUsersOrders = await ordering.getOrders(await accessTokens.ordering());
+      const buyersOrders = await ordering.as(buyer).getOrders();
+      const loggedInUsersOrders = await ordering.getOrders();
       expect(buyersOrders.map(summary => summary.orderNumber)).toEqual([order.orderNumber]);
       expect(loggedInUsersOrders).toEqual([]);
     });
@@ -41,6 +41,12 @@ test.describe('Test orders', () => {
 
     test('are refused, so a shared user never gets orders', async ({ orders }) => {
       await expect(orders.place()).rejects.toThrow(/static user "alice"/);
+    });
+  });
+
+  test.describe('with no one logged in', () => {
+    test('the Ordering API refuses to be called as nobody, naming the ways out', async ({ ordering }) => {
+      await expect(ordering.getOrders()).rejects.toThrow(/No one is logged in.*\.as\(user\) or \.anonymous\(\)/);
     });
   });
 });

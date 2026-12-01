@@ -28,8 +28,9 @@ const CHECKOUT_CARD = {
 } as const;
 
 /**
- * Places an order for `buyer` through the Ordering API, built as the web app's checkout builds it
- * (`src/WebApp/Services/BasketState.cs:78-109`), and returns it.
+ * Places an order for `buyer` through `ordering`, which must be called as the buyer
+ * (`ordering.as(buyer)`). The order is built as the web app's checkout builds it
+ * (`src/WebApp/Services/BasketState.cs:78-109`).
  *
  * The API returns no order number, and 200 even when the order isn't created, so the new order is
  * found by listing the buyer's orders before and after; exactly one must have appeared. Calls for
@@ -43,17 +44,16 @@ const CHECKOUT_CARD = {
  */
 export async function placeOrder(
   ordering: OrderingApiService,
-  token: string,
   buyer: TestUser,
   lines: OrderedLine[],
 ): Promise<PlacedOrder> {
   const summary = lines.map(line => `${line.quantity} × ${line.item.name}`).join(', ');
   return test.step(`Place an order for ${buyer.username}: ${summary}`, async () => {
-    const before = new Set((await ordering.getOrders(token)).map(order => order.orderNumber));
+    const before = new Set((await ordering.getOrders()).map(order => order.orderNumber));
 
-    await ordering.createOrder(token, orderRequest(buyer, lines), randomUUID());
+    await ordering.createOrder(orderRequest(buyer, lines), randomUUID());
 
-    const added = (await ordering.getOrders(token)).filter(order => !before.has(order.orderNumber));
+    const added = (await ordering.getOrders()).filter(order => !before.has(order.orderNumber));
     const [order] = added;
     if (added.length !== 1 || order === undefined) {
       throw new Error(`placeOrder: expected 1 new order for ${buyer.username}, found ${added.length}; ` +
