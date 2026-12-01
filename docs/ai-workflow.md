@@ -100,8 +100,8 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
   `permissions.additionalDirectories` in `.claude/settings.local.json`.
 - Page objects: catalog (`HomePage`), item (`ItemPage`), cart (`CartPage`, mostly Unverified
   until re-mapped with a test user) and the header bar component (`HeaderBar`).
-- Test data: static users (`data/users.json`) for logged-in reads; the `testUser` fixture for
-  tests that change a basket, orders or profile.
+- Test data: static users (`data/users.json`) for logged-in reads; a new user per test (`test.use({ user: 'new' })`, more through `users`)
+  for tests that change a basket, orders or profile.
 - Skills:
   - `mapping-page-objects`, written from mapping the catalog pages, tested on the cart and
     revised. Next: rescope it to "map what the test needs" with the first test-writing work.

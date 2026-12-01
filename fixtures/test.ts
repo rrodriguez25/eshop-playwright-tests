@@ -42,17 +42,27 @@ type TestFixtures = {
     /** Deletes an item now, through the Catalog API; teardown then skips it. */
     delete(item: CreatedCatalogItem): Promise<void>;
   };
-  /** The static user the browser is logged in as: `test.use({ user: 'alice' })`. None by default. */
-  user: StaticUserKey | undefined;
   /**
-   * A user created for this test, with the browser logged in as them; deleted after the test.
-   * For tests that change the basket, orders or profile. Needs the database settings in `.env`.
+   * Who the browser is logged in as when the test starts. None by default.
+   * - A static user: `test.use({ user: 'alice' })`, for tests that only need someone logged in.
+   * - `'new'`: a user created for this test and deleted after it, for tests that change the
+   *   basket, orders or profile. Needs the database settings in `.env`.
    */
-  testUser: TestUser;
-  /** A second user created for this test, not logged in; deleted after the test. Log in as them with `switchUser`. */
-  anotherTestUser: TestUser;
-  /** Replaces the browser's session with a fresh login as `user`: to become another user, or to log the same user back in. */
-  switchUser: (user: TestUser) => Promise<void>;
+  user: StaticUserKey | 'new' | undefined;
+  /** Username and password of the user `user` logged the browser in as. Throws when no one is. */
+  loggedInUser: Credentials;
+  /**
+   * More users for this test, and switching between them. Every user it creates is deleted after
+   * the test. Needs the database settings in `.env` to create users.
+   */
+  users: {
+    /** Creates a user, not logged in. */
+    create(): Promise<TestUser>;
+    /** Replaces the browser's session with a fresh login: another user, a static one by key, or the same user back. */
+    logInAs(user: Credentials | StaticUserKey): Promise<void>;
+  };
+  /** Internal to `user: 'new'`: the user it created. Specs use `loggedInUser`. */
+  newUser: TestUser | undefined;
 };
 
 type WorkerFixtures = {
@@ -75,36 +85,63 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   loginPage: pageFixture(LoginPage),
   ordersPage: pageFixture(OrdersPage),
   user: [undefined, { option: true }],
+  // Static users only: the browser starts from the session this worker saved for them.
   storageState: async ({ user, sessions, staticCredentials, storageState }, use) => {
-    await use(user === undefined ? storageState : await sessions.sessionFile(user, staticCredentials(user)));
+    await use(user === undefined || user === 'new' ? storageState : await sessions.sessionFile(user, staticCredentials(user)));
   },
-  testUser: async ({ user, db, identity, context }, use) => {
-    if (user !== undefined) {
-      throw new Error(`testUser: this test is also logged in as static user "${user}"; use one or the other`);
+  newUser: async ({ user, db }, use) => {
+    if (user !== 'new') {
+      await use(undefined);
+      return;
     }
-    const testUser = await createTestUser(db.identity, env.userPassword);
+    const newUser = await createTestUser(db.identity, env.userPassword);
     try {
-      const session = await identity.logIn(testUser);
-      await context.addCookies(session.cookies);
-      await use(testUser);
+      await use(newUser);
     } finally {
-      await deleteTestUser(db.identity, testUser);
+      await deleteTestUser(db.identity, newUser);
     }
   },
-  anotherTestUser: async ({ db }, use) => {
-    const anotherTestUser = await createTestUser(db.identity, env.userPassword);
+  // A new user exists for one test, so there is no saved session to start from: they are logged
+  // in here, once the browser context exists.
+  context: async ({ context, newUser, identity }, use) => {
+    if (newUser) {
+      const session = await identity.logIn(newUser);
+      await context.addCookies(session.cookies);
+    }
+    await use(context);
+  },
+  loggedInUser: async ({ user, newUser, staticCredentials }, use) => {
+    if (user === undefined) {
+      throw new Error("loggedInUser: no one is logged in; set test.use({ user: 'new' }) or a static user");
+    }
+    if (user !== 'new') {
+      await use(staticCredentials(user));
+      return;
+    }
+    if (!newUser) throw new Error("loggedInUser: user is 'new' but no user was created");
+    await use(newUser);
+  },
+  users: async ({ db, identity, context, staticCredentials }, use) => {
+    const created: TestUser[] = [];
     try {
-      await use(anotherTestUser);
+      await use({
+        create: async () => {
+          const user = await createTestUser(db.identity, env.userPassword);
+          created.push(user);
+          return user;
+        },
+        logInAs: async (user) => {
+          const credentials = typeof user === 'string' ? staticCredentials(user) : user;
+          await base.step(`Log in as ${credentials.username}`, async () => {
+            const session = await identity.logIn(credentials);
+            await context.clearCookies();
+            await context.addCookies(session.cookies);
+          });
+        },
+      });
     } finally {
-      await deleteTestUser(db.identity, anotherTestUser);
+      for (const user of created) await deleteTestUser(db.identity, user);
     }
-  },
-  switchUser: async ({ identity, context }, use) => {
-    await use(async (user) => {
-      const session = await identity.logIn(user);
-      await context.clearCookies();
-      await context.addCookies(session.cookies);
-    });
   },
   api: async ({ playwright }, use) => {
     const context = await playwright.request.newContext({
@@ -137,7 +174,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   catalog: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
   ordering: [apiServiceFixture(OrderingApiService, env.orderingApiUrl), { scope: 'worker' }],
   db: [async ({}, use) => {
-    const client = new DbClient(env.db);
+    // Settings are read on first connect: every UI test depends on `db` through `user: 'new'`.
+    const client = new DbClient(() => env.db);
     await use(client);
     await client.close();
   }, { scope: 'worker' }],

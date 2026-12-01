@@ -61,7 +61,7 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    or edit `data/bugs.json`; the test writer logs it once a test fails.
    - Check a suspect live only when it's cheap and needs no shared state: read-only states in
      the Playwright MCP browser; anything that changes data through a throwaway spec
-     (`tests/ui/zz-mining-probe.spec.ts`) using the `testUser` and API fixtures, which prints what
+     (`tests/ui/zz-mining-probe.spec.ts`) using `test.use({ user: 'new' })` and the API fixtures, which prints what
      it sees, asserts nothing, and is deleted after the run. Pages that stream can hang rather
      than fail: give the probe a long timeout and sample the page over time.
    - Flows driven by background processes take minutes. Read their timing first (OrderProcessor's
@@ -71,7 +71,7 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
      stop: write the row and add "Not checked live: <why>." to `sourceNote`.
    - Record what you saw as "Seen live <YYYY-MM-DD>: <what>." in `sourceNote`.
    - A probe may leave data behind only when a test-owned user owns it (an order placed as
-     `testUser` stays in orderingdb after the user is deleted). Say so in the report.
+     a new user stays in orderingdb after the user is deleted). Say so in the report.
    - Never change static users (`data/users.json`) or seeded data to reach a state.
 
 6. **Write the rows.** One checkable sentence each, in business terms as a user or caller would
@@ -133,5 +133,5 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
 | Listing every endpoint a page calls | Only the endpoint whose contract the row is (step 6) |
 | A UI row and an API row saying the same thing | One row listing both, when the page shows the endpoint's result unchanged (step 6) |
 | A `behaviour` that starts "GET /api/orders returns…" | Business terms: "A user's order list contains only the orders they placed." (step 6) |
-| Changing a static user's bag to check something | A throwaway probe with `testUser` (step 5) |
+| Changing a static user's bag to check something | A throwaway probe with `user: 'new'` (step 5) |
 | Adding `claims()` to tests | Report them; claiming is the test writer's job |

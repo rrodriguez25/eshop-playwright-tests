@@ -39,7 +39,7 @@ tests/  ──►  helpers/  ──►  pages/   api/   auth/   db/  ──►  
 - `auth/` knows how a user logs in, never where the user came from: it takes URLs and credentials
   as arguments and reads no environment variables. Static users come from `data/users.json`;
   users a test creates come from `helpers/setup/`. Specs never import `auth/`; they log in through
-  `test.use({ user: '<key>' })` or a fixture.
+  `test.use({ user: '<key>' | 'new' })` or the `users` fixture.
 
 ### Before the suite
 
@@ -298,11 +298,19 @@ export class CheckoutPage extends BasePage {
 - Never use a static user for a test that changes the basket, orders or profile. Why: that state
   belongs to the user, so parallel tests sharing the user would overwrite each other. Those tests
   create their own user.
-- A test gets its own user from the `testUser` fixture: requesting it creates a `test-user-…`
-  user, logs the browser in as them, and deletes the user after the test. It can't be combined
-  with `test.use({ user })`. The user is written to identitydb (`helpers/setup/test-users.ts`)
-  because eShop's Identity has no registration; this is the direct write §7 allows. Tests using
-  it need the database settings in `.env`.
+- A test gets its own user with `test.use({ user: 'new' })`: each test creates a `test-user-…`
+  user, starts logged in as them, and deletes the user afterwards. The user is written to
+  identitydb (`helpers/setup/test-users.ts`) because eShop's Identity has no registration; this is
+  the direct write §7 allows. Tests that create users need the database settings in `.env`.
+- Only static users' sessions are saved per worker. A new user exists for one test, so they are
+  logged in for that test only.
+- A test that needs the logged-in user's details asks for `loggedInUser`; it is the same user,
+  static or new. A test with more than one user gets the others from `users`:
+  `users.create()` makes one (not logged in, deleted after the test) and `users.logInAs(user)`
+  replaces the browser's session with a fresh login. It takes a created user, a static key
+  (`'bob'`) or `loggedInUser`, so a test can switch users and back.
+- A test that must not be logged in leaves `user` unset. In a `describe` that sets it, give those
+  tests a `describe` of their own.
 - Every user, static or test-owned, logs in with `USER_PASSWORD`. Why: a person can sign in as
   any user the suite made, and a user left behind by a crashed run is still usable.
 - Deleting a test user leaves what other services keep for them: the basket in Redis and orders

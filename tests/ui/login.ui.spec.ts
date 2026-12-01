@@ -23,16 +23,32 @@ test.describe('Logged-in header as bob', () => {
   });
 });
 
-test.describe('Logged-in header as a test user', () => {
-  test('shows the test user in the account menu', async ({ homePage, testUser }) => {
+test.describe('Logged-in header as a new user', () => {
+  test.use({ user: 'new' });
+
+  test('shows the new user in the account menu', async ({ homePage, loggedInUser }) => {
     await homePage.goto();
 
     await homePage.verifyPageIsOpen();
-    await homePage.header.verifyLoggedInAs(testUser.username);
+    await homePage.header.verifyLoggedInAs(loggedInUser.username);
   });
 
-  test('shares the static users password', async ({ testUser, staticCredentials }) => {
-    expect(testUser.password, 'test users log in with USER_PASSWORD, like static users').toBe(staticCredentials('alice').password);
+  test('shares the static users password', async ({ loggedInUser, staticCredentials }) => {
+    expect(loggedInUser.password, 'new users log in with USER_PASSWORD, like static users').toBe(staticCredentials('alice').password);
+  });
+});
+
+test.describe('Switching users', () => {
+  test('logs the browser in as a created user, then as a static user', async ({ homePage, users }) => {
+    const createdUser = await users.create();
+
+    await users.logInAs(createdUser);
+    await homePage.goto();
+    await homePage.header.verifyLoggedInAs(createdUser.username);
+
+    await users.logInAs('bob');
+    await homePage.goto();
+    await homePage.header.verifyLoggedInAs(staticUser('bob').username);
   });
 });
 
