@@ -9,7 +9,9 @@ description: Use when writing UI or API tests for rows of a module's scenario ca
 
 The writer turns approved catalog rows into tests that prove them. Each test checks one
 behaviour, names its row with `claims()`, and would fail if eShop broke that behaviour. Coverage
-comes from those claims; the pull request is where a person reviews them.
+comes from those claims. The writer commits and reports; `playwright-suite` runs it with
+`test-reviewer` until a batch passes review, then pushes it to the module's pull request, where a
+person reviews it.
 
 The rules for every test, page object, fixture and helper are in `docs/playwright-conventions.md`;
 the rules for rows and claims in `docs/scenario-catalog.md`. This skill is the procedure and
@@ -92,9 +94,11 @@ written like any other row.
     helpers they use. A refactor elsewhere, even a good one (reusing a new action in another
     spec), and doc updates beyond what the conventions require go in the report, not the diff.
 
-11. **Report or open the pull request** with: rows per batch and the tests that claim them; bugs
-    logged, with their evidence; rows left unclaimed and why; what was mapped or added and for
-    which test; data the tests leave behind; and the checks run with their counts.
+11. **Commit and report; never push or open a pull request.** That is `playwright-suite`'s job,
+    once `test-reviewer` passes the batch; review findings come back to you to fix. The report
+    has: rows per batch and the tests that claim them; bugs logged, with their evidence; rows
+    left unclaimed and why; what was mapped or added and for which test; data the tests leave
+    behind; and the checks run with their counts.
 
 ## Common mistakes
 
@@ -110,3 +114,4 @@ written like any other row.
 | Logging a bug when the test is wrong | Check the test first, then the row's evidence (step 8) |
 | Refactoring another spec to reuse the new action | Report it; change only what the rows need (step 10) |
 | Running with `--reporter=line` and expecting the known-bugs summary | Run without `--reporter` (step 7) |
+| Pushing the branch or opening the pull request | Commit and report; `playwright-suite` pushes after review (step 11) |

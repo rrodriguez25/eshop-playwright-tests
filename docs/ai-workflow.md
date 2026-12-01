@@ -26,6 +26,7 @@ one human checkpoint: approving which scenarios get tested.
 | `test-writer` | UI and API scenario tests from approved catalog rows, with `claims()`; logs a bug (`pnpm bugs:add`) only when a correct test fails | Written from writing basket's tests and their review; tested by a fresh agent on four ordering rows |
 | `test-data-seeder` | Test data through fixtures and the API, unique names, cleanup, parallel and lock safety | Written from basket's test data and a baseline run; tested by a fresh agent seeding placed orders |
 | `test-reviewer` | Checks a change against the conventions and the rows it claims; runs the tests (`--repeat-each`, flaky triage, known-bug markers) | Planned |
+| `playwright-suite` | Orchestrates a module's test writing: picks the next batch of unclaimed rows, runs `test-writer` (which uses `mapping-page-objects` and `test-data-seeder`), then `test-reviewer`, and sends findings back to the writer until the batch passes review; only then pushes it and opens or updates the module's pull request | Planned, after `test-reviewer` |
 
 Each skill is written from real work, not up front: do the task for real, note where an agent
 stalled, guessed or needed correcting, write the skill to fix exactly that, then check a fresh
@@ -36,10 +37,10 @@ agent gets it right on a second task.
 | Agent | Uses | May |
 | --- | --- | --- |
 | Scenario miner | `test-scenario-discovery` | Read eShop's source and the repo; drive the browser (Playwright MCP); write only `test-tooling/scenarios/<module>.scenarios.json` and throwaway probes |
-| Test writer | `test-writer`, `mapping-page-objects`, `test-data-seeder` | Write in `tests/` and the layers it needs (`pages/`, `fixtures/`, `helpers/`, `api/`); log bugs with `pnpm bugs:add`; run tests |
+| Test writer | `test-writer`, `mapping-page-objects`, `test-data-seeder` | Write in `tests/` and the layers it needs (`pages/`, `fixtures/`, `helpers/`, `api/`); log bugs with `pnpm bugs:add`; run tests; commit. Never push or open a pull request |
 | Data seeder | `test-data-seeder` | Write in `helpers/`, `fixtures/`, `api/` |
 | Reviewer | `test-reviewer` | Read and run tests. No edits. Starts with a fresh context and never sees how the change was written. |
-| `playwright-suite` | Test writer, data seeder and reviewer together | Works from approved catalog rows a module's tests don't claim yet; one batch at a time, each passing review before it's pushed to the module's pull request |
+| `playwright-suite` | `playwright-suite`, which runs the test writer and the reviewer | Works from approved catalog rows a module's tests don't claim yet; one batch at a time, iterating writer and reviewer until the batch passes review. The only agent that pushes and opens or updates the module's pull request |
 
 Agents are built only after the skills they use have been tested.
 
