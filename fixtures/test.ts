@@ -7,7 +7,9 @@ import { SessionStore } from '../auth/session-store';
 import { env } from '../config/env';
 import { SESSION_DIR } from '../config/paths';
 import { DbClient } from '../db/db-client';
+import { TOKEN_CLIENTS } from '../config/token-clients';
 import { createCatalogItem, type CreatedCatalogItem } from '../helpers/api/catalog';
+import { placeOrder, type PlacedOrder } from '../helpers/api/ordering';
 import type { NewCatalogItem } from '../api/catalog-api-service';
 import { staticCredentials, type StaticUserKey } from '../helpers/setup/static-users';
 import { createTestUser, deleteTestUser, type TestUser } from '../helpers/setup/test-users';
@@ -66,14 +68,24 @@ type UserFixtures = {
   /** Username and password of the user `user` logged the browser in as. Throws when no one is. */
   loggedInUser: Credentials;
   /**
-   * More users for this test, and switching between them. Every user it creates is deleted after
-   * the test. Needs the database settings in `.env` to create users.
+   * More users for this test, in any project: no browser needed. Every user it creates is
+   * deleted after the test. Needs the database settings in `.env`.
    */
   users: {
     /** Creates a user, not logged in. */
     create(): Promise<TestUser>;
-    /** Replaces the browser's session with a fresh login: another user, a static one by key, or the same user back. */
-    logInAs(user: Credentials | StaticUserKey): Promise<void>;
+  };
+  /**
+   * Replaces the browser's session with a fresh login: a user from `users.create()`, a static one
+   * by key, or `loggedInUser` to switch back.
+   */
+  logInAs: (user: Credentials | StaticUserKey) => Promise<void>;
+  /**
+   * Access tokens for eShop's APIs, one per user, fetched on first use and kept for the test.
+   * Without a user, for the user `user` logged in.
+   */
+  accessTokens: {
+    ordering(user?: Credentials | StaticUserKey): Promise<string>;
   };
   /** Internal to `user: 'new'`, shared by `context` and `loggedInUser`. Specs use `loggedInUser`. */
   newUser: TestUser | undefined;
@@ -96,7 +108,25 @@ type DataFixtures = {
     /** Deletes an item now, through the Catalog API; teardown then skips it. */
     delete(item: CreatedCatalogItem): Promise<void>;
   };
+  /**
+   * Places orders through the Ordering API: `await orders.place()` for the logged-in new user, or
+   * `orders.place({ buyer, lines: [{ price: 12.5, quantity: 2 }] })`. Each line without an `item`
+   * gets a catalog item of its own from `catalogItems`. Placing an order empties the buyer's bag,
+   * and the order leaves "submitted" by itself about a minute later (see `placeOrder`).
+   *
+   * Nothing is deleted after the test: eShop can't delete orders. Every buyer is a user the test
+   * owns and deletes, so the orders stay in orderingdb under a deleted user no other test sees.
+   */
+  orders: {
+    place(options?: { buyer?: TestUser; lines?: OrderLineSpec[] }): Promise<PlacedOrder>;
+  };
 };
+
+/** One line of an order to place: an existing item, or a price for a new one. */
+type OrderLineSpec = { quantity: number } & ({ item: CreatedCatalogItem } | { price?: number });
+
+/** Two lines whose total (27.00) no single line can make. */
+const DEFAULT_ORDER_LINES: OrderLineSpec[] = [{ price: 12.5, quantity: 1 }, { price: 7.25, quantity: 2 }];
 
 export const test = base.extend<
   PageFixtures & ApiFixtures & UserFixtures & DataFixtures,
@@ -168,7 +198,7 @@ export const test = base.extend<
     if (!newUser) throw new Error("loggedInUser: user is 'new' but no user was created");
     await use(newUser);
   },
-  users: async ({ db, identity, context }, use) => {
+  users: async ({ db }, use) => {
     const created: TestUser[] = [];
     try {
       await use({
@@ -177,14 +207,6 @@ export const test = base.extend<
           created.push(user);
           return user;
         },
-        logInAs: async (user) => {
-          const credentials = typeof user === 'string' ? staticCredentials(user) : user;
-          await base.step(`Log in as ${credentials.username}`, async () => {
-            const session = await identity.logIn(credentials);
-            await context.clearCookies();
-            await context.addCookies(session.cookies);
-          });
-        },
       });
     } finally {
       // Delete every user even when one fails, then report all the failures.
@@ -192,6 +214,38 @@ export const test = base.extend<
       const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
       if (errors.length > 0) throw new AggregateError(errors, `users: ${errors.length} test user(s) not deleted`);
     }
+  },
+  logInAs: async ({ identity, context }, use) => {
+    await use(async (user) => {
+      const credentials = typeof user === 'string' ? staticCredentials(user) : user;
+      await base.step(`Log in as ${credentials.username}`, async () => {
+        const session = await identity.logIn(credentials);
+        await context.clearCookies();
+        await context.addCookies(session.cookies);
+      });
+    });
+  },
+  accessTokens: async ({ identity, user, newUser }, use) => {
+    const tokens = new Map<string, Promise<string>>();
+    const credentialsOf = (who: Credentials | StaticUserKey | undefined): Credentials => {
+      if (typeof who === 'string') return staticCredentials(who);
+      if (who !== undefined) return who;
+      if (user === undefined) throw new Error("accessTokens: no one is logged in; pass a user or set test.use({ user })");
+      if (user !== 'new') return staticCredentials(user);
+      if (!newUser) throw new Error("accessTokens: user is 'new' but no user was created");
+      return newUser;
+    };
+    await use({
+      ordering: (who) => {
+        const credentials = credentialsOf(who);
+        let token = tokens.get(credentials.username);
+        if (!token) {
+          token = identity.requestAccessToken(credentials, TOKEN_CLIENTS.ordering);
+          tokens.set(credentials.username, token);
+        }
+        return token;
+      },
+    });
   },
   identity: [async ({ playwright }, use) => {
     await use(new IdentityClient(playwright.request, env.baseUrl));
@@ -227,6 +281,28 @@ export const test = base.extend<
     const results = await Promise.allSettled(created.map(item => catalog.deleteItem(item.id)));
     const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
     if (errors.length > 0) throw new AggregateError(errors, `catalogItems: ${errors.length} item(s) not deleted`);
+  },
+  orders: async ({ ordering, accessTokens, catalogItems, user, newUser }, use) => {
+    // One order at a time: two placed at once for the same buyer couldn't be told apart.
+    let queue: Promise<unknown> = Promise.resolve();
+    await use({
+      place: ({ buyer, lines = DEFAULT_ORDER_LINES } = {}) => {
+        const placing = queue.then(async () => {
+          const owner = buyer ?? newUser;
+          if (!owner) {
+            throw new Error(`orders.place: needs a buyer the test owns and deletes, not ${user === undefined ? 'no user' : `static user "${user}"`}; ` +
+              "set test.use({ user: 'new' }) or pass { buyer: await users.create() }");
+          }
+          const ordered = await Promise.all(lines.map(async line => ({
+            item: 'item' in line ? line.item : await catalogItems.create(line.price === undefined ? {} : { price: line.price }),
+            quantity: line.quantity,
+          })));
+          return placeOrder(ordering, await accessTokens.ordering(owner), owner, ordered);
+        });
+        queue = placing.catch(() => undefined);
+        return placing;
+      },
+    });
   },
 });
 

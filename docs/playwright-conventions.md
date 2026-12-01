@@ -24,7 +24,7 @@ tests/  ──►  helpers/  ──►  pages/   api/   auth/   db/  ──►  
 | `helpers/` | Reusable steps and utilities, by type (see [Helpers](#helpers)). | Page objects, API services, `db/`, `data/`, other helpers; `helpers/setup/` also `config/env.ts` |
 | `pages/` | Page objects: locators, actions and verifications for one page. Components shared by pages in `pages/components/`. | `@playwright/test`, other page objects and components |
 | `api/` | One typed service class per eShop API, plus generated types. | `APIRequestContext` only |
-| `auth/` | Logging users in to eShop's Identity and holding their sessions. No user data, no SQL. | `@playwright/test` and Node built-ins only |
+| `auth/` | Logging users in to eShop's Identity, getting their API access tokens and holding their sessions. No user data, no SQL. | `@playwright/test` and Node built-ins only |
 | `db/` | Connections, queries, transactions. No eShop table knowledge. | `pg` only |
 | `data/` | Static test data as JSON, such as `users.json`, and `bugs.json`: every known eShop bug, open or fixed, kept here so it's easy to find. No secrets. | Nothing |
 | `fixtures/test.ts` | The `test`, `expect`, `claims` and `knownBug` every spec imports. Only what needs setup, teardown or per-test or per-worker state is a fixture; a plain lookup is a helper function. | Everything above |
@@ -320,10 +320,17 @@ export class CheckoutPage extends BasePage {
 - Only static users' sessions are saved per worker. A new user exists for one test, so they are
   logged in for that test only.
 - A test that needs the logged-in user's details asks for `loggedInUser`; it is the same user,
-  static or new. A test with more than one user gets the others from `users`:
-  `users.create()` makes one (not logged in, deleted after the test) and `users.logInAs(user)`
-  replaces the browser's session with a fresh login. It takes a created user, a static key
-  (`'bob'`) or `loggedInUser`, so a test can switch users and back.
+  static or new. A test with more than one user gets the others from `users.create()`, which
+  makes one (not logged in, deleted after the test) in any project, with no browser.
+  `logInAs(user)` replaces the browser's session with a fresh login; it takes a created user, a
+  static key (`'bob'`) or `loggedInUser`, so a UI test can switch users and back.
+- An API that needs a user's token gets it from `accessTokens` (`accessTokens.ordering(user)`,
+  or no argument for the logged-in user): one per user, fetched on first use. Tokens come from
+  the public Swagger UI client eShop's Identity registers for each protected API, which needs no
+  secret (`config/token-clients.ts` names them). Why: the web app's own client needs a secret
+  from eShop's configuration, which the suite never copies.
+- Orders a test needs to start with come from `orders.place()`, for a buyer the test owns. eShop
+  can't delete orders, so they stay under the deleted buyer; never place one for a static user.
 - A test that must not be logged in leaves `user` unset. In a `describe` that sets it, give those
   tests a `describe` of their own.
 - Every user, static or test-owned, logs in with `USER_PASSWORD`. Why: a person can sign in as
