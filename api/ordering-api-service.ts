@@ -24,7 +24,7 @@ export class OrderingApiService {
     private readonly baseUrl: string,
   ) {}
 
-  /** The token's user's orders, oldest first. */
+  /** The token's user's orders, in no guaranteed order. */
   async getOrders(token: string): Promise<OrderSummary[]> {
     const response = await this.send({ method: 'get', path: '/api/orders' },
       () => this.request.get(`${this.baseUrl}/api/orders`, { params: { 'api-version': API_VERSION }, headers: bearer(token) }));

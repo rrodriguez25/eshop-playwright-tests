@@ -20,8 +20,19 @@ test.describe('Test orders', () => {
 
       const order = await orders.place({ buyer, lines: [{ price: 30, quantity: 3 }] });
 
-      expect((await ordering.getOrders(await accessTokens.ordering(buyer))).map(summary => summary.orderNumber)).toEqual([order.orderNumber]);
-      expect(await ordering.getOrders(await accessTokens.ordering())).toEqual([]);
+      const buyersOrders = await ordering.getOrders(await accessTokens.ordering(buyer));
+      const loggedInUsersOrders = await ordering.getOrders(await accessTokens.ordering());
+      expect(buyersOrders.map(summary => summary.orderNumber)).toEqual([order.orderNumber]);
+      expect(loggedInUsersOrders).toEqual([]);
+    });
+
+    test('use an existing catalog item for a line given one', async ({ orders, catalogItems }) => {
+      const item = await catalogItems.create({ price: 4.5 });
+
+      const order = await orders.place({ lines: [{ item, quantity: 4 }] });
+
+      expect(order.lines).toEqual([{ item, quantity: 4 }]);
+      expect(order.total, '4 × 4.50').toBe(18);
     });
   });
 
