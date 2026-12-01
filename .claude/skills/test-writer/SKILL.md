@@ -1,15 +1,15 @@
 ---
 name: test-writer
-description: Use when writing UI or API tests for rows of a module's scenario catalog (test-tooling/scenarios/<module>.scenarios.json), when a module's coverage report shows missing rows, or when a test written against a catalog row fails and it isn't clear whether the test or eShop is wrong.
+description: Use when writing UI or API tests for rows of a module's scenario catalog (test-tooling/scenarios/<module>.scenarios.json) or for acceptance criteria or a feature description someone gives, when a module's coverage report shows missing rows, or when a test fails and it isn't clear whether the test or eShop is wrong.
 ---
 
 # Test writer
 
 ## Overview
 
-The writer turns approved catalog rows into tests that prove them. Each test checks one
-behaviour, names its row with `claims()`, and would fail if eShop broke that behaviour. Coverage
-comes from those claims. The writer commits and reports; `playwright-suite` runs it with
+The writer turns approved catalog rows, or acceptance criteria someone gives, into tests that
+prove them. Each test checks one behaviour, names the catalog row it proves with `claims()`, and
+would fail if eShop broke that behaviour. Coverage comes from those claims. The writer commits and reports; `playwright-suite` runs it with
 `test-reviewer` until a batch passes review, then pushes it to the module's pull request, where a
 person reviews it.
 
@@ -20,6 +20,30 @@ doesn't repeat them.
 The writer logs a bug only when a test written against the **correct** behaviour fails and the
 row's evidence shows eShop is wrong (step 8). Rows that mining marked "Suspected eShop bug." are
 written like any other row.
+
+## Where the cases come from
+
+- **Catalog rows** (the default): each row is a test case, already approved. Go to the procedure.
+- **Acceptance criteria, a ticket or a request** ("write tests for checkout validation"): derive
+  the cases first, then follow the procedure with each case in place of a row.
+  1. For each criterion, find where eShop implements it (the page, service or handler) and what a
+     user or caller can observe. That source is the case's evidence, as `sourceNote` is a row's.
+  2. Write the cases as a list, one checkable sentence each in business terms: the normal path,
+     then errors (invalid input, no login or the wrong user, the wrong state), then edges
+     (boundaries and one past them, empty and full, duplicates, data changed or gone, two users).
+     A case that names a class ("an address field") gets one test on one member, unless the
+     source handles the members differently. A case the suite can't reach yet (a layer it has no
+     access to) stays on the list, marked blocked with the reason.
+     When the request asks to see the cases first, stop here and report them.
+  3. Match each case against every module's catalog (`test-tooling/scenarios/*.scenarios.json`),
+     not only the one the criteria are about. A case a row already states is that row: claim it.
+     When the criterion asks for more than the row says, assert both and claim the row, and
+     report the row's wording as one to extend. A case no row states gets a test with no
+     `claims()`, and goes in the report as a candidate row. Rows next to the criteria that they
+     don't ask for are listed as related, not written. Never edit a catalog: rows are mined and
+     approved separately.
+  4. The criteria are the requirement. When a correct test fails because eShop differs from them,
+     that is the evidence for step 8; cite the criterion in `--expected`.
 
 ## Before you start
 
@@ -56,6 +80,8 @@ written like any other row.
    reliable layer the suite has; use the UI only for the step the test checks. Setup may use
    another row's behaviour when this test doesn't assert it. Choose values that make the outcome
    unambiguous: prices whose totals can't coincide, an id or name only this test's data has.
+   When the asserted value comes from a fixture that gives every test the same default (every
+   new user's address), extend the fixture to take the value from the test.
    When a fixture or helper is missing, build it with `test-data-seeder`.
 
 5. **Map only what the tests touch.** When a page object lacks a locator or a screen, add exactly
@@ -96,7 +122,8 @@ written like any other row.
 
 11. **Commit and report; never push or open a pull request.** That is `playwright-suite`'s job,
     once `test-reviewer` passes the batch; review findings come back to you to fix. The report
-    has: rows per batch and the tests that claim them; bugs logged, with their evidence; rows
+    has: rows or cases per batch and the tests for them; for acceptance criteria, the cases
+    derived and the candidate rows no catalog row states; bugs logged, with their evidence; rows
     left unclaimed and why; what was mapped or added and for which test; data the tests leave
     behind; and the checks run with their counts.
 
@@ -114,4 +141,6 @@ written like any other row.
 | Logging a bug when the test is wrong | Check the test first, then the row's evidence (step 8) |
 | Refactoring another spec to reuse the new action | Report it; change only what the rows need (step 10) |
 | Running with `--reporter=line` and expecting the known-bugs summary | Run without `--reporter` (step 7) |
+| Only the happy path of an acceptance criterion | Derive error and edge cases too ("Where the cases come from") |
+| Adding rows to a catalog for cases from acceptance criteria | Claim the rows that exist; report the rest as candidate rows |
 | Pushing the branch or opening the pull request | Commit and report; `playwright-suite` pushes after review (step 11) |
