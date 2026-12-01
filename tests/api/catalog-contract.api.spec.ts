@@ -8,59 +8,59 @@ import { createCatalogItem } from '../../helpers/api/catalog';
 
 test.describe('Catalog API contract', { tag: '@contract' }, () => {
   test.describe('success responses', () => {
-    test('GET /items (v2) matches the contract', async ({ catalog }) => {
-      const page = await catalog.getItems({ pageSize: 5 });
+    test('GET /items (v2) matches the contract', async ({ catalogApi }) => {
+      const page = await catalogApi.getItems({ pageSize: 5 });
 
       expect(page.data.length).toBeGreaterThan(0);
     });
 
-    test('GET /items/{id} matches the contract', claims('CAT-READ-ITEM-BY-ID', 'api'), async ({ catalog }) => {
-      const item = await catalog.getItem(1);
+    test('GET /items/{id} matches the contract', claims('CAT-READ-ITEM-BY-ID', 'api'), async ({ catalogApi }) => {
+      const item = await catalogApi.getItem(1);
 
       expect(item.id).toBe(1);
     });
 
-    test('GET /items/by matches the contract', async ({ catalog }) => {
-      const items = await catalog.getItemsByIds([1, 2]);
+    test('GET /items/by matches the contract', async ({ catalogApi }) => {
+      const items = await catalogApi.getItemsByIds([1, 2]);
 
       expect(items).toHaveLength(2);
     });
 
-    test('GET /catalogtypes matches the contract', claims('CAT-READ-TYPES', 'api'), async ({ catalog }) => {
-      expect((await catalog.getTypes()).length).toBeGreaterThan(0);
+    test('GET /catalogtypes matches the contract', claims('CAT-READ-TYPES', 'api'), async ({ catalogApi }) => {
+      expect((await catalogApi.getTypes()).length).toBeGreaterThan(0);
     });
 
-    test('GET /catalogbrands matches the contract', claims('CAT-READ-BRANDS', 'api'), async ({ catalog }) => {
-      expect((await catalog.getBrands()).length).toBeGreaterThan(0);
+    test('GET /catalogbrands matches the contract', claims('CAT-READ-BRANDS', 'api'), async ({ catalogApi }) => {
+      expect((await catalogApi.getBrands()).length).toBeGreaterThan(0);
     });
 
-    test('POST, PUT and DELETE /items match the contract', claims('CAT-WRITE-DELETE', 'api'), async ({ catalog }) => {
-      const { id } = await createCatalogItem(catalog);
+    test('POST, PUT and DELETE /items match the contract', claims('CAT-WRITE-DELETE', 'api'), async ({ catalogApi }) => {
+      const { id } = await createCatalogItem(catalogApi);
 
-      await catalog.updateItem(id, { price: 12.5 });
-      await catalog.deleteItem(id);
+      await catalogApi.updateItem(id, { price: 12.5 });
+      await catalogApi.deleteItem(id);
 
-      await expect(catalog.getItem(id)).rejects.toThrow(/-> 404/);
+      await expect(catalogApi.getItem(id)).rejects.toThrow(/-> 404/);
     });
   });
 
   test.describe('error responses', () => {
-    test('GET /items/{id} with an invalid id returns the documented 400', claims('CAT-VAL-ITEM-ID-INVALID', 'api'), async ({ catalog }) => {
-      await expect(catalog.getItem(0)).rejects.toThrow('GET /api/catalog/items/0 -> 400');
+    test('GET /items/{id} with an invalid id returns the documented 400', claims('CAT-VAL-ITEM-ID-INVALID', 'api'), async ({ catalogApi }) => {
+      await expect(catalogApi.getItem(0)).rejects.toThrow('GET /api/catalog/items/0 -> 400');
     });
 
-    test('GET /items/{id} for a missing item returns the documented 404', claims('CAT-VAL-ITEM-MISSING', 'api'), async ({ catalog }) => {
-      await expect(catalog.getItem(999_999_999)).rejects.toThrow('GET /api/catalog/items/999999999 -> 404');
+    test('GET /items/{id} for a missing item returns the documented 404', claims('CAT-VAL-ITEM-MISSING', 'api'), async ({ catalogApi }) => {
+      await expect(catalogApi.getItem(999_999_999)).rejects.toThrow('GET /api/catalog/items/999999999 -> 404');
     });
 
-    test('DELETE /items/{id} for a missing item returns the documented 404', claims('CAT-VAL-DELETE-MISSING', 'api'), async ({ catalog }) => {
-      await expect(catalog.deleteItem(999_999_999)).rejects.toThrow('DELETE /api/catalog/items/999999999 -> 404');
+    test('DELETE /items/{id} for a missing item returns the documented 404', claims('CAT-VAL-DELETE-MISSING', 'api'), async ({ catalogApi }) => {
+      await expect(catalogApi.deleteItem(999_999_999)).rejects.toThrow('DELETE /api/catalog/items/999999999 -> 404');
     });
 
-    test('POST /items without a name returns the documented 400', claims('CAT-VAL-CREATE-NO-NAME', 'api'), async ({ catalog }) => {
+    test('POST /items without a name returns the documented 400', claims('CAT-VAL-CREATE-NO-NAME', 'api'), async ({ catalogApi }) => {
       // Known bug: a missing name fails in the database and returns an undocumented 500.
       await knownBug('issue-2026-11-25-35712', async () => {
-        await expect(catalog.createItem({ name: undefined } as never, 1)).rejects.toThrow('POST /api/catalog/items -> 400');
+        await expect(catalogApi.createItem({ name: undefined } as never, 1)).rejects.toThrow('POST /api/catalog/items -> 400');
       });
     });
   });

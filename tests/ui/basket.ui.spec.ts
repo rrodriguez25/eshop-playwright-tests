@@ -14,45 +14,45 @@ test.describe('Shopping bag', () => {
     await expect(cartPage.emptyHeading).toBeVisible();
   });
 
-  test('adding a product puts it in the bag with quantity 1', claims('BSK-WRITE-ADD', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
+  test('adding a product puts it in the bag with quantity 1', claims('BSK-WRITE-ADD', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await itemPage.goto({ itemId: testCatalogItem.id });
+    await itemPage.verifyPageIsOpen({ itemId: testCatalogItem.id });
 
     await itemPage.addToBagButton.click();
     await expect(itemPage.inBagNotice).toBeVisible();
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await expect(cartPage.item(catalogItem.name)).toBeVisible();
-    await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('1');
+    await expect(cartPage.item(testCatalogItem.name)).toBeVisible();
+    await expect(cartPage.quantityInput(testCatalogItem.name)).toHaveValue('1');
   });
 
-  test('the item page says how many of the product are in the bag', claims('BSK-WRITE-IN-BAG-NOTICE', 'ui'), async ({ itemPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
+  test('the item page says how many of the product are in the bag', claims('BSK-WRITE-IN-BAG-NOTICE', 'ui'), async ({ itemPage, testCatalogItem }) => {
+    await itemPage.goto({ itemId: testCatalogItem.id });
+    await itemPage.verifyPageIsOpen({ itemId: testCatalogItem.id });
     await itemPage.addToBag(2);
 
     await expect(itemPage.inBagNotice).toHaveText(`2 ${ItemPage.TEXTS.inBag} ${ItemPage.TEXTS.shoppingBag}`);
   });
 
-  test('the header names a bag of one item in the singular', claims('BSK-UI-HEADER-COUNT', 'ui'), async ({ itemPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test('the header names a bag of one item in the singular', claims('BSK-UI-HEADER-COUNT', 'ui'), async ({ itemPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
 
     await expect(itemPage.header.shoppingBagLink).toHaveAccessibleName(`${HeaderBar.TEXTS.shoppingBag}, 1 item`);
   });
 
-  test("the header names the bag's total quantity", claims('BSK-UI-HEADER-COUNT', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test("the header names the bag's total quantity", claims('BSK-UI-HEADER-COUNT', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await cartPage.setQuantity(catalogItem.name, 3);
+    await cartPage.setQuantity(testCatalogItem.name, 3);
 
     await expect(cartPage.header.shoppingBagLink).toHaveAccessibleName(`${HeaderBar.TEXTS.shoppingBag}, 3 items`);
   });
 
-  test("a line shows the product's name and unit price", claims('BSK-READ-LINE', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
-    const item = await catalogItems.create({ price: 12.5 });
+  test("a line shows the product's name and unit price", claims('BSK-READ-LINE', 'ui'), async ({ itemPage, cartPage, testCatalogItems }) => {
+    const item = await testCatalogItems.create({ price: 12.5 });
     await addItemToBag(itemPage, item);
 
     await cartPage.goto();
@@ -62,8 +62,8 @@ test.describe('Shopping bag', () => {
     await expect(cartPage.itemUnitPrice(item.name)).toHaveText('$12.50');
   });
 
-  test("a line's total is its unit price times its quantity", claims('BSK-READ-LINE-TOTAL', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
-    const item = await catalogItems.create({ price: 12.5 });
+  test("a line's total is its unit price times its quantity", claims('BSK-READ-LINE-TOTAL', 'ui'), async ({ itemPage, cartPage, testCatalogItems }) => {
+    const item = await testCatalogItems.create({ price: 12.5 });
     await addItemToBag(itemPage, item);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
@@ -73,9 +73,9 @@ test.describe('Shopping bag', () => {
     await expect(cartPage.itemTotal(item.name)).toHaveText('$37.50');
   });
 
-  test('the summary shows the total quantity across all lines', claims('BSK-READ-SUMMARY-QUANTITY', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
-    const first = await catalogItems.create();
-    const second = await catalogItems.create();
+  test('the summary shows the total quantity across all lines', claims('BSK-READ-SUMMARY-QUANTITY', 'ui'), async ({ itemPage, cartPage, testCatalogItems }) => {
+    const first = await testCatalogItems.create();
+    const second = await testCatalogItems.create();
     await addItemToBag(itemPage, first, 2);
     await addItemToBag(itemPage, second, 3);
 
@@ -85,9 +85,9 @@ test.describe('Shopping bag', () => {
     await expect(cartPage.summaryQuantity).toHaveText('5');
   });
 
-  test('the summary total is the sum of the line totals', claims('BSK-READ-SUMMARY-TOTAL', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
-    const first = await catalogItems.create({ price: 12.5 });
-    const second = await catalogItems.create({ price: 7.25 });
+  test('the summary total is the sum of the line totals', claims('BSK-READ-SUMMARY-TOTAL', 'ui'), async ({ itemPage, cartPage, testCatalogItems }) => {
+    const first = await testCatalogItems.create({ price: 12.5 });
+    const second = await testCatalogItems.create({ price: 7.25 });
     await addItemToBag(itemPage, first, 2);
     await addItemToBag(itemPage, second, 3);
 
@@ -107,8 +107,8 @@ test.describe('Shopping bag', () => {
     await homePage.verifyPageIsOpen();
   });
 
-  test('Check out goes to the checkout page', claims('BSK-ROUTE-CHECKOUT', 'ui'), async ({ itemPage, cartPage, checkoutPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test('Check out goes to the checkout page', claims('BSK-ROUTE-CHECKOUT', 'ui'), async ({ itemPage, cartPage, checkoutPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -117,8 +117,8 @@ test.describe('Shopping bag', () => {
     await checkoutPage.verifyPageIsOpen();
   });
 
-  test('Continue shopping goes back to the catalog', claims('BSK-ROUTE-CONTINUE', 'ui'), async ({ itemPage, cartPage, homePage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test('Continue shopping goes back to the catalog', claims('BSK-ROUTE-CONTINUE', 'ui'), async ({ itemPage, cartPage, homePage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -127,71 +127,71 @@ test.describe('Shopping bag', () => {
     await homePage.verifyPageIsOpen();
   });
 
-  test('adding a product already in the bag raises its quantity instead of adding a line', claims('BSK-WRITE-ADD-AGAIN', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
+  test('adding a product already in the bag raises its quantity instead of adding a line', claims('BSK-WRITE-ADD-AGAIN', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await itemPage.goto({ itemId: testCatalogItem.id });
+    await itemPage.verifyPageIsOpen({ itemId: testCatalogItem.id });
     await itemPage.addToBag(2);
 
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.itemRows).toHaveCount(1);
-    await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('2');
+    await expect(cartPage.quantityInput(testCatalogItem.name)).toHaveValue('2');
   });
 
-  test("the increase button raises a line's quantity by 1", claims('BSK-WRITE-INCREASE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test("the increase button raises a line's quantity by 1", claims('BSK-WRITE-INCREASE', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await cartPage.increaseQuantityButton(catalogItem.name).click();
+    await cartPage.increaseQuantityButton(testCatalogItem.name).click();
 
     // The box shows the posted value; the summary is read back from the bag.
-    await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('2');
+    await expect(cartPage.quantityInput(testCatalogItem.name)).toHaveValue('2');
     await expect(cartPage.summaryQuantity).toHaveText('2');
   });
 
-  test("the decrease button lowers a line's quantity by 1", claims('BSK-WRITE-DECREASE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem, 2);
+  test("the decrease button lowers a line's quantity by 1", claims('BSK-WRITE-DECREASE', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem, 2);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await cartPage.decreaseQuantityButton(catalogItem.name).click();
+    await cartPage.decreaseQuantityButton(testCatalogItem.name).click();
 
     // The box shows the posted value; the summary is read back from the bag.
-    await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('1');
+    await expect(cartPage.quantityInput(testCatalogItem.name)).toHaveValue('1');
     await expect(cartPage.summaryQuantity).toHaveText('1');
   });
 
-  test('the decrease button is disabled at quantity 1', claims('BSK-VAL-DECREASE-AT-ONE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test('the decrease button is disabled at quantity 1', claims('BSK-VAL-DECREASE-AT-ONE', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
 
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await expect(cartPage.decreaseQuantityButton(catalogItem.name)).toBeDisabled();
+    await expect(cartPage.decreaseQuantityButton(testCatalogItem.name)).toBeDisabled();
   });
 
-  test('a typed quantity is kept for the line', claims('BSK-WRITE-TYPED-QUANTITY', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test('a typed quantity is kept for the line', claims('BSK-WRITE-TYPED-QUANTITY', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await cartPage.setQuantity(catalogItem.name, 4);
+    await cartPage.setQuantity(testCatalogItem.name, 4);
     await expect(cartPage.summaryQuantity).toHaveText('4');
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('4');
+    await expect(cartPage.quantityInput(testCatalogItem.name)).toHaveValue('4');
   });
 
   // `e` is what a user can type into a number box that isn't a number: the box is then empty.
   for (const typed of ['0', '-3', 'e']) {
-    test(`a typed quantity of "${typed}" becomes 1`, claims('BSK-VAL-TYPED-BELOW-ONE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-      await addItemToBag(itemPage, catalogItem, 2);
+    test(`a typed quantity of "${typed}" becomes 1`, claims('BSK-VAL-TYPED-BELOW-ONE', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+      await addItemToBag(itemPage, testCatalogItem, 2);
       await cartPage.goto();
       await cartPage.verifyPageIsOpen();
-      const input = cartPage.quantityInput(catalogItem.name);
+      const input = cartPage.quantityInput(testCatalogItem.name);
 
       await input.clear();
       await input.pressSequentially(typed);
@@ -202,9 +202,9 @@ test.describe('Shopping bag', () => {
     });
   }
 
-  test('Remove takes the line out of the bag', claims('BSK-WRITE-REMOVE', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
-    const kept = await catalogItems.create();
-    const removed = await catalogItems.create();
+  test('Remove takes the line out of the bag', claims('BSK-WRITE-REMOVE', 'ui'), async ({ itemPage, cartPage, testCatalogItems }) => {
+    const kept = await testCatalogItems.create();
+    const removed = await testCatalogItems.create();
     await addItemToBag(itemPage, kept);
     await addItemToBag(itemPage, removed);
     await cartPage.goto();
@@ -216,42 +216,42 @@ test.describe('Shopping bag', () => {
     await expect(cartPage.item(kept.name)).toBeVisible();
   });
 
-  test("removing the bag's last line shows the empty bag", claims('BSK-WRITE-REMOVE-LAST', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test("removing the bag's last line shows the empty bag", claims('BSK-WRITE-REMOVE-LAST', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await cartPage.removeButton(catalogItem.name).click();
+    await cartPage.removeButton(testCatalogItem.name).click();
 
     await expect(cartPage.emptyHeading).toBeVisible();
   });
 
-  test("the header's bag badge shows the count itself at 99 items", claims('BSK-UI-HEADER-OVER-99', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test("the header's bag badge shows the count itself at 99 items", claims('BSK-UI-HEADER-OVER-99', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await cartPage.setQuantity(catalogItem.name, 99);
+    await cartPage.setQuantity(testCatalogItem.name, 99);
 
     await expect(cartPage.header.shoppingBagLink).toHaveAccessibleName(`${HeaderBar.TEXTS.shoppingBag}, 99 items`);
     await expect(cartPage.header.shoppingBagLink).toHaveText('99');
   });
 
-  test("the header's bag badge shows 99+ above 99 items", claims('BSK-UI-HEADER-OVER-99', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test("the header's bag badge shows 99+ above 99 items", claims('BSK-UI-HEADER-OVER-99', 'ui'), async ({ itemPage, cartPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await cartPage.setQuantity(catalogItem.name, 100);
+    await cartPage.setQuantity(testCatalogItem.name, 100);
 
     await expect(cartPage.header.shoppingBagLink).toHaveAccessibleName(`${HeaderBar.TEXTS.shoppingBag}, 100 items`);
     await expect(cartPage.header.shoppingBagLink).toHaveText('99+');
   });
 
-  test("another user's bag doesn't hold what this user added", claims('BSK-AUTHZ-OWN-BAG', 'ui'), async ({ itemPage, cartPage, catalogItem, users, logInAs }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test("another user's bag doesn't hold what this user added", claims('BSK-AUTHZ-OWN-BAG', 'ui'), async ({ itemPage, cartPage, testCatalogItem, testUsers, logInAs }) => {
+    await addItemToBag(itemPage, testCatalogItem);
 
-    const anotherUser = await users.create();
+    const anotherUser = await testUsers.create();
     await logInAs(anotherUser);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
@@ -259,32 +259,32 @@ test.describe('Shopping bag', () => {
     await expect(cartPage.emptyHeading).toBeVisible();
   });
 
-  test('the bag keeps its items after logging out and back in', claims('BSK-READ-KEPT-AFTER-LOGOUT', 'ui'), async ({ itemPage, cartPage, catalogItem, loggedInUser, logInAs }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test('the bag keeps its items after logging out and back in', claims('BSK-READ-KEPT-AFTER-LOGOUT', 'ui'), async ({ itemPage, cartPage, testCatalogItem, loggedInUser, logInAs }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await itemPage.header.logOut();
 
     await logInAs(loggedInUser);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
-    await expect(cartPage.item(catalogItem.name)).toBeVisible();
+    await expect(cartPage.item(testCatalogItem.name)).toBeVisible();
   });
 
-  test("a line shows the product's current price after the catalog price changes", claims('BSK-READ-CURRENT-PRICE', 'ui'), async ({ itemPage, cartPage, catalog, catalogItems }) => {
-    const item = await catalogItems.create({ price: 12.5 });
+  test("a line shows the product's current price after the catalog price changes", claims('BSK-READ-CURRENT-PRICE', 'ui'), async ({ itemPage, cartPage, catalogApi, testCatalogItems }) => {
+    const item = await testCatalogItems.create({ price: 12.5 });
     await addItemToBag(itemPage, item);
 
-    await catalog.updateItem(item.id, { price: 15 });
+    await catalogApi.updateItem(item.id, { price: 15 });
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.itemUnitPrice(item.name)).toHaveText('$15.00');
   });
 
-  test('pages still load when a product in the bag was deleted from the catalog', claims('BSK-READ-DELETED-PRODUCT', 'ui'), async ({ itemPage, cartPage, homePage, catalogItems }) => {
-    const item = await catalogItems.create();
+  test('pages still load when a product in the bag was deleted from the catalog', claims('BSK-READ-DELETED-PRODUCT', 'ui'), async ({ itemPage, cartPage, homePage, testCatalogItems }) => {
+    const item = await testCatalogItems.create();
     await addItemToBag(itemPage, item);
-    await catalogItems.delete(item);
+    await testCatalogItems.delete(item);
 
     // Known bug: once a bagged product is deleted from the catalog, every page hangs for that user.
     // The navigation is inside too: the hang can surface while loading or while waiting to render.
@@ -298,8 +298,8 @@ test.describe('Shopping bag', () => {
     });
   });
 
-  test('placing an order empties the bag', claims('BSK-FX-EMPTY-AFTER-ORDER', 'ui'), async ({ itemPage, cartPage, checkoutPage, ordersPage, catalogItem }) => {
-    await addItemToBag(itemPage, catalogItem);
+  test('placing an order empties the bag', claims('BSK-FX-EMPTY-AFTER-ORDER', 'ui'), async ({ itemPage, cartPage, checkoutPage, ordersPage, testCatalogItem }) => {
+    await addItemToBag(itemPage, testCatalogItem);
     await checkoutPage.goto();
     await checkoutPage.verifyPageIsOpen();
 
@@ -319,9 +319,9 @@ test.describe('Shopping bag, logged out', () => {
     await loginPage.verifyPageIsOpen();
   });
 
-  test('a logged-out visitor is offered Log in to purchase, which leads to the login page', claims('BSK-AUTHZ-ADD-LOGGED-OUT', 'ui'), async ({ itemPage, loginPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
+  test('a logged-out visitor is offered Log in to purchase, which leads to the login page', claims('BSK-AUTHZ-ADD-LOGGED-OUT', 'ui'), async ({ itemPage, loginPage, testCatalogItem }) => {
+    await itemPage.goto({ itemId: testCatalogItem.id });
+    await itemPage.verifyPageIsOpen({ itemId: testCatalogItem.id });
     await expect(itemPage.addToBagButton).toBeHidden();
 
     await itemPage.logInToPurchaseButton.click();

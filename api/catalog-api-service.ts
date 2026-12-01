@@ -133,6 +133,15 @@ export class CatalogApiService {
     expectOk(response, `DELETE /api/catalog/items/${id}`);
   }
 
+  /**
+   * Status of the service's health check. Not contract-checked: `/health` is the endpoint .NET
+   * Aspire adds to every service (`src/eShop.ServiceDefaults/Extensions.cs:118`), outside the Catalog API's document.
+   */
+  async getHealthStatus(): Promise<number> {
+    const response = await this.request.get(`${this.baseUrl}/health`);
+    return response.status();
+  }
+
   /** Sends a request and validates the response against the contract before anything reads it. */
   private async send(version: ApiVersion, operation: Operation, request: () => Promise<APIResponse>): Promise<APIResponse> {
     const response = await request();
