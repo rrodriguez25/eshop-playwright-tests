@@ -36,7 +36,7 @@ agent gets it right on a second task.
 
 | Agent | Uses | May |
 | --- | --- | --- |
-| Scenario miner | `test-scenario-discovery` | Read eShop's source and the repo; drive the browser (Playwright MCP); write only `test-tooling/scenarios/<module>.scenarios.json` and throwaway probes |
+| Scenario miner | `test-scenario-discovery` | Read eShop's source and the repo; drive the browser (Playwright MCP); write only `test-tooling/scenarios/<module>.scenarios.json` and throwaway probes; commit. Never push or open a pull request |
 | Test writer | `test-writer`, `mapping-page-objects`, `test-data-seeder` | Write in `tests/` and the layers it needs (`pages/`, `fixtures/`, `helpers/`, `api/`); log bugs with `pnpm bugs:add`; run tests; commit. Never push or open a pull request |
 | Data seeder | `test-data-seeder` | Write in `helpers/`, `fixtures/`, `api/` |
 | Reviewer | `test-reviewer` | Read and run tests. No edits. Starts with a fresh context and never sees how the change was written. |
@@ -50,8 +50,17 @@ Agents are built only after the skills they use have been tested.
 discover scenarios ──► human approves the list ──► map pages ──► seed data ──► write tests ──► review ──► verify
 ```
 
-A coordinating session, and later a workflow, runs the steps in order. The approval step stays
+A coordinating session, and later a script, runs the steps in order. The approval step stays
 even when everything else is delegated: which scenarios are worth testing is a judgment call.
+
+The script (planned) runs two loops, each per module:
+- **Loop A, mining:** runs the scenario miner, then pushes its commit and opens the catalog's
+  pull request with the miner's report as the description. That pull request is the approval.
+- **Loop B, writing:** runs `playwright-suite` on approved rows no test claims yet;
+  `playwright-suite` pushes each batch that passes review to the module's tests pull request.
+
+Only Loop A and `playwright-suite` push and open pull requests; the skills they run commit and
+report.
 
 The list that gets approved is a module's scenario catalog: approving it means approving its rows.
 Discovery starts from what the catalog doesn't name yet: `pnpm scenarios:report <module>` lists the

@@ -8,8 +8,9 @@ description: Use when filling, extending or reviewing a module's scenario catalo
 ## Overview
 
 Mining turns eShop's source and the running app into catalog rows: one checkable sentence each
-about what eShop **should** do, with the evidence behind it. The output is a catalog change in a
-pull request, which is where a person approves the scenarios. Mining writes no tests and logs no
+about what eShop **should** do, with the evidence behind it. The output is a committed catalog
+change and a report; the mining loop (Loop A) opens the pull request from them, and that pull
+request is where a person approves the scenarios. Mining writes no tests and logs no
 bugs: tests confirm behaviour later, and bugs are logged only when a correct test fails.
 
 The rules for a row (ids, what listing a screen or endpoint promises, kinds, sources) are in
@@ -112,8 +113,9 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    (2-space indent, `screens` and `endpoints` on one line): edit it as text, since a
    `JSON.stringify` rewrite expands every array and buries the real change in the diff.
 
-9. **Open the pull request; it is the approval step.** When the brief says not to push, write the
-   description to `docs/superpowers/<module>-pr-description.md` instead. The description has:
+9. **Commit and report; never push or open the pull request.** The mining loop (Loop A) opens it
+   from your commit, using the report as its description; it is the approval step. The report
+   has:
    - rows per kind, with what each kind covers
    - every suspected defect, with its evidence and what was seen
    - gaps: kinds with no source (regression), layers the inventory can't hold (gRPC, for one),
@@ -135,3 +137,4 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
 | A `behaviour` that starts "GET /api/orders returns…" | Business terms: "A user's order list contains only the orders they placed." (step 6) |
 | Changing a static user's bag to check something | A throwaway probe with `user: 'new'` (step 5) |
 | Adding `claims()` to tests | Report them; claiming is the test writer's job |
+| Pushing the branch or opening the pull request | Commit and report; the mining loop opens it (step 9) |
