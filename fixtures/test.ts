@@ -9,7 +9,7 @@ import { SESSION_DIR } from '../config/paths';
 import { DbClient } from '../db/db-client';
 import { createCatalogItem, type CreatedCatalogItem } from '../helpers/api/catalog';
 import type { NewCatalogItem } from '../api/catalog-api-service';
-import { staticUser, type StaticUserKey } from '../helpers/setup/static-users';
+import { staticCredentials, type StaticUserKey } from '../helpers/setup/static-users';
 import { createTestUser, deleteTestUser, type TestUser } from '../helpers/setup/test-users';
 import { CartPage } from '../pages/cart-page';
 import { CheckoutPage } from '../pages/checkout-page';
@@ -25,11 +25,6 @@ import { apiServiceFixture, pageFixture } from './factory';
  * gets that old.
  */
 const SESSION_MAX_AGE_MS = 50 * 60 * 1000;
-
-/** Username and the shared `USER_PASSWORD` of a static user from `data/users.json`. */
-export function staticCredentials(key: StaticUserKey): Credentials {
-  return { username: staticUser(key).username, password: env.userPassword };
-}
 
 /** One page object per screen, built on the test's page. */
 type PageFixtures = {
@@ -146,7 +141,7 @@ export const test = base.extend<
       await use(undefined);
       return;
     }
-    const newUser = await createTestUser(db.identity, env.userPassword);
+    const newUser = await createTestUser(db.identity);
     try {
       await use(newUser);
     } finally {
@@ -178,7 +173,7 @@ export const test = base.extend<
     try {
       await use({
         create: async () => {
-          const user = await createTestUser(db.identity, env.userPassword);
+          const user = await createTestUser(db.identity);
           created.push(user);
           return user;
         },

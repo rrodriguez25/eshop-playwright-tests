@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { env } from '../../config/env';
 import type { Database } from '../../db/database';
 import { deleteIdentityUser, insertIdentityUser, type NewIdentityUser } from '../db/identity';
 import { uniqueName } from './unique';
@@ -23,16 +24,16 @@ export interface TestUser {
  * orders or profile, or that need failed logins. eShop's Identity has no registration, so the user
  * is written to identitydb directly.
  *
- * `password` is the static users' shared `USER_PASSWORD`, passed in by the caller (helpers don't
- * read config), so a person can sign in as any user with one password.
+ * The user logs in with the static users' shared `USER_PASSWORD`, so a person can sign in as any
+ * user with one password.
  */
-export async function createTestUser(db: Database, password: string): Promise<TestUser> {
+export async function createTestUser(db: Database): Promise<TestUser> {
   const username = uniqueName('test-user');
   const user: NewIdentityUser = {
     id: randomUUID(),
     userName: username,
     email: `${username}@example.com`,
-    password,
+    password: env.userPassword,
     phoneNumber: '4255550123',
     name: 'Test',
     lastName: 'Shopper',

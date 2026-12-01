@@ -1,5 +1,5 @@
-import { expect, staticCredentials, test } from '../../fixtures/test';
-import { staticUserKeys } from '../../helpers/setup/static-users';
+import { expect, test } from '../../fixtures/test';
+import { staticCredentials, staticUserKeys } from '../../helpers/setup/static-users';
 
 // Runs before the UI tests, once per run and without retries: a wrong password then costs each
 // static user one failed attempt, far from Identity's lockout after five.

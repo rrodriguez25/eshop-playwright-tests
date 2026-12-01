@@ -21,13 +21,13 @@ tests/  ──►  helpers/  ──►  pages/   api/   auth/   db/  ──►  
 | --- | --- | --- |
 | `tests/ui`, `tests/api`, `tests/db` | Specs: what is tested and what is expected. | Fixtures, helpers, page objects, API services |
 | `tests/preflight` | Checks that must pass before the suite runs (see [Before the suite](#before-the-suite)). | Same as specs |
-| `helpers/` | Reusable steps and utilities, by type (see [Helpers](#helpers)). | Page objects, API services, `db/`, `data/`, other helpers |
+| `helpers/` | Reusable steps and utilities, by type (see [Helpers](#helpers)). | Page objects, API services, `db/`, `data/`, other helpers; `helpers/setup/` also `config/env.ts` |
 | `pages/` | Page objects: locators, actions and verifications for one page. Components shared by pages in `pages/components/`. | `@playwright/test`, other page objects and components |
 | `api/` | One typed service class per eShop API, plus generated types. | `APIRequestContext` only |
 | `auth/` | Logging users in to eShop's Identity and holding their sessions. No user data, no SQL. | `@playwright/test` and Node built-ins only |
 | `db/` | Connections, queries, transactions. No eShop table knowledge. | `pg` only |
 | `data/` | Static test data as JSON, such as `users.json`, and `bugs.json`: every known eShop bug, open or fixed, kept here so it's easy to find. No secrets. | Nothing |
-| `fixtures/test.ts` | The `test`, `expect`, `claims`, `knownBug` and `staticCredentials` specs import. A value with no setup or teardown is a plain exported function, not a fixture. | Everything above |
+| `fixtures/test.ts` | The `test`, `expect`, `claims` and `knownBug` every spec imports. Only what needs setup, teardown or per-test or per-worker state is a fixture; a plain lookup is a helper function. | Everything above |
 | `config/env.ts` | Every environment variable the suite reads. | `process.env` |
 | `test-tooling/` | The scenario catalog (`scenarios/`, `inventory/`: modules, inventories, catalogs, `claims()`, the code behind `check:scenarios` and `scenarios:report`; see [`scenario-catalog.md`](scenario-catalog.md)) and the code for known eShop bugs (`bugs/`: `knownBug()`, the known-bugs reporter, the code behind `bugs:add` and `bugs:sync`; the list itself is `data/bugs.json`). Never imported by page objects, services or helpers. | `config/paths.ts`, `data/bugs.json`, Node built-ins, `typescript`, `ajv`, `@playwright/test` |
 
@@ -86,9 +86,8 @@ Where a new helper goes, first match wins:
 
 ## 2. Imports
 
-- Specs import `test`, `expect`, `claims`, `knownBug` and `staticCredentials` from
-  `fixtures/test`, never from `@playwright/test` or `test-tooling/`. Why: the
-  custom fixtures (`homePage`, `catalog`, `ordering`, `db`) exist only on the extended `test`;
+- Specs import `test`, `expect`, `claims` and `knownBug` from `fixtures/test`, never from
+  `@playwright/test` or `test-tooling/`. Why: the custom fixtures (`homePage`, `catalog`, `ordering`, `db`) exist only on the extended `test`;
   the base import compiles but fails at runtime.
 - Use `import type` for type-only imports.
 

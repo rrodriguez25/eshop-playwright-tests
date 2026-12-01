@@ -1,5 +1,5 @@
-import { expect, staticCredentials, test } from '../../fixtures/test';
-import { staticUser } from '../../helpers/setup/static-users';
+import { expect, test } from '../../fixtures/test';
+import { staticCredentials, staticUser } from '../../helpers/setup/static-users';
 
 test.describe('Logged-in header as alice', () => {
   test.use({ user: 'alice' });
