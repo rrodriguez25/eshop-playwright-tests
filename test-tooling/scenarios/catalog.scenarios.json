@@ -10,9 +10,9 @@
       "endpoints": ["GET /api/catalog/items"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'returns paginated items with correct shape'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Item list is paginated with the documented shape'",
       "status": "active",
-      "lastUpdated": "2026-11-30"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-READ-FILTER-NAME-PREFIX",
@@ -21,9 +21,9 @@
       "endpoints": ["GET /api/catalog/items"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'filters by name prefix'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Item list filters by name prefix'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-READ-PAGE-SIZE",
@@ -32,9 +32,9 @@
       "endpoints": ["GET /api/catalog/items"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'respects pageSize'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Item list returns at most pageSize items'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-READ-FILTER-TYPE",
@@ -43,9 +43,9 @@
       "endpoints": ["GET /api/catalog/items"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'filters by type ids and returns only matching items'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Item list filters by type'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-READ-FILTER-COMBINED",
@@ -54,9 +54,9 @@
       "endpoints": ["GET /api/catalog/items"],
       "kind": "edge",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'filters by name and type and brand combined'. The test checks the page's shape only, not that each item matches all three filters.",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Item list accepts name, type and brand filters together'. The test checks the page's shape only, not that each item matches all three filters.",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-READ-BY-IDS",
@@ -65,9 +65,9 @@
       "endpoints": ["GET /api/catalog/items/by"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'getItemsByIds returns matching items'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Items by ids returns the requested items'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-READ-BY-IDS-EMPTY",
@@ -76,9 +76,9 @@
       "endpoints": ["GET /api/catalog/items/by"],
       "kind": "edge",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'getItemsByIds with empty array returns empty list'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Items by ids with no ids returns an empty list'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-READ-ITEM-BY-ID",
@@ -87,9 +87,9 @@
       "endpoints": ["GET /api/catalog/items/{id}"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'returns item by id'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Item by id returns that item'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-VAL-ITEM-ID-INVALID",
@@ -109,9 +109,9 @@
       "endpoints": ["GET /api/catalog/items/{id}"],
       "kind": "error",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog-contract.api.spec.ts 'GET /items/{id} for a missing item returns the documented 404'",
+      "sourceNote": "tests/api/catalog-contract.api.spec.ts 'Catalog - GET /items/{id} for a missing item returns the documented 404'",
       "status": "active",
-      "lastUpdated": "2026-11-30"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-READ-TYPES",
@@ -120,9 +120,9 @@
       "endpoints": ["GET /api/catalog/catalogtypes"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'returns non-empty types list'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Type list is not empty'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-READ-BRANDS",
@@ -131,9 +131,9 @@
       "endpoints": ["GET /api/catalog/catalogbrands"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'returns non-empty brands list'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Brand list is not empty'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-WRITE-CREATE",
@@ -142,9 +142,9 @@
       "endpoints": ["POST /api/catalog/items"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'createItem returns a positive integer id', 'created item is fetchable by id'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Creating an item returns a positive integer id', 'Catalog - Created item can be fetched by id'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-VAL-CREATE-NO-NAME",
@@ -153,9 +153,9 @@
       "endpoints": ["POST /api/catalog/items"],
       "kind": "error",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog-contract.api.spec.ts 'POST /items without a name returns the documented 400'. Known eShop bug: returns an undocumented 500.",
+      "sourceNote": "tests/api/catalog-contract.api.spec.ts 'Catalog - POST /items without a name returns the documented 400'. Known eShop bug: returns an undocumented 500.",
       "status": "active",
-      "lastUpdated": "2026-11-30"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-WRITE-UPDATE-PRICE",
@@ -164,9 +164,9 @@
       "endpoints": ["PUT /api/catalog/items"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'updateItem changes a field on the item'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Updating an item changes the given field'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-WRITE-DELETE",
@@ -175,9 +175,9 @@
       "endpoints": ["DELETE /api/catalog/items/{id}"],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog.api.spec.ts 'deleteItem removes the item'",
+      "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Deleting an item removes it'",
       "status": "active",
-      "lastUpdated": "2026-11-30"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-VAL-DELETE-MISSING",
@@ -186,9 +186,9 @@
       "endpoints": ["DELETE /api/catalog/items/{id}"],
       "kind": "error",
       "source": "existing-test",
-      "sourceNote": "tests/api/catalog-contract.api.spec.ts 'DELETE /items/{id} for a missing item returns the documented 404'. 'deleteItem on non-existent id throws' in catalog.api.spec.ts checks only that it fails, so it does not claim this row.",
+      "sourceNote": "tests/api/catalog-contract.api.spec.ts 'Catalog - DELETE /items/{id} for a missing item returns the documented 404'. 'Catalog - Deleting a missing item fails' in catalog.api.spec.ts checks only that it fails, so it does not claim this row.",
       "status": "active",
-      "lastUpdated": "2026-11-30"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-UI-HOME-OPENS",

@@ -32,7 +32,7 @@ test.describe('Catalog API', () => {
       expect(result.data.every(i => ids.includes(Number(i.catalogTypeId)))).toBe(true);
     });
 
-    test('Catalog - Item list filters by name, type and brand combined', claims('CAT-READ-FILTER-COMBINED', 'api'), async ({ catalogApi }) => {
+    test('Catalog - Item list accepts name, type and brand filters together', claims('CAT-READ-FILTER-COMBINED', 'api'), async ({ catalogApi }) => {
       const types = await catalogApi.getTypes();
       const brands = await catalogApi.getBrands();
       const result = await catalogApi.getItems({

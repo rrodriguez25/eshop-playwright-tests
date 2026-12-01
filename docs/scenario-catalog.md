@@ -39,7 +39,7 @@ pnpm test:tooling                  # the tooling's own tests
   "endpoints": ["GET /api/catalog/items"],
   "kind": "happy",
   "source": "existing-test",
-  "sourceNote": "tests/api/catalog.api.spec.ts 'filters by name prefix'",
+  "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Item list filters by name prefix'",
   "status": "active",
   "lastUpdated": "2026-11-26"
 }

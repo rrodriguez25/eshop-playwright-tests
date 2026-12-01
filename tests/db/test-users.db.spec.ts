@@ -3,7 +3,7 @@ import { findIdentityUserByUserName } from '../../helpers/db/identity';
 import { createTestUser, deleteTestUser } from '../../helpers/setup/test-users';
 
 test.describe('Test users', () => {
-  test('Test users - Created in identitydb and deleted again', async ({ db }) => {
+  test('Test users - A test user is created in identitydb and deleted again', async ({ db }) => {
     const user = await createTestUser(db.identity);
 
     const created = await findIdentityUserByUserName(db.identity, user.username);

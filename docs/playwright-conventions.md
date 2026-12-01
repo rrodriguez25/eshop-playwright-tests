@@ -39,7 +39,7 @@ tests/  ──►  helpers/  ──►  pages/   api/   auth/   db/  ──►  
 - `auth/` knows how a user logs in, never where the user came from: it takes URLs and credentials
   as arguments and reads no environment variables. Static users come from `data/users.json`;
   users a test creates come from `helpers/setup/`. Specs never import `auth/`; they log in through
-  `test.use({ user: '<key>' | 'new' })` or the `users` fixture.
+  `test.use({ user: '<key>' | 'new' })` or the `testUsers` fixture.
 
 ### Before the suite
 
@@ -231,7 +231,9 @@ export class CheckoutPage extends BasePage {
   them. Why: hand edits are lost on regeneration and hide contract drift the tests should catch.
 - Every response is validated against the OpenAPI document of the API version called, inside the
   service and before anything reads it (`ContractValidator` in `api/contract.ts`). A mismatch
-  throws a `ContractError`, so every API call in every test is also a contract check.
+  throws a `ContractError`, so every API call in every test is also a contract check. The one
+  exception is an endpoint outside the API's document, such as the `/health` check .NET Aspire
+  adds to every service; its method says so in its comment.
 - The validator tightens ASP.NET's loose documents: non-nullable properties are required, and
   numbers must be JSON numbers. Why: eShop's generated schemas mark almost nothing required and
   allow numeric strings, so validating against them as-is would pass broken responses.
@@ -433,7 +435,7 @@ export class CheckoutPage extends BasePage {
 - A fixture's name says what kind it is, so a test's parameter list reads at a glance:
   - page object: `<screen>Page` (`cartPage`);
   - API service: `<api>Api` (`catalogApi`, `orderingApi`);
-  - test data the test owns and cleans up: `test<Thing>` (`testCatalogItem`, `testCatalogItems`,
+  - test data the test owns, cleaned up where eShop allows: `test<Thing>` (`testCatalogItem`, `testCatalogItems`,
     `testOrders`, `testUsers`);
   - who is logged in: the `user` option, `loggedInUser`, `logInAs`;
   - infrastructure: a plain noun (`db`, `identity`);

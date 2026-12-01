@@ -36,6 +36,10 @@ the base has since changed, say so in the finding; it is still a finding.
    fixture's contract instead (`test-data-seeder`): what is created, how it is found, that it is
    isolated between parallel tests, what is cleaned up or left behind. Label those tests
    "none (fixture contract)" in the table.
+   A rename or refactor meant to change no behaviour has its own spine: diff the test bodies
+   with the names normalised (only names may differ), and grep the whole repo for every old
+   name, including docs, skills, comments and the catalogs. A row's `sourceNote` often quotes a
+   test's file and title, so renaming a spec or retitling a test changes the catalog too.
 
 3. **For each test, check it proves its row.**
    - Open the eShop `file:line` the row rests on (`C:\GitHub\eShop`, read-only).

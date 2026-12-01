@@ -112,7 +112,7 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
   (`CheckoutPage`), Identity's login (`LoginPage`), orders (`OrdersPage`) and the header bar
   component (`HeaderBar`). Those added for tests are mapped only as far as the tests use them.
 - Tests: catalog (UI and API) and basket (UI, 26 of 27 rows; one blocked by a known bug).
-- Test data: static users (`data/users.json`) for logged-in reads; a new user per test (`test.use({ user: 'new' })`, more through `users`)
+- Test data: static users (`data/users.json`) for logged-in reads; a new user per test (`test.use({ user: 'new' })`, more through `testUsers`)
   for tests that change a basket, orders or profile.
 - Skills:
   - `mapping-page-objects`, written from mapping the catalog pages, tested on the cart and

@@ -1,6 +1,6 @@
 import { expect, test } from '../../fixtures/test';
 
-// Proves the `orders` fixture and the user-bound `ordering` fixture, not eShop's ordering rows:
+// Proves the `testOrders` fixture and the user-bound `orderingApi` fixture, not eShop's ordering rows:
 // those are claimed by the ordering specs.
 test.describe('Test orders', () => {
   test.describe('for the logged-in new user', () => {
