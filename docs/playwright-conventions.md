@@ -66,14 +66,17 @@ Where a new helper goes, first match wins:
 | `helpers/setup/` | Multi-layer arrange and cleanup, test data utilities | A single read with no setup purpose |
 | `helpers/db/` | Queries and writes on eShop's databases | API calls, browser steps |
 | `helpers/api/` | Multi-call API flows, typed builders of API payloads | SQL, browser steps |
-| `helpers/ui/` | Flows spanning several page objects, request and response matchers | SQL, API calls |
+| `helpers/ui/` | Flows spanning several page objects, browser-only setup that opens a page and uses its actions, request and response matchers | SQL, API calls |
 | `helpers/` root | Utilities usable in any project: `function-helper.ts` (general functions), `retry-helper.ts` (retrying and polling) | Anything that knows about eShop |
 
 - Keep database and API work separate. If a helper would do both, write one in `helpers/db/` and
   one in `helpers/api/` when each is useful alone. Only an indivisible operation combines them,
   and that is setup, so it goes in `helpers/setup/`.
-- A single page's actions belong in its page object, not in `helpers/ui/`. `helpers/ui/` is for
-  flows that span pages.
+- A single page's actions belong in its page object, not in `helpers/ui/`, and a page object
+  method never opens its own page. `helpers/ui/` is for flows that span pages, and for setup that
+  opens a page and uses its actions (`addItemToBag()`: open the item page, then
+  `ItemPage.addToBag()`). A test whose behaviour is that action calls the page object directly,
+  so the step under test stays visible.
 - Extract logic into a shared function once it appears in three or more places (specs, helpers
   or page objects). Two copies stay inline. Why: extracting earlier guesses at an abstraction
   before the cases show what it should be.

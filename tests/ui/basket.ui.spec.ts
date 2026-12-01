@@ -1,4 +1,5 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
+import { addItemToBag } from '../../helpers/ui/basket';
 import { HeaderBar } from '../../pages/components/header-bar';
 import { ItemPage } from '../../pages/item-page';
 
@@ -35,17 +36,13 @@ test.describe('Shopping bag', () => {
   });
 
   test('the header names a bag of one item in the singular', claims('BSK-UI-HEADER-COUNT', 'ui'), async ({ itemPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
 
     await expect(itemPage.header.shoppingBagLink).toHaveAccessibleName(`${HeaderBar.TEXTS.shoppingBag}, 1 item`);
   });
 
   test("the header names the bag's total quantity", claims('BSK-UI-HEADER-COUNT', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -56,9 +53,7 @@ test.describe('Shopping bag', () => {
 
   test("a line shows the product's name and unit price", claims('BSK-READ-LINE', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
     const item = await catalogItems.create({ price: 12.5 });
-    await itemPage.goto({ itemId: item.id });
-    await itemPage.verifyPageIsOpen({ itemId: item.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, item);
 
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
@@ -69,9 +64,7 @@ test.describe('Shopping bag', () => {
 
   test("a line's total is its unit price times its quantity", claims('BSK-READ-LINE-TOTAL', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
     const item = await catalogItems.create({ price: 12.5 });
-    await itemPage.goto({ itemId: item.id });
-    await itemPage.verifyPageIsOpen({ itemId: item.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, item);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -83,12 +76,8 @@ test.describe('Shopping bag', () => {
   test('the summary shows the total quantity across all lines', claims('BSK-READ-SUMMARY-QUANTITY', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
     const first = await catalogItems.create();
     const second = await catalogItems.create();
-    await itemPage.goto({ itemId: first.id });
-    await itemPage.verifyPageIsOpen({ itemId: first.id });
-    await itemPage.addToBag(2);
-    await itemPage.goto({ itemId: second.id });
-    await itemPage.verifyPageIsOpen({ itemId: second.id });
-    await itemPage.addToBag(3);
+    await addItemToBag(itemPage, first, 2);
+    await addItemToBag(itemPage, second, 3);
 
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
@@ -99,12 +88,8 @@ test.describe('Shopping bag', () => {
   test('the summary total is the sum of the line totals', claims('BSK-READ-SUMMARY-TOTAL', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
     const first = await catalogItems.create({ price: 12.5 });
     const second = await catalogItems.create({ price: 7.25 });
-    await itemPage.goto({ itemId: first.id });
-    await itemPage.verifyPageIsOpen({ itemId: first.id });
-    await itemPage.addToBag(2);
-    await itemPage.goto({ itemId: second.id });
-    await itemPage.verifyPageIsOpen({ itemId: second.id });
-    await itemPage.addToBag(3);
+    await addItemToBag(itemPage, first, 2);
+    await addItemToBag(itemPage, second, 3);
 
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
@@ -123,9 +108,7 @@ test.describe('Shopping bag', () => {
   });
 
   test('Check out goes to the checkout page', claims('BSK-ROUTE-CHECKOUT', 'ui'), async ({ itemPage, cartPage, checkoutPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -135,9 +118,7 @@ test.describe('Shopping bag', () => {
   });
 
   test('Continue shopping goes back to the catalog', claims('BSK-ROUTE-CONTINUE', 'ui'), async ({ itemPage, cartPage, homePage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -159,9 +140,7 @@ test.describe('Shopping bag', () => {
   });
 
   test("the increase button raises a line's quantity by 1", claims('BSK-WRITE-INCREASE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -173,9 +152,7 @@ test.describe('Shopping bag', () => {
   });
 
   test("the decrease button lowers a line's quantity by 1", claims('BSK-WRITE-DECREASE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag(2);
+    await addItemToBag(itemPage, catalogItem, 2);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -187,9 +164,7 @@ test.describe('Shopping bag', () => {
   });
 
   test('the decrease button is disabled at quantity 1', claims('BSK-VAL-DECREASE-AT-ONE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
 
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
@@ -198,9 +173,7 @@ test.describe('Shopping bag', () => {
   });
 
   test('a typed quantity is kept for the line', claims('BSK-WRITE-TYPED-QUANTITY', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -215,9 +188,7 @@ test.describe('Shopping bag', () => {
   // `e` is what a user can type into a number box that isn't a number: the box is then empty.
   for (const typed of ['0', '-3', 'e']) {
     test(`a typed quantity of "${typed}" becomes 1`, claims('BSK-VAL-TYPED-BELOW-ONE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-      await itemPage.goto({ itemId: catalogItem.id });
-      await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-      await itemPage.addToBag(2);
+      await addItemToBag(itemPage, catalogItem, 2);
       await cartPage.goto();
       await cartPage.verifyPageIsOpen();
       const input = cartPage.quantityInput(catalogItem.name);
@@ -234,12 +205,8 @@ test.describe('Shopping bag', () => {
   test('Remove takes the line out of the bag', claims('BSK-WRITE-REMOVE', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
     const kept = await catalogItems.create();
     const removed = await catalogItems.create();
-    await itemPage.goto({ itemId: kept.id });
-    await itemPage.verifyPageIsOpen({ itemId: kept.id });
-    await itemPage.addToBag();
-    await itemPage.goto({ itemId: removed.id });
-    await itemPage.verifyPageIsOpen({ itemId: removed.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, kept);
+    await addItemToBag(itemPage, removed);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -250,9 +217,7 @@ test.describe('Shopping bag', () => {
   });
 
   test("removing the bag's last line shows the empty bag", claims('BSK-WRITE-REMOVE-LAST', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -262,9 +227,7 @@ test.describe('Shopping bag', () => {
   });
 
   test("the header's bag badge shows the count itself at 99 items", claims('BSK-UI-HEADER-OVER-99', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -275,9 +238,7 @@ test.describe('Shopping bag', () => {
   });
 
   test("the header's bag badge shows 99+ above 99 items", claims('BSK-UI-HEADER-OVER-99', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
@@ -288,9 +249,7 @@ test.describe('Shopping bag', () => {
   });
 
   test("another user's bag doesn't hold what this user added", claims('BSK-AUTHZ-OWN-BAG', 'ui'), async ({ itemPage, cartPage, catalogItem, users }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
 
     const anotherUser = await users.create();
     await users.logInAs(anotherUser);
@@ -301,9 +260,7 @@ test.describe('Shopping bag', () => {
   });
 
   test('the bag keeps its items after logging out and back in', claims('BSK-READ-KEPT-AFTER-LOGOUT', 'ui'), async ({ itemPage, cartPage, catalogItem, loggedInUser, users }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await itemPage.header.logOut();
 
     await users.logInAs(loggedInUser);
@@ -315,9 +272,7 @@ test.describe('Shopping bag', () => {
 
   test("a line shows the product's current price after the catalog price changes", claims('BSK-READ-CURRENT-PRICE', 'ui'), async ({ itemPage, cartPage, catalog, catalogItems }) => {
     const item = await catalogItems.create({ price: 12.5 });
-    await itemPage.goto({ itemId: item.id });
-    await itemPage.verifyPageIsOpen({ itemId: item.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, item);
 
     await catalog.updateItem(item.id, { price: 15 });
     await cartPage.goto();
@@ -328,9 +283,7 @@ test.describe('Shopping bag', () => {
 
   test('pages still load when a product in the bag was deleted from the catalog', claims('BSK-READ-DELETED-PRODUCT', 'ui'), async ({ itemPage, cartPage, homePage, catalogItems }) => {
     const item = await catalogItems.create();
-    await itemPage.goto({ itemId: item.id });
-    await itemPage.verifyPageIsOpen({ itemId: item.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, item);
     await catalogItems.delete(item);
 
     // Known bug: once a bagged product is deleted from the catalog, every page hangs for that user.
@@ -346,9 +299,7 @@ test.describe('Shopping bag', () => {
   });
 
   test('placing an order empties the bag', claims('BSK-FX-EMPTY-AFTER-ORDER', 'ui'), async ({ itemPage, cartPage, checkoutPage, ordersPage, catalogItem }) => {
-    await itemPage.goto({ itemId: catalogItem.id });
-    await itemPage.verifyPageIsOpen({ itemId: catalogItem.id });
-    await itemPage.addToBag();
+    await addItemToBag(itemPage, catalogItem);
     await checkoutPage.goto();
     await checkoutPage.verifyPageIsOpen();
 
