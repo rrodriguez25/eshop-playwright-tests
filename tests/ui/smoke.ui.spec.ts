@@ -1,7 +1,7 @@
 import { claims, expect, test } from '../../fixtures/test';
 
 test.describe('Home page', { tag: '@smoke' }, () => {
-  test('loads successfully', claims('CAT-UI-HOME-OPENS', 'ui'), async ({ homePage }) => {
+  test('Catalog - Home page loads', claims('CAT-UI-HOME-OPENS', 'ui'), async ({ homePage }) => {
     const response = await homePage.goto();
 
     expect(response?.ok()).toBe(true);
@@ -10,7 +10,7 @@ test.describe('Home page', { tag: '@smoke' }, () => {
 });
 
 test.describe('Item page', { tag: '@smoke' }, () => {
-  test('loads for an existing item', claims('CAT-UI-ITEM-OPENS', 'ui'), async ({ itemPage, testCatalogItem }) => {
+  test('Catalog - Item page loads for an existing item', claims('CAT-UI-ITEM-OPENS', 'ui'), async ({ itemPage, testCatalogItem }) => {
     const response = await itemPage.goto({ itemId: testCatalogItem.id });
 
     expect(response?.ok()).toBe(true);
@@ -22,7 +22,7 @@ test.describe('Cart page', { tag: '@smoke' }, () => {
   // Opening the cart only reads alice's basket, so the shared static user is safe here.
   test.use({ user: 'alice' });
 
-  test('loads for a logged-in user', async ({ cartPage }) => {
+  test('Basket - Cart page loads for a logged-in user', async ({ cartPage }) => {
     const response = await cartPage.goto();
 
     expect(response?.ok()).toBe(true);

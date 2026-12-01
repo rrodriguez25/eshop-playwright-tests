@@ -10,7 +10,7 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
 }
 
 test.describe('Database locking', () => {
-  test('a write waiting on a locked row fails with a lock timeout instead of hanging', async ({ db }) => {
+  test('Database - A write waiting on a locked row fails with a lock timeout', async ({ db }) => {
     const user = await createTestUser(db.identity);
     try {
       await db.identity.transaction(async tx => {
@@ -23,7 +23,7 @@ test.describe('Database locking', () => {
     }
   });
 
-  test('a transaction that loses a deadlock is retried and commits', async ({ db }) => {
+  test('Database - A transaction that loses a deadlock is retried and commits', async ({ db }) => {
     const first = await createTestUser(db.identity);
     const second = await createTestUser(db.identity);
     try {

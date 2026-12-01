@@ -197,9 +197,9 @@
       "endpoints": [],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/ui/smoke.spec.ts 'loads successfully'",
+      "sourceNote": "tests/ui/smoke.ui.spec.ts 'Catalog - Home page loads'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     },
     {
       "id": "CAT-UI-ITEM-OPENS",
@@ -208,9 +208,9 @@
       "endpoints": [],
       "kind": "happy",
       "source": "existing-test",
-      "sourceNote": "tests/ui/smoke.spec.ts 'loads for an existing item'",
+      "sourceNote": "tests/ui/smoke.ui.spec.ts 'Catalog - Item page loads for an existing item'",
       "status": "active",
-      "lastUpdated": "2026-11-26"
+      "lastUpdated": "2026-12-01"
     }
   ]
 }

@@ -6,7 +6,7 @@ test.describe('Test orders', () => {
   test.describe('for the logged-in new user', () => {
     test.use({ user: 'new' });
 
-    test('are placed through the Ordering API and listed for their buyer', async ({ testOrders, orderingApi }) => {
+    test('Test orders - Placed order is listed for its buyer with its total', async ({ testOrders, orderingApi }) => {
       const order = await testOrders.place();
 
       const listed = await orderingApi.getOrders();
@@ -15,7 +15,7 @@ test.describe('Test orders', () => {
       expect(order.total, '1 × 12.50 + 2 × 7.25').toBe(27);
     });
 
-    test("for another buyer don't show in the logged-in user's orders", async ({ testOrders, orderingApi, testUsers }) => {
+    test("Test orders - Another buyer's order isn't listed for the logged-in user", async ({ testOrders, orderingApi, testUsers }) => {
       const buyer = await testUsers.create();
 
       const order = await testOrders.place({ buyer, lines: [{ price: 30, quantity: 3 }] });
@@ -26,7 +26,7 @@ test.describe('Test orders', () => {
       expect(loggedInUsersOrders).toEqual([]);
     });
 
-    test('use an existing catalog item for a line given one', async ({ testOrders, testCatalogItems }) => {
+    test('Test orders - A line given an existing catalog item uses that item', async ({ testOrders, testCatalogItems }) => {
       const item = await testCatalogItems.create({ price: 4.5 });
 
       const order = await testOrders.place({ lines: [{ item, quantity: 4 }] });
@@ -39,13 +39,13 @@ test.describe('Test orders', () => {
   test.describe('for a static user', () => {
     test.use({ user: 'alice' });
 
-    test('are refused, so a shared user never gets orders', async ({ testOrders }) => {
+    test('Test orders - A static user is refused as a buyer', async ({ testOrders }) => {
       await expect(testOrders.place()).rejects.toThrow(/static user "alice"/);
     });
   });
 
   test.describe('with no one logged in', () => {
-    test('the Ordering API refuses to be called as nobody, naming the ways out', async ({ orderingApi }) => {
+    test('Test orders - Calling the Ordering API with no one logged in names .as() and .anonymous()', async ({ orderingApi }) => {
       await expect(orderingApi.getOrders()).rejects.toThrow(/No one is logged in.*\.as\(user\) or \.anonymous\(\)/);
     });
   });

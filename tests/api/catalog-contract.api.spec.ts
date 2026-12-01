@@ -8,33 +8,33 @@ import { createCatalogItem } from '../../helpers/api/catalog';
 
 test.describe('Catalog API contract', { tag: '@contract' }, () => {
   test.describe('success responses', () => {
-    test('GET /items (v2) matches the contract', async ({ catalogApi }) => {
+    test('Catalog - GET /items (v2) response matches the contract', async ({ catalogApi }) => {
       const page = await catalogApi.getItems({ pageSize: 5 });
 
       expect(page.data.length).toBeGreaterThan(0);
     });
 
-    test('GET /items/{id} matches the contract', claims('CAT-READ-ITEM-BY-ID', 'api'), async ({ catalogApi }) => {
+    test('Catalog - GET /items/{id} response matches the contract', claims('CAT-READ-ITEM-BY-ID', 'api'), async ({ catalogApi }) => {
       const item = await catalogApi.getItem(1);
 
       expect(item.id).toBe(1);
     });
 
-    test('GET /items/by matches the contract', async ({ catalogApi }) => {
+    test('Catalog - GET /items/by response matches the contract', async ({ catalogApi }) => {
       const items = await catalogApi.getItemsByIds([1, 2]);
 
       expect(items).toHaveLength(2);
     });
 
-    test('GET /catalogtypes matches the contract', claims('CAT-READ-TYPES', 'api'), async ({ catalogApi }) => {
+    test('Catalog - GET /catalogtypes response matches the contract', claims('CAT-READ-TYPES', 'api'), async ({ catalogApi }) => {
       expect((await catalogApi.getTypes()).length).toBeGreaterThan(0);
     });
 
-    test('GET /catalogbrands matches the contract', claims('CAT-READ-BRANDS', 'api'), async ({ catalogApi }) => {
+    test('Catalog - GET /catalogbrands response matches the contract', claims('CAT-READ-BRANDS', 'api'), async ({ catalogApi }) => {
       expect((await catalogApi.getBrands()).length).toBeGreaterThan(0);
     });
 
-    test('POST, PUT and DELETE /items match the contract', claims('CAT-WRITE-DELETE', 'api'), async ({ catalogApi }) => {
+    test('Catalog - POST, PUT and DELETE /items responses match the contract', claims('CAT-WRITE-DELETE', 'api'), async ({ catalogApi }) => {
       const { id } = await createCatalogItem(catalogApi);
 
       await catalogApi.updateItem(id, { price: 12.5 });
@@ -45,19 +45,19 @@ test.describe('Catalog API contract', { tag: '@contract' }, () => {
   });
 
   test.describe('error responses', () => {
-    test('GET /items/{id} with an invalid id returns the documented 400', claims('CAT-VAL-ITEM-ID-INVALID', 'api'), async ({ catalogApi }) => {
+    test('Catalog - GET /items/{id} with an invalid id returns the documented 400', claims('CAT-VAL-ITEM-ID-INVALID', 'api'), async ({ catalogApi }) => {
       await expect(catalogApi.getItem(0)).rejects.toThrow('GET /api/catalog/items/0 -> 400');
     });
 
-    test('GET /items/{id} for a missing item returns the documented 404', claims('CAT-VAL-ITEM-MISSING', 'api'), async ({ catalogApi }) => {
+    test('Catalog - GET /items/{id} for a missing item returns the documented 404', claims('CAT-VAL-ITEM-MISSING', 'api'), async ({ catalogApi }) => {
       await expect(catalogApi.getItem(999_999_999)).rejects.toThrow('GET /api/catalog/items/999999999 -> 404');
     });
 
-    test('DELETE /items/{id} for a missing item returns the documented 404', claims('CAT-VAL-DELETE-MISSING', 'api'), async ({ catalogApi }) => {
+    test('Catalog - DELETE /items/{id} for a missing item returns the documented 404', claims('CAT-VAL-DELETE-MISSING', 'api'), async ({ catalogApi }) => {
       await expect(catalogApi.deleteItem(999_999_999)).rejects.toThrow('DELETE /api/catalog/items/999999999 -> 404');
     });
 
-    test('POST /items without a name returns the documented 400', claims('CAT-VAL-CREATE-NO-NAME', 'api'), async ({ catalogApi }) => {
+    test('Catalog - POST /items without a name returns the documented 400', claims('CAT-VAL-CREATE-NO-NAME', 'api'), async ({ catalogApi }) => {
       // Known bug: a missing name fails in the database and returns an undocumented 500.
       await knownBug('issue-2026-11-25-35712', async () => {
         await expect(catalogApi.createItem({ name: undefined } as never, 1)).rejects.toThrow('POST /api/catalog/items -> 400');
@@ -77,45 +77,45 @@ test.describe('Contract validator', { tag: '@contract' }, () => {
   const check = (status: number, body: unknown, contentType = 'application/json; charset=utf-8') =>
     () => validator.check(getItem, status, contentType, typeof body === 'string' ? body : JSON.stringify(body));
 
-  test('accepts a response that matches the contract', () => {
+  test('Contract validator - Accepts a response that matches the contract', () => {
     expect(check(200, validItem)).not.toThrow();
   });
 
-  test('rejects a missing non-nullable property', () => {
+  test('Contract validator - Rejects a missing non-nullable property', () => {
     const { price: _price, ...withoutPrice } = validItem;
 
     expect(check(200, withoutPrice)).toThrow(ContractError);
     expect(check(200, withoutPrice)).toThrow("must have required property 'price'");
   });
 
-  test('rejects a number sent as a string', () => {
+  test('Contract validator - Rejects a number sent as a string', () => {
     expect(check(200, { ...validItem, price: '9.99' })).toThrow('/price must be number');
   });
 
-  test('rejects an int32 value out of range', () => {
+  test('Contract validator - Rejects an int32 value out of range', () => {
     expect(check(200, { ...validItem, id: 2 ** 31 })).toThrow('/id must match format "int32"');
   });
 
-  test('rejects a status the contract does not document', () => {
+  test("Contract validator - Rejects a status the contract doesn't document", () => {
     expect(check(500, {})).toThrow('status is not in the contract');
   });
 
-  test('accepts a problem details body on an error the contract documents without a body', () => {
+  test('Contract validator - Accepts a problem details body on an error documented without one', () => {
     const problem = { type: 'https://tools.ietf.org/html/rfc9110#section-15.5.5', title: 'Not Found', status: 404, traceId: '00-1' };
 
     expect(check(404, problem, 'application/problem+json')).not.toThrow();
   });
 
-  test('rejects a malformed problem details body', () => {
+  test('Contract validator - Rejects a malformed problem details body', () => {
     expect(check(404, { title: 'Not Found', status: 500 }, 'application/problem+json')).toThrow('reports status 500');
     expect(check(404, { title: 42 }, 'application/problem+json')).toThrow('/title must be string');
   });
 
-  test('rejects any other body where the contract documents none', () => {
+  test('Contract validator - Rejects any other body where the contract documents none', () => {
     expect(check(404, { error: 'missing' })).toThrow('the contract documents none');
   });
 
-  test('rejects an undocumented content type', () => {
+  test('Contract validator - Rejects an undocumented content type', () => {
     expect(check(200, validItem, 'text/html')).toThrow('content type "text/html" is not in the contract');
   });
 });
