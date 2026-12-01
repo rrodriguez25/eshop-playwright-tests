@@ -252,8 +252,10 @@ export class CheckoutPage extends BasePage {
 - Specs reach the database only through `helpers/db`, using the `db` fixture.
 - Every value is a parameter (`$1`, `$2`). Names that can't be parameterized go through
   `identifier()` / `table()` in `db/sql.ts`.
-- eShop's table names are capitalized and must be quoted (`"Catalog"`). `orderingdb` uses the
-  `ordering` schema.
+- Take table names from eShop's EF Core mappings, never by guessing the case. Catalog and
+  Identity use capitalized names, which must be quoted (`"Catalog"`, `"AspNetUsers"`);
+  `orderingdb` uses lowercase names in the `ordering` schema (`ordering.orders`,
+  `ordering."orderItems"`).
 - Change state through the API; use the database to verify it. Write directly only for state the
   API can't create, and only rows the test owns. Why: direct writes skip eShop's own logic and
   integration events, so other services never react to them.

@@ -7,6 +7,7 @@ anyway. Check each state's snapshot against this list. Each entry is a case seen
 | --- | --- | --- |
 | **`aria-*` on an element with no role is dropped.** `aria-current`, `aria-disabled` on a `<span>` don't appear. | Current page number in the catalog pagination: `generic "5"`, no `[current]` | Scoped attribute selector (`pagination.locator('[aria-current="page"]')`) with a comment |
 | **Accessible names include live data.** | Filter options "AirStrider 2" (count changes with selection); sort combobox "Sort Name: A to Z" (changes with the choice) | Anchored regex from the escaped label: `^AirStrider \d+$`, `^Sort ` |
+| **A field's name grows its validation message.** Once invalid, a labelled input's accessible name is the label plus the message. | Checkout's "Zip code" input becomes "Zip code The ZipCode field is required." | Anchored regex from the label (`^Zip code`), not an exact name |
 | **`aria-label` overrides visible text.** | The cart's Remove button shows "Remove" but is named "Remove <product> from your bag" | The accessible name: `getByRole('button', { name: 'Remove … from your bag' })` |
 | **The page heading sits outside `main`.** | The hero h1 is rendered by `HeaderBar.razor`, so `main.getByRole('heading')` misses it | Locate it from `page`, not from `main` |
 | **Composite names on cards.** A link's name joins image alt, brand, name and price. | "Adventurer GPS Watch Solstix Adventurer GPS Watch $199.99" | `links.filter({ has: page.getByText(name, { exact: true }) })` |

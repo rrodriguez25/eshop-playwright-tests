@@ -22,9 +22,9 @@ one human checkpoint: approving which scenarios get tested.
 | Skill | Does | Status |
 | --- | --- | --- |
 | `test-scenario-discovery` | Mines eShop's source and the running app into rows for a module's scenario catalog (`test-tooling/scenarios/<module>.scenarios.json`, rules in [`scenario-catalog.md`](scenario-catalog.md)), for review. Flags suspected defects in the rows; never logs bugs | Written from mining basket; tested by a fresh agent mining ordering, revised |
-| `mapping-page-objects` | Maps the parts of a page the current test needs, from its source and the live page | Written, tested on the cart, revised; to be rescoped to "map what the test needs" with the first test-writing work |
-| `test-writer` | UI and API scenario tests from approved catalog rows, with `claims()`; logs a bug (`pnpm bugs:add`) only when a correct test fails | Planned |
-| `test-data-seeder` | Test data through fixtures and the API, unique names, cleanup | Planned |
+| `mapping-page-objects` | Maps the parts of a page the current test needs, from its source and the live page | Written, tested on the cart, revised; rescoped to "map what the test needs" from writing basket's tests |
+| `test-writer` | UI and API scenario tests from approved catalog rows, with `claims()`; logs a bug (`pnpm bugs:add`) only when a correct test fails | Written from writing basket's tests and their review; tested by a fresh agent on four ordering rows |
+| `test-data-seeder` | Test data through fixtures and the API, unique names, cleanup, parallel and lock safety | Written from basket's test data and a baseline run; tested by a fresh agent seeding placed orders |
 | `test-reviewer` | Checks a change against the conventions and the rows it claims; runs the tests (`--repeat-each`, flaky triage, known-bug markers) | Planned |
 
 Each skill is written from real work, not up front: do the task for real, note where an agent
@@ -98,13 +98,17 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
 - Conventions: written (`docs/playwright-conventions.md`).
 - Tools: Playwright MCP in `.mcp.json`; eShop's source readable through
   `permissions.additionalDirectories` in `.claude/settings.local.json`.
-- Page objects: catalog (`HomePage`), item (`ItemPage`), cart (`CartPage`, mostly Unverified
-  until re-mapped with a test user) and the header bar component (`HeaderBar`).
+- Page objects: catalog (`HomePage`), item (`ItemPage`), cart (`CartPage`), checkout
+  (`CheckoutPage`), Identity's login (`LoginPage`), orders (`OrdersPage`) and the header bar
+  component (`HeaderBar`). Those added for tests are mapped only as far as the tests use them.
+- Tests: catalog (UI and API) and basket (UI, 26 of 27 rows; one blocked by a known bug).
 - Test data: static users (`data/users.json`) for logged-in reads; a new user per test (`test.use({ user: 'new' })`, more through `users`)
   for tests that change a basket, orders or profile.
 - Skills:
   - `mapping-page-objects`, written from mapping the catalog pages, tested on the cart and
-    revised. Next: rescope it to "map what the test needs" with the first test-writing work.
+    revised; rescoped to "map what the test needs" (a full-screen sweep only when asked).
+  - `test-writer` and `test-data-seeder`, written from writing basket's tests, the review of
+    that PR and a baseline run each; tested by fresh agents on ordering rows and seeded orders.
   - `test-scenario-discovery`, written from mining the basket module, tested by a fresh agent
     mining ordering, and revised from that run (evidence when eShop's tests pin a buggy status,
     wording refusals, unreachable layers, background-process timing).
