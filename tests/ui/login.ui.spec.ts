@@ -1,4 +1,4 @@
-import { expect, test } from '../../fixtures/test';
+import { expect, staticCredentials, test } from '../../fixtures/test';
 import { staticUser } from '../../helpers/setup/static-users';
 
 test.describe('Logged-in header as alice', () => {
@@ -33,7 +33,7 @@ test.describe('Logged-in header as a new user', () => {
     await homePage.header.verifyLoggedInAs(loggedInUser.username);
   });
 
-  test('shares the static users password', async ({ loggedInUser, staticCredentials }) => {
+  test('shares the static users password', async ({ loggedInUser }) => {
     expect(loggedInUser.password, 'new users log in with USER_PASSWORD, like static users').toBe(staticCredentials('alice').password);
   });
 });
@@ -55,7 +55,7 @@ test.describe('Switching users', () => {
 test.describe('Per-worker login', () => {
   // A worker logs in several users with one client. If the first user's Identity cookie carried
   // over, the second login would skip Identity's form and fail at its first step.
-  test('logs a second user in after the first', async ({ identity, staticCredentials }) => {
+  test('logs a second user in after the first', async ({ identity }) => {
     await identity.logIn(staticCredentials('alice'));
 
     await expect(identity.logIn(staticCredentials('bob'))).resolves.toBeDefined();

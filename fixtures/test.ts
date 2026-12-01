@@ -26,6 +26,11 @@ import { apiServiceFixture, pageFixture } from './factory';
  */
 const SESSION_MAX_AGE_MS = 50 * 60 * 1000;
 
+/** Username and the shared `USER_PASSWORD` of a static user from `data/users.json`. */
+export function staticCredentials(key: StaticUserKey): Credentials {
+  return { username: staticUser(key).username, password: env.userPassword };
+}
+
 /** One page object per screen, built on the test's page. */
 type PageFixtures = {
   homePage: HomePage;
@@ -82,9 +87,7 @@ type UserFixtures = {
 type UserWorkerFixtures = {
   /** Logs users in to eShop's web app over HTTP. */
   identity: IdentityClient;
-  /** Username and the shared `USER_PASSWORD` of a static user from `data/users.json`. */
-  staticCredentials: (key: StaticUserKey) => Credentials;
-  /** This worker's logged-in sessions, one per static user, made on first use. */
+  /** Internal to static users: this worker's logged-in sessions, one per user, made on first use. */
   sessions: SessionStore;
 };
 
@@ -135,7 +138,7 @@ export const test = base.extend<
   // Users
   user: [undefined, { option: true }],
   // Static users only: the browser starts from the session this worker saved for them.
-  storageState: async ({ user, sessions, staticCredentials, storageState }, use) => {
+  storageState: async ({ user, sessions, storageState }, use) => {
     await use(user === undefined || user === 'new' ? storageState : await sessions.sessionFile(user, staticCredentials(user)));
   },
   newUser: [async ({ user, db }, use) => {
@@ -159,7 +162,7 @@ export const test = base.extend<
     }
     await use(context);
   },
-  loggedInUser: async ({ user, newUser, staticCredentials }, use) => {
+  loggedInUser: async ({ user, newUser }, use) => {
     if (user === undefined) {
       throw new Error("loggedInUser: no one is logged in; set test.use({ user: 'new' }) or a static user");
     }
@@ -170,7 +173,7 @@ export const test = base.extend<
     if (!newUser) throw new Error("loggedInUser: user is 'new' but no user was created");
     await use(newUser);
   },
-  users: async ({ db, identity, context, staticCredentials }, use) => {
+  users: async ({ db, identity, context }, use) => {
     const created: TestUser[] = [];
     try {
       await use({
@@ -195,12 +198,9 @@ export const test = base.extend<
   identity: [async ({ playwright }, use) => {
     await use(new IdentityClient(playwright.request, env.baseUrl));
   }, { scope: 'worker' }],
-  staticCredentials: [async ({}, use) => {
-    await use(key => ({ username: staticUser(key).username, password: env.userPassword }));
-  }, { scope: 'worker' }],
   sessions: [async ({ identity }, use, workerInfo) => {
     await use(new SessionStore(identity, SESSION_DIR, workerInfo.parallelIndex, { maxAgeMs: SESSION_MAX_AGE_MS }));
-  }, { scope: 'worker' }],
+  }, { scope: 'worker', box: true }],
 
   // Test data
   catalogItem: async ({ catalog }, use) => {
