@@ -72,7 +72,9 @@ and isolation (§8), fixtures and naming (§10). This skill is the procedure and
 
 9. **Stay in scope and report.** When a convention doesn't cover the new data (a new kind of
    leftover, a new external dependency), propose the rule in the report rather than editing the
-   conventions in passing. Report: the fixture's API with a snippet; how data is created,
+   conventions in passing. When the brief asks for the rule, write it, and list it in the report
+   as a rule change for the person to approve. Doc edits your change forces (a renamed fixture)
+   are part of the change. Report: the fixture's API with a snippet; how data is created,
    identified and cleaned up, and what's left behind; side effects and timing; eShop dependencies
    with `file:line`; the checks run.
 
