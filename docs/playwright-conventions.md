@@ -21,13 +21,13 @@ tests/  ──►  helpers/  ──►  pages/   api/   auth/   db/  ──►  
 | --- | --- | --- |
 | `tests/ui`, `tests/api`, `tests/db` | Specs: what is tested and what is expected. | Fixtures, helpers, page objects, API services |
 | `tests/preflight` | Checks that must pass before the suite runs (see [Before the suite](#before-the-suite)). | Same as specs |
-| `helpers/` | Reusable steps and utilities, by type (see [Helpers](#helpers)). | Page objects, API services, `db/`, `data/`, other helpers |
+| `helpers/` | Reusable steps and utilities, by type (see [Helpers](#helpers)). | Page objects, API services, `db/`, `data/`, other helpers; `helpers/setup/` also `config/env.ts` |
 | `pages/` | Page objects: locators, actions and verifications for one page. Components shared by pages in `pages/components/`. | `@playwright/test`, other page objects and components |
 | `api/` | One typed service class per eShop API, plus generated types. | `APIRequestContext` only |
 | `auth/` | Logging users in to eShop's Identity and holding their sessions. No user data, no SQL. | `@playwright/test` and Node built-ins only |
 | `db/` | Connections, queries, transactions. No eShop table knowledge. | `pg` only |
 | `data/` | Static test data as JSON, such as `users.json`, and `bugs.json`: every known eShop bug, open or fixed, kept here so it's easy to find. No secrets. | Nothing |
-| `fixtures/test.ts` | The `test`, `expect`, `claims` and `knownBug` every spec imports. | Everything above |
+| `fixtures/test.ts` | The `test`, `expect`, `claims` and `knownBug` every spec imports. Only what needs setup, teardown or per-test or per-worker state is a fixture; a plain lookup is a helper function. | Everything above |
 | `config/env.ts` | Every environment variable the suite reads. | `process.env` |
 | `test-tooling/` | The scenario catalog (`scenarios/`, `inventory/`: modules, inventories, catalogs, `claims()`, the code behind `check:scenarios` and `scenarios:report`; see [`scenario-catalog.md`](scenario-catalog.md)) and the code for known eShop bugs (`bugs/`: `knownBug()`, the known-bugs reporter, the code behind `bugs:add` and `bugs:sync`; the list itself is `data/bugs.json`). Never imported by page objects, services or helpers. | `config/paths.ts`, `data/bugs.json`, Node built-ins, `typescript`, `ajv`, `@playwright/test` |
 
@@ -39,7 +39,7 @@ tests/  ──►  helpers/  ──►  pages/   api/   auth/   db/  ──►  
 - `auth/` knows how a user logs in, never where the user came from: it takes URLs and credentials
   as arguments and reads no environment variables. Static users come from `data/users.json`;
   users a test creates come from `helpers/setup/`. Specs never import `auth/`; they log in through
-  `test.use({ user: '<key>' })` or a fixture.
+  `test.use({ user: '<key>' | 'new' })` or the `users` fixture.
 
 ### Before the suite
 
@@ -66,14 +66,17 @@ Where a new helper goes, first match wins:
 | `helpers/setup/` | Multi-layer arrange and cleanup, test data utilities | A single read with no setup purpose |
 | `helpers/db/` | Queries and writes on eShop's databases | API calls, browser steps |
 | `helpers/api/` | Multi-call API flows, typed builders of API payloads | SQL, browser steps |
-| `helpers/ui/` | Flows spanning several page objects, request and response matchers | SQL, API calls |
+| `helpers/ui/` | Flows spanning several page objects, browser-only setup that opens a page and uses its actions, request and response matchers | SQL, API calls |
 | `helpers/` root | Utilities usable in any project: `function-helper.ts` (general functions), `retry-helper.ts` (retrying and polling) | Anything that knows about eShop |
 
 - Keep database and API work separate. If a helper would do both, write one in `helpers/db/` and
   one in `helpers/api/` when each is useful alone. Only an indivisible operation combines them,
   and that is setup, so it goes in `helpers/setup/`.
-- A single page's actions belong in its page object, not in `helpers/ui/`. `helpers/ui/` is for
-  flows that span pages.
+- A single page's actions belong in its page object, not in `helpers/ui/`, and a page object
+  method never opens its own page. `helpers/ui/` is for flows that span pages, and for setup that
+  opens a page and uses its actions (`addItemToBag()`: open the item page, then
+  `ItemPage.addToBag()`). A test whose behaviour is that action calls the page object directly,
+  so the step under test stays visible.
 - Extract logic into a shared function once it appears in three or more places (specs, helpers
   or page objects). Two copies stay inline. Why: extracting earlier guesses at an abstraction
   before the cases show what it should be.
@@ -86,9 +89,8 @@ Where a new helper goes, first match wins:
 
 ## 2. Imports
 
-- Specs import `test`, `expect` and `claims` from `fixtures/test`, never from `@playwright/test`
-  or `test-tooling/`. Why: the
-  custom fixtures (`homePage`, `catalog`, `ordering`, `db`) exist only on the extended `test`;
+- Specs import `test`, `expect`, `claims` and `knownBug` from `fixtures/test`, never from
+  `@playwright/test` or `test-tooling/`. Why: the custom fixtures (`homePage`, `catalog`, `ordering`, `db`) exist only on the extended `test`;
   the base import compiles but fails at runtime.
 - Use `import type` for type-only imports.
 
@@ -298,11 +300,19 @@ export class CheckoutPage extends BasePage {
 - Never use a static user for a test that changes the basket, orders or profile. Why: that state
   belongs to the user, so parallel tests sharing the user would overwrite each other. Those tests
   create their own user.
-- A test gets its own user from the `testUser` fixture: requesting it creates a `test-user-…`
-  user, logs the browser in as them, and deletes the user after the test. It can't be combined
-  with `test.use({ user })`. The user is written to identitydb (`helpers/setup/test-users.ts`)
-  because eShop's Identity has no registration; this is the direct write §7 allows. Tests using
-  it need the database settings in `.env`.
+- A test gets its own user with `test.use({ user: 'new' })`: each test creates a `test-user-…`
+  user, starts logged in as them, and deletes the user afterwards. The user is written to
+  identitydb (`helpers/setup/test-users.ts`) because eShop's Identity has no registration; this is
+  the direct write §7 allows. Tests that create users need the database settings in `.env`.
+- Only static users' sessions are saved per worker. A new user exists for one test, so they are
+  logged in for that test only.
+- A test that needs the logged-in user's details asks for `loggedInUser`; it is the same user,
+  static or new. A test with more than one user gets the others from `users`:
+  `users.create()` makes one (not logged in, deleted after the test) and `users.logInAs(user)`
+  replaces the browser's session with a fresh login. It takes a created user, a static key
+  (`'bob'`) or `loggedInUser`, so a test can switch users and back.
+- A test that must not be logged in leaves `user` unset. In a `describe` that sets it, give those
+  tests a `describe` of their own.
 - Every user, static or test-owned, logs in with `USER_PASSWORD`. Why: a person can sign in as
   any user the suite made, and a user left behind by a crashed run is still usable.
 - Deleting a test user leaves what other services keep for them: the basket in Redis and orders
@@ -383,11 +393,16 @@ export class CheckoutPage extends BasePage {
 - Folders start flat and are grouped only when an area grows:
   - Page objects move into a subfolder named after the app area once it has several pages,
     following eShop's navigation (`pages/user/orders-page.ts`).
+  - Until then, `fixtures/test.ts` keeps one type per group (`PageFixtures`, `ApiFixtures`,
+    `DbWorkerFixtures`, `UserFixtures`, `DataFixtures`, with a `…WorkerFixtures` type for a
+    group's worker-scoped ones) and defines the fixtures in the same groups and order. A new
+    fixture joins its group.
   - Fixtures split by type once `fixtures/test.ts` gets long: `fixtures/page-fixtures.ts` (page
-    objects), `api-fixtures.ts` (API services), `data-fixtures.ts` (test data with teardown, such
-    as `catalogItem`) and `db-fixtures.ts`. `fixtures/test.ts` combines them with `mergeTests` and
-    stays the only file specs import. Repeated fixture shapes get a factory in
-    `fixtures/factory.ts` (`pageFixture`, `apiServiceFixture`).
+    objects), `api-fixtures.ts` (API services), `db-fixtures.ts`, `user-fixtures.ts` (who is
+    logged in, built on `db-fixtures`) and `data-fixtures.ts` (test data with teardown, such as
+    `catalogItem`). `fixtures/test.ts` combines them with `mergeTests` and stays the only file
+    specs import. Repeated fixture shapes get a factory in `fixtures/factory.ts` (`pageFixture`,
+    `apiServiceFixture`).
 - Named exports only. Exception: a reporter's class is its file's default export, because
   Playwright loads reporters that way.
 - TypeScript is `strict` with `noUncheckedIndexedAccess`. Avoid `!` and `as`; prefer a check that

@@ -47,19 +47,19 @@ export class CartPage extends BasePage {
   readonly startShoppingLink: Locator;
 
   // Items
-  // Unverified: from CartPage.razor, renders only when the bag has items. Every row, in the order added.
+  /** Rendered only when the bag has items. Every row, in the order added. */
   readonly itemRows: Locator;
 
   // Summary
-  // Unverified: from CartPage.razor, the summary renders only when the bag has items.
+  /** Rendered only when the bag has items. */
   readonly summary: Locator;
-  // Unverified: from CartPage.razor, same condition as summary. The sum of all item quantities.
+  /** The sum of all item quantities. */
   readonly summaryQuantity: Locator;
-  // Unverified: from CartPage.razor, same condition as summary. The bag's total price, such as "$1,234.50".
+  /** The bag's total price, such as "$1,234.50". */
   readonly summaryTotal: Locator;
-  // Unverified: from CartPage.razor, same condition as summary. Goes to `/checkout`.
+  /** Goes to `/checkout`. */
   readonly checkOutLink: Locator;
-  // Unverified: from CartPage.razor, same condition as summary. Goes to the catalog at `/`.
+  /** Goes to the catalog at `/`. */
   readonly continueShoppingLink: Locator;
 
   constructor(page: Page) {
@@ -85,7 +85,6 @@ export class CartPage extends BasePage {
     this.continueShoppingLink = this.summary.getByRole('link', { name: CartPage.TEXTS.continueShopping });
   }
 
-  // Unverified: from CartPage.razor, renders only when the bag has this product.
   /**
    * One item's row, found by product name. The bag shows no brand, so two products with the same
    * name (two brands sell an "Apex Climbing Harness") can't be told apart here.
@@ -94,40 +93,39 @@ export class CartPage extends BasePage {
     return this.itemRows.filter({ has: this.page.getByText(productName, { exact: true }) });
   }
 
-  // Unverified: from CartPage.razor, same condition as item(). The unit price, such as "$12.50".
+  /** The unit price, such as "$12.50". */
   itemUnitPrice(productName: string): Locator {
     // The price is a paragraph with no label; its class is the only hook.
     return this.item(productName).locator('.price');
   }
 
-  // Unverified: from CartPage.razor, same condition as item(). Unit price times quantity.
+  /** Unit price times quantity. */
   itemTotal(productName: string): Locator {
     // The line total is a div with no role or label; its class is the only hook.
     return this.item(productName).locator('.catalog-item-total');
   }
 
-  // Unverified: from CartPage.razor, same condition as item(). Disabled while the quantity is 1.
+  /** Disabled while the quantity is 1. */
   decreaseQuantityButton(productName: string): Locator {
     return this.page
       .getByRole('main')
       .getByRole('button', { name: `${CartPage.TEXTS.decreaseQuantityPrefix} ${productName}`, exact: true });
   }
 
-  // Unverified: from CartPage.razor, same condition as item(). A number input; see setQuantity().
+  /** A number input; see setQuantity(). */
   quantityInput(productName: string): Locator {
     return this.page
       .getByRole('main')
       .getByRole('spinbutton', { name: `${CartPage.TEXTS.quantityPrefix} ${productName}`, exact: true });
   }
 
-  // Unverified: from CartPage.razor, same condition as item().
   increaseQuantityButton(productName: string): Locator {
     return this.page
       .getByRole('main')
       .getByRole('button', { name: `${CartPage.TEXTS.increaseQuantityPrefix} ${productName}`, exact: true });
   }
 
-  // Unverified: from CartPage.razor, same condition as item(). Shows "Remove"; its accessible name names the product.
+  /** Shows "Remove"; its accessible name names the product. */
   removeButton(productName: string): Locator {
     return this.page.getByRole('main').getByRole('button', {
       name: `${CartPage.TEXTS.removePrefix} ${productName} ${CartPage.TEXTS.removeSuffix}`,
@@ -139,7 +137,6 @@ export class CartPage extends BasePage {
    * Types a quantity and commits it with Enter, as cart-quantity.js expects. The basket updates
    * in place; wait for the outcome (`quantityInput`, `itemTotal`, `summaryQuantity`) afterwards.
    */
-  // Unverified: from CartPage.razor and cart-quantity.js, needs an item in the bag.
   async setQuantity(productName: string, quantity: number): Promise<void> {
     await test.step(`Set quantity of ${productName} to ${quantity}`, async () => {
       const input = this.quantityInput(productName);

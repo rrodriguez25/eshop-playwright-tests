@@ -27,7 +27,11 @@ export class DbClient {
   private readonly databases = new Map<DatabaseKey, Database>();
   private readonly pools: pg.Pool[] = [];
 
-  constructor(private readonly config: DbConfig) {}
+  /**
+   * `config` may be a function, called when the first database is opened, so settings only some
+   * runs have are read only by the runs that connect.
+   */
+  constructor(private readonly config: DbConfig | (() => DbConfig)) {}
 
   get catalog(): Database {
     return this.database('catalog');
@@ -48,11 +52,12 @@ export class DbClient {
   database(key: DatabaseKey): Database {
     let database = this.databases.get(key);
     if (!database) {
+      const config = typeof this.config === 'function' ? this.config() : this.config;
       const pool = new pg.Pool({
-        host: this.config.host,
-        port: this.config.port,
-        user: this.config.user,
-        password: this.config.password,
+        host: config.host,
+        port: config.port,
+        user: config.user,
+        password: config.password,
         database: DATABASES[key],
         ssl: false,
         max: 4,

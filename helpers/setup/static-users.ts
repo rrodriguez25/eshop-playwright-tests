@@ -1,3 +1,4 @@
+import { env } from '../../config/env';
 import users from '../../data/users.json';
 
 /**
@@ -21,6 +22,11 @@ export const staticUserKeys = Object.keys(staticUsers).filter(isStaticUserKey);
 
 export function staticUser(key: StaticUserKey): StaticUser {
   return staticUsers[key];
+}
+
+/** Username and the shared `USER_PASSWORD` a static user logs in with. */
+export function staticCredentials(key: StaticUserKey): { username: string; password: string } {
+  return { username: staticUser(key).username, password: env.userPassword };
 }
 
 function isStaticUserKey(key: string): key is StaticUserKey {
