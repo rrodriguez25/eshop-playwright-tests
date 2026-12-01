@@ -131,6 +131,10 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
   `basket` (27 rows, mined) and `ordering` (59 rows, mined by a fresh agent with the skill).
 - Known bugs: `data/bugs.json`, `knownBug()`, the known-bugs reporter, `pnpm bugs:add` and
   `pnpm bugs:sync`.
+- API access tokens: the `ordering` fixture calls the Ordering API as the logged-in user
+  (`.as(user)` for another, `.anonymous()` for none), with tokens from eShop's public
+  Swagger UI client, and `orders.place()` seeds orders through the Ordering API.
 - Not yet: an API layer for basket. Basket's API is gRPC, which the inventory doesn't list; it
-  needs gRPC methods in `supplement.json` and a gRPC client with a bearer token.
+  needs gRPC methods in `supplement.json` and a gRPC client. Its token comes the same way, from
+  `basketswaggerui`.
 - Agents: none yet.

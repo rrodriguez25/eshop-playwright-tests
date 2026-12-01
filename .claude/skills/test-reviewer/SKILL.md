@@ -32,6 +32,10 @@ the base has since changed, say so in the finding; it is still a finding.
 2. **List what each test claims.** One line per test: its name, the rows in its `claims()` (or the
    acceptance criterion it was written for), each row's `behaviour`, and its `sourceNote`. Rows
    come from `test-tooling/scenarios/*.scenarios.json`. This table is the spine of the review.
+   A change to fixtures or helpers comes with a check spec that claims no rows; its spine is the
+   fixture's contract instead (`test-data-seeder`): what is created, how it is found, that it is
+   isolated between parallel tests, what is cleaned up or left behind. Label those tests
+   "none (fixture contract)" in the table.
 
 3. **For each test, check it proves its row.**
    - Open the eShop `file:line` the row rests on (`C:\GitHub\eShop`, read-only).
@@ -63,11 +67,17 @@ the base has since changed, say so in the finding; it is still a finding.
 
 6. **Check the scope.** Every change should serve the claimed rows or criteria: page objects
    mapped beyond what the tests use, refactors of other specs, and doc edits the conventions don't
-   require are findings, however good they are.
+   require are findings, however good they are. Doc edits a change forces (a renamed fixture's
+   mentions) are in scope. A new or changed rule is a finding unless the brief asked for it; then
+   check the change presents it as a rule change for the person to approve, and list it in the
+   report so it isn't missed.
 
 7. **Check data and isolation.** Each test owns the data it changes and cleans it up; teardown
    deletes everything even when one delete fails; nothing depends on another test's data or on
-   seeded data's position; what's left behind is what the conventions accept.
+   seeded data's position; what's left behind is what the conventions accept. For setup that
+   calls eShop, read the handlers behind it: does the fixture's comment state what the call sets
+   off (events, background steps), and is what teardown deletes safe for what eShop still does
+   with it afterwards?
 
 8. **Run it.** `pnpm typecheck`, `pnpm check:scenarios`, and each changed spec with
    `--repeat-each=3` headless. When a shared fixture, helper or page object changed, `pnpm test`.

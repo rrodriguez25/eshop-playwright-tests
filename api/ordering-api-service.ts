@@ -1,34 +1,89 @@
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, APIResponse } from '@playwright/test';
+import { ContractValidator, type OpenApiDocument, type Operation } from './contract';
+import type { components } from './generated/ordering';
+import orderingV1 from './generated/ordering.v1.openapi.json';
+
+export type OrderSummary = components['schemas']['OrderSummary'];
+export type Order = components['schemas']['Order'];
+export type CreateOrderRequest = components['schemas']['CreateOrderRequest'];
+export type OrderLine = components['schemas']['BasketItem'];
+
+/** Returns the access token to send, fetching it on first use. */
+export type TokenProvider = () => Promise<string>;
+
+const API_VERSION = '1.0';
+
+/** Every response is validated against the Ordering API's v1 contract. */
+const contract = new ContractValidator('ordering-v1', orderingV1 as unknown as OpenApiDocument);
 
 /**
- * Stub service for the Ordering API.
- *
- * All endpoints on this service require a JWT Bearer token. Identity.API has no
- * headless grant type registered (no ROPC, no Client Credentials), and the eShop
- * source is read-only. The service documents the 401 contract and defers data tests
- * to a future iteration.
- *
- * Future path: register a Client Credentials client in Identity.API, update the
- * Ordering API auth policy to accept service tokens, then expand this service with
- * full CRUD methods.
+ * The Ordering API, called as one user: every request carries that user's access token, from the
+ * `TokenProvider` it was built with, or none when it has no provider. The API takes the user from
+ * the token, so a service only sees its user's orders. Specs get it from the `ordering` fixture.
+ * Methods that return data throw on an unexpected status; the `…Status` methods return it.
  */
 export class OrderingApiService {
   constructor(
     private readonly request: APIRequestContext,
     private readonly baseUrl: string,
+    private readonly token?: TokenProvider,
   ) {}
 
+  /** The same API called with another token, or with none (`undefined`). */
+  withToken(token: TokenProvider | undefined): OrderingApiService {
+    return new OrderingApiService(this.request, this.baseUrl, token);
+  }
+
+  /** The user's orders, in no guaranteed order. */
+  async getOrders(): Promise<OrderSummary[]> {
+    const response = await this.send({ method: 'get', path: '/api/orders' },
+      async () => this.request.get(`${this.baseUrl}/api/orders`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
+    expectStatus(response, 200, 'GET /api/orders');
+    return response.json() as Promise<OrderSummary[]>;
+  }
+
+  /**
+   * Places an order. The API answers 200 with no body and no order number, also when the command
+   * behind it fails, so callers find the new order in `getOrders()`. `requestId` makes the call
+   * idempotent: the same id twice creates one order.
+   */
+  async createOrder(order: CreateOrderRequest, requestId: string): Promise<void> {
+    const response = await this.send({ method: 'post', path: '/api/orders' },
+      async () => this.request.post(`${this.baseUrl}/api/orders`, {
+        params: { 'api-version': API_VERSION },
+        headers: await this.headers({ 'x-requestid': requestId }),
+        data: order,
+      }));
+    expectStatus(response, 200, 'POST /api/orders');
+  }
+
+  /** Status of listing the user's orders. */
   async getOrdersStatus(): Promise<number> {
-    const response = await this.request.get(`${this.baseUrl}/api/orders`, {
-      params: { 'api-version': '1.0' },
-    });
+    const response = await this.send({ method: 'get', path: '/api/orders' },
+      async () => this.request.get(`${this.baseUrl}/api/orders`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
     return response.status();
   }
 
+  /** Status of listing card types. */
   async getCardTypesStatus(): Promise<number> {
-    const response = await this.request.get(`${this.baseUrl}/api/orders/cardtypes`, {
-      params: { 'api-version': '1.0' },
-    });
+    const response = await this.send({ method: 'get', path: '/api/orders/cardtypes' },
+      async () => this.request.get(`${this.baseUrl}/api/orders/cardtypes`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
     return response.status();
   }
+
+  /** The bearer token, when this service has one, plus `extra`. */
+  private async headers(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+    return this.token ? { Authorization: `Bearer ${await this.token()}`, ...extra } : extra;
+  }
+
+  /** Sends a request and validates the response against the contract before anything reads it. */
+  private async send(operation: Operation, request: () => Promise<APIResponse>): Promise<APIResponse> {
+    const response = await request();
+    await contract.validate(response, operation);
+    return response;
+  }
+}
+
+function expectStatus(response: APIResponse, status: number, call: string): void {
+  if (response.status() !== status) throw new Error(`${call} -> ${response.status()}`);
 }

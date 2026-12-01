@@ -1,0 +1,94 @@
+import { randomUUID } from 'node:crypto';
+import { test } from '@playwright/test';
+import type { CreateOrderRequest, OrderingApiService } from '../../api/ordering-api-service';
+import type { TestUser } from '../setup/test-users';
+import type { CreatedCatalogItem } from './catalog';
+
+export interface OrderedLine {
+  item: CreatedCatalogItem;
+  quantity: number;
+}
+
+export interface PlacedOrder {
+  orderNumber: number;
+  /** As the Ordering API reports it: the sum of units times unit price over the lines. */
+  total: number;
+  /** The status right after placing ("submitted"). It moves on by itself: see `placeOrder`. */
+  status: string;
+  buyer: TestUser;
+  lines: OrderedLine[];
+}
+
+/** The card details eShop's own checkout sends (`src/WebApp/Services/BasketState.cs:92-97`). */
+const CHECKOUT_CARD = {
+  cardNumber: '1111222233334444',
+  cardHolderName: 'TESTUSER',
+  cardSecurityNumber: '111',
+  cardTypeId: 1,
+} as const;
+
+/**
+ * Places an order for `buyer` through `ordering`, which must be called as the buyer
+ * (`ordering.as(buyer)`). The order is built as the web app's checkout builds it
+ * (`src/WebApp/Services/BasketState.cs:78-109`).
+ *
+ * The API returns no order number, and 200 even when the order isn't created, so the new order is
+ * found by listing the buyer's orders before and after; exactly one must have appeared. Calls for
+ * the same buyer must not overlap, or the two new orders can't be told apart.
+ *
+ * What placing an order sets off in eShop:
+ * - The buyer's bag is emptied (`OrderStartedIntegrationEvent`).
+ * - About a minute later the order leaves "submitted" on its own: the grace period ends, stock is
+ *   checked, then it is paid, or cancelled when stock is short. Assert "submitted" right away, or
+ *   poll for the status a test needs.
+ */
+export async function placeOrder(
+  ordering: OrderingApiService,
+  buyer: TestUser,
+  lines: OrderedLine[],
+): Promise<PlacedOrder> {
+  const summary = lines.map(line => `${line.quantity} × ${line.item.name}`).join(', ');
+  return test.step(`Place an order for ${buyer.username}: ${summary}`, async () => {
+    const before = new Set((await ordering.getOrders()).map(order => order.orderNumber));
+
+    await ordering.createOrder(orderRequest(buyer, lines), randomUUID());
+
+    const added = (await ordering.getOrders()).filter(order => !before.has(order.orderNumber));
+    const [order] = added;
+    if (added.length !== 1 || order === undefined) {
+      throw new Error(`placeOrder: expected 1 new order for ${buyer.username}, found ${added.length}; ` +
+        'eShop answers 200 even when creating the order fails, so check its Ordering API logs');
+    }
+    return {
+      orderNumber: Number(order.orderNumber),
+      total: Number(order.total),
+      status: order.status ?? '',
+      buyer,
+      lines,
+    };
+  });
+}
+
+function orderRequest(buyer: TestUser, lines: OrderedLine[]): CreateOrderRequest {
+  const cardExpiration = new Date();
+  cardExpiration.setFullYear(cardExpiration.getFullYear() + 1);
+  return {
+    userId: buyer.id,
+    userName: buyer.username,
+    buyer: buyer.id,
+    street: buyer.street,
+    city: buyer.city,
+    state: buyer.state,
+    country: buyer.country,
+    zipCode: buyer.zipCode,
+    ...CHECKOUT_CARD,
+    cardExpiration: cardExpiration.toISOString(),
+    items: lines.map(({ item, quantity }) => ({
+      id: randomUUID(),
+      productId: item.id,
+      productName: item.name,
+      unitPrice: item.price,
+      quantity,
+    })),
+  };
+}

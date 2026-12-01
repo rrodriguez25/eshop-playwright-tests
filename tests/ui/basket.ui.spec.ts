@@ -248,22 +248,22 @@ test.describe('Shopping bag', () => {
     await expect(cartPage.header.shoppingBagLink).toHaveText('99+');
   });
 
-  test("another user's bag doesn't hold what this user added", claims('BSK-AUTHZ-OWN-BAG', 'ui'), async ({ itemPage, cartPage, catalogItem, users }) => {
+  test("another user's bag doesn't hold what this user added", claims('BSK-AUTHZ-OWN-BAG', 'ui'), async ({ itemPage, cartPage, catalogItem, users, logInAs }) => {
     await addItemToBag(itemPage, catalogItem);
 
     const anotherUser = await users.create();
-    await users.logInAs(anotherUser);
+    await logInAs(anotherUser);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.emptyHeading).toBeVisible();
   });
 
-  test('the bag keeps its items after logging out and back in', claims('BSK-READ-KEPT-AFTER-LOGOUT', 'ui'), async ({ itemPage, cartPage, catalogItem, loggedInUser, users }) => {
+  test('the bag keeps its items after logging out and back in', claims('BSK-READ-KEPT-AFTER-LOGOUT', 'ui'), async ({ itemPage, cartPage, catalogItem, loggedInUser, logInAs }) => {
     await addItemToBag(itemPage, catalogItem);
     await itemPage.header.logOut();
 
-    await users.logInAs(loggedInUser);
+    await logInAs(loggedInUser);
     await cartPage.goto();
     await cartPage.verifyPageIsOpen();
 
