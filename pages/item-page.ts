@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BasePage } from './base-page';
 
 /**
@@ -71,5 +71,19 @@ export class ItemPage extends BasePage<{ itemId: number }> {
     this.inBagShoppingBagLink = this.inBagNotice.getByRole('link', { name: ItemPage.TEXTS.shoppingBag });
     this.notFoundHeading = page.getByRole('heading', { name: ItemPage.TEXTS.notFoundHeading });
     this.notFoundMessage = main.getByText(ItemPage.TEXTS.notFoundMessage);
+  }
+
+  /**
+   * Adds this product to the bag, one "Add to shopping bag" click per unit, starting from none in
+   * the bag. Each add is a form post, so it waits for the notice to show the new count before the
+   * next. For a large quantity, add once and set the quantity on the cart page instead.
+   */
+  async addToBag(quantity = 1): Promise<void> {
+    await test.step(`Add ${quantity} to the bag`, async () => {
+      for (let count = 1; count <= quantity; count++) {
+        await this.addToBagButton.click();
+        await expect(this.inBagNotice).toHaveText(`${count} ${ItemPage.TEXTS.inBag} ${ItemPage.TEXTS.shoppingBag}`);
+      }
+    });
   }
 }
