@@ -90,7 +90,9 @@ written like any other row.
    has confirmed that locator.
 
 6. **Write the tests.** Arrange through fixtures and helpers; in the arrange section, wait for
-   state with page-object actions rather than assertions. Act once. Assert the outcome from
+   state with page-object actions rather than assertions. The one exception is a check that pins
+   the baseline the final assertion compares against (the bag's total before placing the order):
+   keep it, with a comment saying it's a precondition. Act once. Assert the outcome from
    step 2, not an intermediate state. `claims()` names only rows whose behaviour the assertions
    check.
 

@@ -25,7 +25,7 @@ one human checkpoint: approving which scenarios get tested.
 | `mapping-page-objects` | Maps the parts of a page the current test needs, from its source and the live page | Written, tested on the cart, revised; rescoped to "map what the test needs" from writing basket's tests |
 | `test-writer` | UI and API scenario tests from approved catalog rows, with `claims()`; logs a bug (`pnpm bugs:add`) only when a correct test fails | Written from writing basket's tests and their review; tested by a fresh agent on four ordering rows |
 | `test-data-seeder` | Test data through fixtures and the API, unique names, cleanup, parallel and lock safety | Written from basket's test data and a baseline run; tested by a fresh agent seeding placed orders |
-| `test-reviewer` | Checks a change against the conventions and the rows it claims; runs the tests (`--repeat-each`, flaky triage, known-bug markers) | Planned |
+| `test-reviewer` | Checks a change against the conventions and the rows it claims; runs the tests (`--repeat-each`, flaky triage, known-bug markers); gives a pass or changes-needed verdict | Written from the basket PR's review; tested by a fresh agent reviewing a baseline batch of ordering tests |
 | `playwright-suite` | Orchestrates a module's test writing: picks the next batch of unclaimed rows, runs `test-writer` (which uses `mapping-page-objects` and `test-data-seeder`), then `test-reviewer`, and sends findings back to the writer until the batch passes review; only then pushes it and opens or updates the module's pull request | Planned, after `test-reviewer` |
 
 Each skill is written from real work, not up front: do the task for real, note where an agent
@@ -119,6 +119,10 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
     revised; rescoped to "map what the test needs" (a full-screen sweep only when asked).
   - `test-writer` and `test-data-seeder`, written from writing basket's tests, the review of
     that PR and a baseline run each; tested by fresh agents on ordering rows and seeded orders.
+    `test-writer` also derives cases from acceptance criteria.
+  - `test-reviewer`, written from the basket PR's review; tested on a baseline batch of
+    ordering tests with known flaws.
+  - Next: `playwright-suite`, which runs `test-writer` and `test-reviewer` until a batch passes.
   - `test-scenario-discovery`, written from mining the basket module, tested by a fresh agent
     mining ordering, and revised from that run (evidence when eShop's tests pin a buggy status,
     wording refusals, unreachable layers, background-process timing).
