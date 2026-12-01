@@ -72,8 +72,23 @@ export class Database implements Queryable {
     return runExecute(this.pool, sql, params);
   }
 
-  /** Runs `work` in a transaction: commits if it resolves, rolls back if it throws. */
+  /**
+   * Runs `work` in a transaction: commits if it resolves, rolls back if it throws. When Postgres
+   * aborts it to end a deadlock or a serialization conflict, it is rolled back and run again, up
+   * to `TRANSACTION_ATTEMPTS` times in all. So `work` may run more than once: keep it to SQL, with
+   * no API calls, browser steps or other effects outside the transaction.
+   */
   async transaction<R>(work: (tx: Queryable) => Promise<R>): Promise<R> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.runTransaction(work);
+      } catch (error) {
+        if (attempt >= TRANSACTION_ATTEMPTS || !isRetryable(error)) throw error;
+      }
+    }
+  }
+
+  private async runTransaction<R>(work: (tx: Queryable) => Promise<R>): Promise<R> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -87,4 +102,17 @@ export class Database implements Queryable {
       client.release();
     }
   }
+}
+
+/** How many times a transaction runs before a deadlock or serialization failure is thrown. */
+const TRANSACTION_ATTEMPTS = 3;
+
+/** Postgres error codes for a transaction aborted only because of another one: safe to run again. */
+const RETRYABLE_CODES = new Set([
+  '40P01', // deadlock_detected
+  '40001', // serialization_failure
+]);
+
+function isRetryable(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && RETRYABLE_CODES.has(String(error.code));
 }

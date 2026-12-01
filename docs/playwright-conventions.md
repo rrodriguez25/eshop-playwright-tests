@@ -257,7 +257,18 @@ export class CheckoutPage extends BasePage {
 - Change state through the API; use the database to verify it. Write directly only for state the
   API can't create, and only rows the test owns. Why: direct writes skip eShop's own logic and
   integration events, so other services never react to them.
-- Group related writes in `transaction()`.
+- Group related writes in `transaction()`. Keep it to SQL: no API calls, browser steps or waits
+  inside. Why: a transaction holds its locks until it ends, so anything slow inside it makes eShop
+  and other tests wait; and `transaction()` runs the work again when Postgres aborts it for a
+  deadlock or serialization conflict, so anything outside the database would happen twice.
+- Lock waits fail fast: a statement waiting on another transaction's lock throws after 5 seconds
+  (`lock_timeout`, Postgres code `55P03`), and a transaction left idle is ended after 30. A lock
+  timeout means two writers share a row; fix the sharing, don't raise the timeout.
+- Avoid deadlocks by design rather than with explicit locks: write only rows the test owns,
+  delete by the ids it created (never by a name pattern, which parallel workers would overlap),
+  and when one transaction writes several rows, write them in id order. Never write rows eShop's
+  background processes also write, such as orders past their grace period; change those
+  through the API.
 
 ## 8. Test data and isolation
 

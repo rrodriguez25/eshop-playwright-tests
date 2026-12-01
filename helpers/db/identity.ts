@@ -68,6 +68,16 @@ export function findIdentityUserByUserName(db: Queryable, userName: string): Pro
   );
 }
 
+/** Locks a user's row until the transaction ends (`select … for update`). */
+export async function lockIdentityUser(tx: Queryable, id: string): Promise<void> {
+  await tx.query('select 1 from "AspNetUsers" where "Id" = $1 for update', [id]);
+}
+
+/** Writes to a user's row without changing anything Identity reads: a new concurrency stamp. */
+export function touchIdentityUser(db: Queryable, id: string): Promise<number> {
+  return db.execute('update "AspNetUsers" set "ConcurrencyStamp" = $2 where "Id" = $1', [id, randomUUID()]);
+}
+
 /** Tables that reference a user's id in "UserId"; deleted before the user. */
 const USER_CHILD_TABLES = ['AspNetUserClaims', 'AspNetUserLogins', 'AspNetUserTokens', 'AspNetUserRoles'] as const;
 
