@@ -141,7 +141,7 @@ whether that test passes is the test run's answer.
 ```ts
 import { claims, expect, test } from '../../fixtures/test';
 
-test('filters by name prefix', claims('CAT-READ-FILTER-NAME-PREFIX', 'api'), async ({ catalog }) => {
+test('Catalog - Item list filters by name prefix', claims('CAT-READ-FILTER-NAME-PREFIX', 'api'), async ({ catalogApi }) => {
   // ...
 });
 ```

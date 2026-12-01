@@ -19,7 +19,7 @@ const contract = new ContractValidator('ordering-v1', orderingV1 as unknown as O
 /**
  * The Ordering API, called as one user: every request carries that user's access token, from the
  * `TokenProvider` it was built with, or none when it has no provider. The API takes the user from
- * the token, so a service only sees its user's orders. Specs get it from the `ordering` fixture.
+ * the token, so a service only sees its user's orders. Specs get it from the `orderingApi` fixture.
  * Methods that return data throw on an unexpected status; the `…Status` methods return it.
  */
 export class OrderingApiService {

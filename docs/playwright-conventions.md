@@ -90,7 +90,7 @@ Where a new helper goes, first match wins:
 ## 2. Imports
 
 - Specs import `test`, `expect`, `claims` and `knownBug` from `fixtures/test`, never from
-  `@playwright/test` or `test-tooling/`. Why: the custom fixtures (`homePage`, `catalog`, `ordering`, `db`) exist only on the extended `test`;
+  `@playwright/test` or `test-tooling/`. Why: the custom fixtures (`homePage`, `catalogApi`, `orderingApi`, `db`) exist only on the extended `test`;
   the base import compiles but fails at runtime.
 - Use `import type` for type-only imports.
 
@@ -320,18 +320,18 @@ export class CheckoutPage extends BasePage {
 - Only static users' sessions are saved per worker. A new user exists for one test, so they are
   logged in for that test only.
 - A test that needs the logged-in user's details asks for `loggedInUser`; it is the same user,
-  static or new. A test with more than one user gets the others from `users.create()`, which
+  static or new. A test with more than one user gets the others from `testUsers.create()`, which
   makes one (not logged in, deleted after the test) in any project, with no browser.
   `logInAs(user)` replaces the browser's session with a fresh login; it takes a created user, a
   static key (`'bob'`) or `loggedInUser`, so a UI test can switch users and back.
 - An API that needs a user's token is called through its fixture, bound to the logged-in user:
-  `ordering.getOrders()`. `ordering.as(user)` calls it as another user and
-  `ordering.anonymous()` with no token, so specs never handle tokens. Each user's token is
+  `orderingApi.getOrders()`. `orderingApi.as(user)` calls it as another user and
+  `orderingApi.anonymous()` with no token, so specs never handle tokens. Each user's token is
   fetched on first use and kept for the test. Tokens come from the public Swagger UI client
   eShop's Identity registers for each protected API, which needs no secret
   (`config/token-clients.ts` names them). Why: the web app's own client needs a secret from
   eShop's configuration, which the suite never copies.
-- Orders a test needs to start with come from `orders.place()`, for a buyer the test owns. eShop
+- Orders a test needs to start with come from `testOrders.place()`, for a buyer the test owns. eShop
   can't delete orders, so they stay under the deleted buyer; never place one for a static user.
 - A test that must not be logged in leaves `user` unset. In a `describe` that sets it, give those
   tests a `describe` of their own.
@@ -346,8 +346,12 @@ export class CheckoutPage extends BasePage {
 ## 9. Spec structure
 
 - One feature per file, one `test.describe` per feature or endpoint.
-- Test names state the behavior and its result: `'filters by name prefix'`,
-  `'returns 401 without token'`.
+- Test titles read on their own, without their `describe`: `<Feature> - <behaviour and result>`,
+  such as `'Catalog - Item list filters by name prefix'` or
+  `'Ordering - GET /api/orders returns 401 without a token'`. The feature is the module's name
+  for a module's spec (`Catalog`, `Basket`, `Ordering`), otherwise the spec's feature (`Login`).
+  Start with a capital letter, use the present tense, no "should", no trailing period, and keep
+  it to one line of the report. A test generated in a loop names its value in the title.
 - One behavior per test.
 - Arrange, act, assert, separated by blank lines.
 - No `test.step()` in specs. Steps live inside page object and helper methods, so a spec stays a
@@ -358,7 +362,7 @@ export class CheckoutPage extends BasePage {
 - Tags go on the `describe` (`{ tag: '@smoke' }`), not in the title. `@smoke` marks the fast checks
   that prove the system is up.
 - A test in `tests/ui` or `tests/api` names the scenario-catalog rows it checks with `claims()` in
-  its details argument: `test('filters by name prefix', claims('CAT-READ-FILTER-NAME-PREFIX', 'api'), ...)`.
+  its details argument: `test('Catalog - Item list filters by name prefix', claims('CAT-READ-FILTER-NAME-PREFIX', 'api'), ...)`.
   It is the one per-test tag. Claim only what the assertions check. A test written from
   acceptance criteria no row states has no `claims()`; the criteria it covers are proposed as
   rows for the catalog. Rules: [`scenario-catalog.md`](scenario-catalog.md).
@@ -406,7 +410,7 @@ export class CheckoutPage extends BasePage {
 | Component | `pages/components/<name>.ts`, class `<Name>`, named as in eShop's source | `pages/components/header-bar.ts`, class `HeaderBar` |
 | API service | `api/<name>-api-service.ts`, class `<Name>ApiService` | `api/catalog-api-service.ts` |
 | Helper | `helpers/<layer>/<area>.ts` | `helpers/db/catalog.ts` |
-| Fixture | Registered in `fixtures/test.ts`, built with a factory from `fixtures/factory.ts` when one fits, named as a camelCase noun | `homePage: pageFixture(HomePage)` |
+| Fixture | Registered in `fixtures/test.ts`, built with a factory from `fixtures/factory.ts` when one fits, named by its kind (below) | `homePage: pageFixture(HomePage)` |
 | Doc | `docs/<topic>.md` | `docs/playwright-conventions.md` |
 | Scenario catalog | `test-tooling/scenarios/<module>.scenarios.json`, `<module>` an id in `test-tooling/modules.json` | `test-tooling/scenarios/catalog.scenarios.json` |
 | Scenario row id | `<PREFIX>-<GROUP>-<SLUG>`, permanent | `CAT-READ-FILTER-NAME-PREFIX` |
@@ -423,9 +427,20 @@ export class CheckoutPage extends BasePage {
   - Fixtures split by type once `fixtures/test.ts` gets long: `fixtures/page-fixtures.ts` (page
     objects), `api-fixtures.ts` (API services), `db-fixtures.ts`, `user-fixtures.ts` (who is
     logged in, built on `db-fixtures`) and `data-fixtures.ts` (test data with teardown, such as
-    `catalogItem`). `fixtures/test.ts` combines them with `mergeTests` and stays the only file
+    `testCatalogItem`). `fixtures/test.ts` combines them with `mergeTests` and stays the only file
     specs import. Repeated fixture shapes get a factory in `fixtures/factory.ts` (`pageFixture`,
     `apiServiceFixture`).
+- A fixture's name says what kind it is, so a test's parameter list reads at a glance:
+  - page object: `<screen>Page` (`cartPage`);
+  - API service: `<api>Api` (`catalogApi`, `orderingApi`);
+  - test data the test owns and cleans up: `test<Thing>` (`testCatalogItem`, `testCatalogItems`,
+    `testOrders`, `testUsers`);
+  - who is logged in: the `user` option, `loggedInUser`, `logInAs`;
+  - infrastructure: a plain noun (`db`, `identity`);
+  - internal to other fixtures: `_<name>`, registered with `box: true` (`_newUser`); specs never
+    ask for one.
+  Only what needs setup, teardown, or state per test or per worker is a fixture; a plain lookup
+  is a helper function.
 - Named exports only. Exception: a reporter's class is its file's default export, because
   Playwright loads reporters that way.
 - TypeScript is `strict` with `noUncheckedIndexedAccess`. Avoid `!` and `as`; prefer a check that

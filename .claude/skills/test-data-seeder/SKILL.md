@@ -18,8 +18,8 @@ and isolation (§8), fixtures and naming (§10). This skill is the procedure and
 
 1. **Check what exists.** Read `fixtures/test.ts` (fixtures grouped by type: `PageFixtures`,
    `UserFixtures`, `DataFixtures`, …), `helpers/setup`, `helpers/api`, `helpers/db` and the API
-   services in `api/`. Extend what's there before adding: a second item is `catalogItems.create()`,
-   a second user is `users.create()`.
+   services in `api/`. Extend what's there before adding: a second item is `testCatalogItems.create()`,
+   a second user is `testUsers.create()`.
 
 2. **Choose the layer, fastest reliable first:**
    1. **eShop's API**, through its service in `api/` (every response is contract-checked).
@@ -47,7 +47,7 @@ and isolation (§8), fixtures and naming (§10). This skill is the procedure and
    delete something (orders), it must belong to a user the test owns and deletes, so nothing
    reaches another test; the fixture then has no teardown of its own, still goes in
    `DataFixtures`, and its comment says what stays behind and why. Data a test deletes early goes through
-   the fixture (`catalogItems.delete(item)`), so teardown skips it.
+   the fixture (`testCatalogItems.delete(item)`), so teardown skips it.
 
 6. **Make it parallel-safe.** Unique names with `uniqueName('<descriptive-prefix>')`, realistic
    values, and values whose sums and totals can't coincide between items. Read-only use of seeded
