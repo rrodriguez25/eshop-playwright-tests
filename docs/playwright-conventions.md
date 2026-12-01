@@ -252,12 +252,25 @@ export class CheckoutPage extends BasePage {
 - Specs reach the database only through `helpers/db`, using the `db` fixture.
 - Every value is a parameter (`$1`, `$2`). Names that can't be parameterized go through
   `identifier()` / `table()` in `db/sql.ts`.
-- eShop's table names are capitalized and must be quoted (`"Catalog"`). `orderingdb` uses the
-  `ordering` schema.
+- Take table names from eShop's EF Core mappings, never by guessing the case. Catalog and
+  Identity use capitalized names, which must be quoted (`"Catalog"`, `"AspNetUsers"`);
+  `orderingdb` uses lowercase names in the `ordering` schema (`ordering.orders`,
+  `ordering."orderItems"`).
 - Change state through the API; use the database to verify it. Write directly only for state the
   API can't create, and only rows the test owns. Why: direct writes skip eShop's own logic and
   integration events, so other services never react to them.
-- Group related writes in `transaction()`.
+- Group related writes in `transaction()`. Keep it to SQL: no API calls, browser steps or waits
+  inside. Why: a transaction holds its locks until it ends, so anything slow inside it makes eShop
+  and other tests wait; and `transaction()` runs the work again when Postgres aborts it for a
+  deadlock or serialization conflict, so anything outside the database would happen twice.
+- Lock waits fail fast: a statement waiting on another transaction's lock throws after 5 seconds
+  (`lock_timeout`, Postgres code `55P03`), and a transaction left idle is ended after 30. A lock
+  timeout means two writers share a row; fix the sharing, don't raise the timeout.
+- Avoid deadlocks by design rather than with explicit locks: write only rows the test owns,
+  delete by the ids it created (never by a name pattern, which parallel workers would overlap),
+  and when one transaction writes several rows, write them in id order. Never write rows eShop's
+  background processes also write, such as orders past their grace period; change those
+  through the API.
 
 ## 8. Test data and isolation
 
@@ -337,8 +350,9 @@ export class CheckoutPage extends BasePage {
   that prove the system is up.
 - A test in `tests/ui` or `tests/api` names the scenario-catalog rows it checks with `claims()` in
   its details argument: `test('filters by name prefix', claims('CAT-READ-FILTER-NAME-PREFIX', 'api'), ...)`.
-  It is the one per-test tag. Claim only what the assertions check. Rules:
-  [`scenario-catalog.md`](scenario-catalog.md).
+  It is the one per-test tag. Claim only what the assertions check. A test written from
+  acceptance criteria no row states has no `claims()`; the criteria it covers are proposed as
+  rows for the catalog. Rules: [`scenario-catalog.md`](scenario-catalog.md).
 - No `test.only`. `test.skip` and `test.fixme` include a reason.
 - A known eShop bug is logged in `data/bugs.json` first, with
   `pnpm bugs:add --title "…" --priority <high|medium|low> [--module …] [--found <mining|writing>]

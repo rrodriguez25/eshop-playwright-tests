@@ -9,6 +9,12 @@ export interface DbConfig {
 }
 
 /** eShop's databases, keyed by the short name tests use. */
+/** How long a statement waits for a lock held by another transaction. */
+const LOCK_TIMEOUT_MS = 5_000;
+
+/** How long a transaction may sit open without running a statement. */
+const IDLE_IN_TRANSACTION_TIMEOUT_MS = 30_000;
+
 export const DATABASES = {
   catalog: 'catalogdb',
   identity: 'identitydb',
@@ -62,6 +68,13 @@ export class DbClient {
         ssl: false,
         max: 4,
         connectionTimeoutMillis: 10_000,
+        // A statement waiting on another transaction's lock fails after this, instead of hanging
+        // the test until it times out. Longer than Postgres's deadlock check (1 s), so a deadlock
+        // is still reported as one.
+        lock_timeout: LOCK_TIMEOUT_MS,
+        // A transaction left open without running anything is ended, so its locks don't block
+        // eShop or other tests.
+        idle_in_transaction_session_timeout: IDLE_IN_TRANSACTION_TIMEOUT_MS,
       });
       this.pools.push(pool);
       database = new Database(DATABASES[key], pool);
