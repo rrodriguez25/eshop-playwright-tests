@@ -391,11 +391,16 @@ export class CheckoutPage extends BasePage {
 - Folders start flat and are grouped only when an area grows:
   - Page objects move into a subfolder named after the app area once it has several pages,
     following eShop's navigation (`pages/user/orders-page.ts`).
+  - Until then, `fixtures/test.ts` keeps one type per group (`PageFixtures`, `ApiFixtures`,
+    `DbWorkerFixtures`, `UserFixtures`, `DataFixtures`, with a `…WorkerFixtures` type for a
+    group's worker-scoped ones) and defines the fixtures in the same groups and order. A new
+    fixture joins its group.
   - Fixtures split by type once `fixtures/test.ts` gets long: `fixtures/page-fixtures.ts` (page
-    objects), `api-fixtures.ts` (API services), `data-fixtures.ts` (test data with teardown, such
-    as `catalogItem`) and `db-fixtures.ts`. `fixtures/test.ts` combines them with `mergeTests` and
-    stays the only file specs import. Repeated fixture shapes get a factory in
-    `fixtures/factory.ts` (`pageFixture`, `apiServiceFixture`).
+    objects), `api-fixtures.ts` (API services), `db-fixtures.ts`, `user-fixtures.ts` (who is
+    logged in, built on `db-fixtures`) and `data-fixtures.ts` (test data with teardown, such as
+    `catalogItem`). `fixtures/test.ts` combines them with `mergeTests` and stays the only file
+    specs import. Repeated fixture shapes get a factory in `fixtures/factory.ts` (`pageFixture`,
+    `apiServiceFixture`).
 - Named exports only. Exception: a reporter's class is its file's default export, because
   Playwright loads reporters that way.
 - TypeScript is `strict` with `noUncheckedIndexedAccess`. Avoid `!` and `as`; prefer a check that

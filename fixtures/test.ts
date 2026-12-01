@@ -26,22 +26,36 @@ import { apiServiceFixture, pageFixture } from './factory';
  */
 const SESSION_MAX_AGE_MS = 50 * 60 * 1000;
 
-type TestFixtures = {
+/** One page object per screen, built on the test's page. */
+type PageFixtures = {
   homePage: HomePage;
   itemPage: ItemPage;
   cartPage: CartPage;
   checkoutPage: CheckoutPage;
   loginPage: LoginPage;
   ordersPage: OrdersPage;
+};
+
+/** eShop's APIs. */
+type ApiFixtures = {
   api: ApiClient;
-  /** A uniquely named catalog item created for this test and deleted after it. */
-  catalogItem: CreatedCatalogItem;
-  /** Creates uniquely named catalog items for this test (`await catalogItems.create({ price: 12.5 })`); all are deleted after it. */
-  catalogItems: {
-    create(overrides?: Partial<NewCatalogItem>): Promise<CreatedCatalogItem>;
-    /** Deletes an item now, through the Catalog API; teardown then skips it. */
-    delete(item: CreatedCatalogItem): Promise<void>;
-  };
+};
+
+type ApiWorkerFixtures = {
+  catalog: CatalogApiService;
+  ordering: OrderingApiService;
+};
+
+/** eShop's databases. */
+type DbWorkerFixtures = {
+  db: DbClient;
+};
+
+/**
+ * Who the browser is logged in as. Static users start from a session each worker saves
+ * (`storageState`); a new user exists for one test, so they are logged in for that test only.
+ */
+type UserFixtures = {
   /**
    * Who the browser is logged in as when the test starts. None by default.
    * - A static user: `test.use({ user: 'alice' })`, for tests that only need someone logged in.
@@ -61,35 +75,70 @@ type TestFixtures = {
     /** Replaces the browser's session with a fresh login: another user, a static one by key, or the same user back. */
     logInAs(user: Credentials | StaticUserKey): Promise<void>;
   };
-  /** Internal to `user: 'new'`: the user it created. Specs use `loggedInUser`. */
+  /** Internal to `user: 'new'`, shared by `context` and `loggedInUser`. Specs use `loggedInUser`. */
   newUser: TestUser | undefined;
 };
 
-type WorkerFixtures = {
-  catalog: CatalogApiService;
-  ordering: OrderingApiService;
-  db: DbClient;
+type UserWorkerFixtures = {
   /** Logs users in to eShop's web app over HTTP. */
   identity: IdentityClient;
   /** Username and the shared `USER_PASSWORD` of a static user from `data/users.json`. */
   staticCredentials: (key: StaticUserKey) => Credentials;
-  /** This worker's logged-in sessions, one per user, made on first use. */
+  /** This worker's logged-in sessions, one per static user, made on first use. */
   sessions: SessionStore;
 };
 
-export const test = base.extend<TestFixtures, WorkerFixtures>({
+/** Data a test creates and owns, deleted after it. */
+type DataFixtures = {
+  /** A uniquely named catalog item created for this test and deleted after it. */
+  catalogItem: CreatedCatalogItem;
+  /** Creates uniquely named catalog items for this test (`await catalogItems.create({ price: 12.5 })`); all are deleted after it. */
+  catalogItems: {
+    create(overrides?: Partial<NewCatalogItem>): Promise<CreatedCatalogItem>;
+    /** Deletes an item now, through the Catalog API; teardown then skips it. */
+    delete(item: CreatedCatalogItem): Promise<void>;
+  };
+};
+
+export const test = base.extend<
+  PageFixtures & ApiFixtures & UserFixtures & DataFixtures,
+  ApiWorkerFixtures & DbWorkerFixtures & UserWorkerFixtures
+>({
+  // Pages
   homePage: pageFixture(HomePage),
   itemPage: pageFixture(ItemPage),
   cartPage: pageFixture(CartPage),
   checkoutPage: pageFixture(CheckoutPage),
   loginPage: pageFixture(LoginPage),
   ordersPage: pageFixture(OrdersPage),
+
+  // APIs
+  api: async ({ playwright }, use) => {
+    const context = await playwright.request.newContext({
+      baseURL: env.apiUrl,
+      ignoreHTTPSErrors: true,
+    });
+    await use(new ApiClient(context));
+    await context.dispose();
+  },
+  catalog: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
+  ordering: [apiServiceFixture(OrderingApiService, env.orderingApiUrl), { scope: 'worker' }],
+
+  // Databases
+  db: [async ({}, use) => {
+    // Settings are read on first connect: every UI test depends on `db` through `user: 'new'`.
+    const client = new DbClient(() => env.db);
+    await use(client);
+    await client.close();
+  }, { scope: 'worker' }],
+
+  // Users
   user: [undefined, { option: true }],
   // Static users only: the browser starts from the session this worker saved for them.
   storageState: async ({ user, sessions, staticCredentials, storageState }, use) => {
     await use(user === undefined || user === 'new' ? storageState : await sessions.sessionFile(user, staticCredentials(user)));
   },
-  newUser: async ({ user, db }, use) => {
+  newUser: [async ({ user, db }, use) => {
     if (user !== 'new') {
       await use(undefined);
       return;
@@ -100,7 +149,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     } finally {
       await deleteTestUser(db.identity, newUser);
     }
-  },
+  }, { box: true }],
   // A new user exists for one test, so there is no saved session to start from: they are logged
   // in here, once the browser context exists.
   context: async ({ context, newUser, identity }, use) => {
@@ -143,14 +192,17 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       for (const user of created) await deleteTestUser(db.identity, user);
     }
   },
-  api: async ({ playwright }, use) => {
-    const context = await playwright.request.newContext({
-      baseURL: env.apiUrl,
-      ignoreHTTPSErrors: true,
-    });
-    await use(new ApiClient(context));
-    await context.dispose();
-  },
+  identity: [async ({ playwright }, use) => {
+    await use(new IdentityClient(playwright.request, env.baseUrl));
+  }, { scope: 'worker' }],
+  staticCredentials: [async ({}, use) => {
+    await use(key => ({ username: staticUser(key).username, password: env.userPassword }));
+  }, { scope: 'worker' }],
+  sessions: [async ({ identity }, use, workerInfo) => {
+    await use(new SessionStore(identity, SESSION_DIR, workerInfo.parallelIndex, { maxAgeMs: SESSION_MAX_AGE_MS }));
+  }, { scope: 'worker' }],
+
+  // Test data
   catalogItem: async ({ catalog }, use) => {
     const item = await createCatalogItem(catalog);
     await use(item);
@@ -171,23 +223,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     });
     for (const item of created) await catalog.deleteItem(item.id);
   },
-  catalog: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
-  ordering: [apiServiceFixture(OrderingApiService, env.orderingApiUrl), { scope: 'worker' }],
-  db: [async ({}, use) => {
-    // Settings are read on first connect: every UI test depends on `db` through `user: 'new'`.
-    const client = new DbClient(() => env.db);
-    await use(client);
-    await client.close();
-  }, { scope: 'worker' }],
-  identity: [async ({ playwright }, use) => {
-    await use(new IdentityClient(playwright.request, env.baseUrl));
-  }, { scope: 'worker' }],
-  staticCredentials: [async ({}, use) => {
-    await use(key => ({ username: staticUser(key).username, password: env.userPassword }));
-  }, { scope: 'worker' }],
-  sessions: [async ({ identity }, use, workerInfo) => {
-    await use(new SessionStore(identity, SESSION_DIR, workerInfo.parallelIndex, { maxAgeMs: SESSION_MAX_AGE_MS }));
-  }, { scope: 'worker' }],
 });
 
 export { expect };
