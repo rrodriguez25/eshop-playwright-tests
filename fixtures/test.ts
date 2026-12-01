@@ -187,7 +187,10 @@ export const test = base.extend<
         },
       });
     } finally {
-      for (const user of created) await deleteTestUser(db.identity, user);
+      // Delete every user even when one fails, then report all the failures.
+      const results = await Promise.allSettled(created.map(user => deleteTestUser(db.identity, user)));
+      const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
+      if (errors.length > 0) throw new AggregateError(errors, `users: ${errors.length} test user(s) not deleted`);
     }
   },
   identity: [async ({ playwright }, use) => {
@@ -212,11 +215,18 @@ export const test = base.extend<
         return item;
       },
       delete: async (item) => {
+        const index = created.findIndex(tracked => tracked.id === item.id);
+        if (index === -1) {
+          throw new Error(`catalogItems.delete: item ${item.id} wasn't created by catalogItems`);
+        }
         await catalog.deleteItem(item.id);
-        created.splice(created.indexOf(item), 1);
+        created.splice(index, 1);
       },
     });
-    for (const item of created) await catalog.deleteItem(item.id);
+    // Delete every item even when one fails, then report all the failures.
+    const results = await Promise.allSettled(created.map(item => catalog.deleteItem(item.id)));
+    const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
+    if (errors.length > 0) throw new AggregateError(errors, `catalogItems: ${errors.length} item(s) not deleted`);
   },
 });
 

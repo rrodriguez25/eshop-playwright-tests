@@ -21,6 +21,7 @@ test.describe('Shopping bag', () => {
     await itemPage.addToBagButton.click();
     await expect(itemPage.inBagNotice).toBeVisible();
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.item(catalogItem.name)).toBeVisible();
     await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('1');
@@ -32,10 +33,16 @@ test.describe('Shopping bag', () => {
     await expect(itemPage.inBagNotice).toHaveText(`2 ${ItemPage.TEXTS.inBag} ${ItemPage.TEXTS.shoppingBag}`);
   });
 
-  test('the header names the bag and its total quantity', claims('BSK-UI-HEADER-COUNT', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
+  test('the header names a bag of one item in the singular', claims('BSK-UI-HEADER-COUNT', 'ui'), async ({ itemPage, catalogItem }) => {
     await addToBag(itemPage, catalogItem);
+
     await expect(itemPage.header.shoppingBagLink).toHaveAccessibleName(`${HeaderBar.TEXTS.shoppingBag}, 1 item`);
+  });
+
+  test("the header names the bag's total quantity", claims('BSK-UI-HEADER-COUNT', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
+    await addToBag(itemPage, catalogItem);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.setQuantity(catalogItem.name, 3);
 
@@ -47,6 +54,7 @@ test.describe('Shopping bag', () => {
     await addToBag(itemPage, item);
 
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.item(item.name)).toBeVisible();
     await expect(cartPage.itemUnitPrice(item.name)).toHaveText('$12.50');
@@ -56,6 +64,7 @@ test.describe('Shopping bag', () => {
     const item = await catalogItems.create({ price: 12.5 });
     await addToBag(itemPage, item);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.setQuantity(item.name, 3);
 
@@ -69,6 +78,7 @@ test.describe('Shopping bag', () => {
     await addToBag(itemPage, second, 3);
 
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.summaryQuantity).toHaveText('5');
   });
@@ -80,6 +90,7 @@ test.describe('Shopping bag', () => {
     await addToBag(itemPage, second, 3);
 
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     // 2 × $12.50 + 3 × $7.25
     await expect(cartPage.summaryTotal).toHaveText('$46.75');
@@ -87,6 +98,7 @@ test.describe('Shopping bag', () => {
 
   test("an empty bag's Start shopping link goes to the catalog", claims('BSK-ROUTE-START-SHOPPING', 'ui'), async ({ cartPage, homePage }) => {
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.startShoppingLink.click();
 
@@ -96,6 +108,7 @@ test.describe('Shopping bag', () => {
   test('Check out goes to the checkout page', claims('BSK-ROUTE-CHECKOUT', 'ui'), async ({ itemPage, cartPage, checkoutPage, catalogItem }) => {
     await addToBag(itemPage, catalogItem);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.checkOutLink.click();
 
@@ -105,6 +118,7 @@ test.describe('Shopping bag', () => {
   test('Continue shopping goes back to the catalog', claims('BSK-ROUTE-CONTINUE', 'ui'), async ({ itemPage, cartPage, homePage, catalogItem }) => {
     await addToBag(itemPage, catalogItem);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.continueShoppingLink.click();
 
@@ -115,6 +129,7 @@ test.describe('Shopping bag', () => {
     await addToBag(itemPage, catalogItem, 2);
 
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.itemRows).toHaveCount(1);
     await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('2');
@@ -123,25 +138,32 @@ test.describe('Shopping bag', () => {
   test("the increase button raises a line's quantity by 1", claims('BSK-WRITE-INCREASE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
     await addToBag(itemPage, catalogItem);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.increaseQuantityButton(catalogItem.name).click();
 
+    // The box shows the posted value; the summary is read back from the bag.
     await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('2');
+    await expect(cartPage.summaryQuantity).toHaveText('2');
   });
 
   test("the decrease button lowers a line's quantity by 1", claims('BSK-WRITE-DECREASE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
     await addToBag(itemPage, catalogItem, 2);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.decreaseQuantityButton(catalogItem.name).click();
 
+    // The box shows the posted value; the summary is read back from the bag.
     await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('1');
+    await expect(cartPage.summaryQuantity).toHaveText('1');
   });
 
   test('the decrease button is disabled at quantity 1', claims('BSK-VAL-DECREASE-AT-ONE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
     await addToBag(itemPage, catalogItem);
 
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.decreaseQuantityButton(catalogItem.name)).toBeDisabled();
   });
@@ -149,10 +171,12 @@ test.describe('Shopping bag', () => {
   test('a typed quantity is kept for the line', claims('BSK-WRITE-TYPED-QUANTITY', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
     await addToBag(itemPage, catalogItem);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.setQuantity(catalogItem.name, 4);
     await expect(cartPage.summaryQuantity).toHaveText('4');
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.quantityInput(catalogItem.name)).toHaveValue('4');
   });
@@ -162,6 +186,7 @@ test.describe('Shopping bag', () => {
     test(`a typed quantity of "${typed}" becomes 1`, claims('BSK-VAL-TYPED-BELOW-ONE', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
       await addToBag(itemPage, catalogItem, 2);
       await cartPage.goto();
+      await cartPage.verifyPageIsOpen();
       const input = cartPage.quantityInput(catalogItem.name);
 
       await input.clear();
@@ -179,6 +204,7 @@ test.describe('Shopping bag', () => {
     await addToBag(itemPage, kept);
     await addToBag(itemPage, removed);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.removeButton(removed.name).click();
 
@@ -189,15 +215,28 @@ test.describe('Shopping bag', () => {
   test("removing the bag's last line shows the empty bag", claims('BSK-WRITE-REMOVE-LAST', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
     await addToBag(itemPage, catalogItem);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.removeButton(catalogItem.name).click();
 
     await expect(cartPage.emptyHeading).toBeVisible();
   });
 
+  test("the header's bag badge shows the count itself at 99 items", claims('BSK-UI-HEADER-OVER-99', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
+    await addToBag(itemPage, catalogItem);
+    await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
+
+    await cartPage.setQuantity(catalogItem.name, 99);
+
+    await expect(cartPage.header.shoppingBagLink).toHaveAccessibleName(`${HeaderBar.TEXTS.shoppingBag}, 99 items`);
+    await expect(cartPage.header.shoppingBagLink).toHaveText('99');
+  });
+
   test("the header's bag badge shows 99+ above 99 items", claims('BSK-UI-HEADER-OVER-99', 'ui'), async ({ itemPage, cartPage, catalogItem }) => {
     await addToBag(itemPage, catalogItem);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await cartPage.setQuantity(catalogItem.name, 100);
 
@@ -211,6 +250,7 @@ test.describe('Shopping bag', () => {
     const anotherUser = await users.create();
     await users.logInAs(anotherUser);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.emptyHeading).toBeVisible();
   });
@@ -221,6 +261,7 @@ test.describe('Shopping bag', () => {
 
     await users.logInAs(loggedInUser);
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.item(catalogItem.name)).toBeVisible();
   });
@@ -231,11 +272,12 @@ test.describe('Shopping bag', () => {
 
     await catalog.updateItem(item.id, { price: 15 });
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.itemUnitPrice(item.name)).toHaveText('$15.00');
   });
 
-  test('the cart still loads when a product in the bag was deleted from the catalog', claims('BSK-READ-DELETED-PRODUCT', 'ui'), async ({ itemPage, cartPage, catalogItems }) => {
+  test('pages still load when a product in the bag was deleted from the catalog', claims('BSK-READ-DELETED-PRODUCT', 'ui'), async ({ itemPage, cartPage, homePage, catalogItems }) => {
     const item = await catalogItems.create();
     await addToBag(itemPage, item);
     await catalogItems.delete(item);
@@ -245,6 +287,10 @@ test.describe('Shopping bag', () => {
     await knownBug('issue-2026-11-30-24324', async () => {
       await cartPage.goto();
       await cartPage.verifyPageIsOpen();
+      // The heading renders before the bag does; the bag's own content proves the cart loaded.
+      await expect(cartPage.emptyHeading.or(cartPage.summary)).toBeVisible();
+      await homePage.goto();
+      await homePage.verifyPageIsOpen();
     });
   });
 
@@ -256,6 +302,7 @@ test.describe('Shopping bag', () => {
     await checkoutPage.placeOrderButton.click();
     await ordersPage.verifyPageIsOpen();
     await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
 
     await expect(cartPage.emptyHeading).toBeVisible();
   });

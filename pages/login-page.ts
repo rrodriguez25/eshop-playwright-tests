@@ -20,4 +20,9 @@ export class LoginPage extends BasePage {
     super(page);
     this.readyIndicator = page.getByRole('textbox', { name: LoginPage.TEXTS.username });
   }
+
+  /** Not available: `goto()` opens paths on the web app's origin, and this page is on Identity's. */
+  override async goto(): Promise<never> {
+    throw new Error("LoginPage.goto(): the login page is on Identity's origin; reach it through the web app, such as opening /cart logged out");
+  }
 }

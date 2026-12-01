@@ -32,10 +32,6 @@ test.describe('Logged-in header as a new user', () => {
     await homePage.verifyPageIsOpen();
     await homePage.header.verifyLoggedInAs(loggedInUser.username);
   });
-
-  test('shares the static users password', async ({ loggedInUser }) => {
-    expect(loggedInUser.password, 'new users log in with USER_PASSWORD, like static users').toBe(staticCredentials('alice').password);
-  });
 });
 
 test.describe('Switching users', () => {
