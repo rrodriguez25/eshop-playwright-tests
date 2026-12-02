@@ -8,6 +8,9 @@ export type OrderSummary = components['schemas']['OrderSummary'];
 export type Order = components['schemas']['Order'];
 export type CreateOrderRequest = components['schemas']['CreateOrderRequest'];
 export type OrderLine = components['schemas']['BasketItem'];
+export type CardType = components['schemas']['CardType'];
+export type OrderDraftRequest = components['schemas']['CreateOrderDraftCommand'];
+export type OrderDraft = components['schemas']['OrderDraftDTO'];
 
 /** Returns the access token to send, fetching it on first use. */
 export type TokenProvider = () => Promise<string>;
@@ -80,6 +83,20 @@ export class OrderingApiService {
     expectStatus(response, 200, `PUT /api/orders/cancel (order ${orderNumber})`);
   }
 
+  /** The card types an order can be paid with. */
+  async getCardTypes(): Promise<CardType[]> {
+    const response = await this.getCardTypesResponse();
+    expectStatus(response, 200, 'GET /api/orders/cardtypes');
+    return response.json() as Promise<CardType[]>;
+  }
+
+  /** Prices an order without placing it: its lines and total. */
+  async createDraft(draft: OrderDraftRequest): Promise<OrderDraft> {
+    const response = await this.createDraftResponse(draft);
+    expectStatus(response, 200, 'POST /api/orders/draft');
+    return response.json() as Promise<OrderDraft>;
+  }
+
   /** Status of listing the user's orders. */
   async getOrdersStatus(): Promise<number> {
     const response = await this.send({ method: 'get', path: '/api/orders' },
@@ -87,11 +104,68 @@ export class OrderingApiService {
     return response.status();
   }
 
+  /** Status of reading one order. */
+  async getOrderStatus(orderId: number): Promise<number> {
+    const response = await this.send({ method: 'get', path: '/api/orders/{orderId}' },
+      async () => this.request.get(`${this.baseUrl}/api/orders/${orderId}`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
+    return response.status();
+  }
+
   /** Status of listing card types. */
   async getCardTypesStatus(): Promise<number> {
-    const response = await this.send({ method: 'get', path: '/api/orders/cardtypes' },
-      async () => this.request.get(`${this.baseUrl}/api/orders/cardtypes`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
+    return (await this.getCardTypesResponse()).status();
+  }
+
+  /** Status of placing an order. `requestId` is sent as given, so a test can send an empty one. */
+  async createOrderStatus(order: CreateOrderRequest, requestId: string): Promise<number> {
+    const response = await this.send({ method: 'post', path: '/api/orders' },
+      async () => this.request.post(`${this.baseUrl}/api/orders`, {
+        params: { 'api-version': API_VERSION },
+        headers: await this.headers({ 'x-requestid': requestId }),
+        data: order,
+      }));
     return response.status();
+  }
+
+  /** Status of pricing a draft order. */
+  async createDraftStatus(draft: OrderDraftRequest): Promise<number> {
+    return (await this.createDraftResponse(draft)).status();
+  }
+
+  /** Status of cancelling an order. `requestId` is sent as given, so a test can send an empty one. */
+  async cancelOrderStatus(orderNumber: number, requestId: string = randomUUID()): Promise<number> {
+    const response = await this.send({ method: 'put', path: '/api/orders/cancel' },
+      async () => this.request.put(`${this.baseUrl}/api/orders/cancel`, {
+        params: { 'api-version': API_VERSION },
+        headers: await this.headers({ 'x-requestid': requestId }),
+        data: { orderNumber },
+      }));
+    return response.status();
+  }
+
+  /** Status of shipping an order. `requestId` is sent as given, so a test can send an empty one. */
+  async shipOrderStatus(orderNumber: number, requestId: string = randomUUID()): Promise<number> {
+    const response = await this.send({ method: 'put', path: '/api/orders/ship' },
+      async () => this.request.put(`${this.baseUrl}/api/orders/ship`, {
+        params: { 'api-version': API_VERSION },
+        headers: await this.headers({ 'x-requestid': requestId }),
+        data: { orderNumber },
+      }));
+    return response.status();
+  }
+
+  private async getCardTypesResponse(): Promise<APIResponse> {
+    return this.send({ method: 'get', path: '/api/orders/cardtypes' },
+      async () => this.request.get(`${this.baseUrl}/api/orders/cardtypes`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
+  }
+
+  private async createDraftResponse(draft: OrderDraftRequest): Promise<APIResponse> {
+    return this.send({ method: 'post', path: '/api/orders/draft' },
+      async () => this.request.post(`${this.baseUrl}/api/orders/draft`, {
+        params: { 'api-version': API_VERSION },
+        headers: await this.headers(),
+        data: draft,
+      }));
   }
 
   /** The bearer token, when this service has one, plus `extra`. */

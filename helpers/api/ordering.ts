@@ -82,7 +82,14 @@ export async function placeOrder(
   });
 }
 
-function orderRequest(buyer: TestUser, lines: OrderedLine[]): CreateOrderRequest {
+/** Who an order is for: the user's id, name and shipping address. */
+export type OrderBuyer = Pick<TestUser, 'id' | 'username' | 'street' | 'city' | 'state' | 'zipCode' | 'country'>;
+
+/**
+ * The body of `POST /api/orders` for `buyer`, built as the web app's checkout builds it
+ * (`src/WebApp/Services/BasketState.cs:78-109`): eShop's test card, expiring a year from now.
+ */
+export function orderRequest(buyer: OrderBuyer, lines: OrderedLine[]): CreateOrderRequest {
   const cardExpiration = new Date();
   cardExpiration.setFullYear(cardExpiration.getFullYear() + 1);
   return {
