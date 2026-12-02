@@ -39,6 +39,11 @@ export class OrdersPage extends BasePage {
     return this.list.getByRole('listitem').filter({ has: this.page.getByText(String(orderNumber), { exact: true }) });
   }
 
+  /** An order's date and time. CSS: the row's cells have no role or label. */
+  orderDate(orderNumber: number): Locator {
+    return this.order(orderNumber).locator('.order-date');
+  }
+
   /** An order's total, such as `$27.00`. CSS: the row's cells have no role or label. */
   orderTotal(orderNumber: number): Locator {
     return this.order(orderNumber).locator('.order-total');

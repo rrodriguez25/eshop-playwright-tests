@@ -169,6 +169,84 @@ test.describe('Placing an order', () => {
   });
 });
 
+test.describe('Orders page with orders', () => {
+  // A user of its own, so the orders seeded are the user's only ones.
+  test.use({ user: 'new' });
+
+  test("Ordering - Orders page lists an order's number", claims('ORD-READ-ORDERS-ROW', 'ui'), async ({ ordersPage, testData }) => {
+    const placed = await testData.orders.place();
+
+    await ordersPage.goto();
+
+    await ordersPage.verifyPageIsOpen();
+    await expect(ordersPage.order(placed.orderNumber)).toBeVisible();
+  });
+
+  test("Ordering - Orders page shows an order's date", claims('ORD-READ-ORDERS-ROW', 'ui'), async ({ ordersPage, orderingApi, testData }) => {
+    const placed = await testData.orders.place();
+    const { date } = await orderingApi.getOrder(placed.orderNumber);
+    if (!date) throw new Error(`order ${placed.orderNumber} has no date`);
+
+    await ordersPage.goto();
+
+    await ordersPage.verifyPageIsOpen();
+    // The time's format follows the server's culture; the day is the same in every one.
+    await expect(ordersPage.orderDate(placed.orderNumber)).toContainText(date.slice(0, 10));
+  });
+
+  test("Ordering - Orders page shows an order's status", claims('ORD-READ-ORDERS-ROW', 'ui'), async ({ ordersPage, testData }) => {
+    const placed = await testData.orders.place();
+
+    await ordersPage.goto();
+
+    await ordersPage.verifyPageIsOpen();
+    // Read within eShop's one-minute grace period, before the order moves on by itself.
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Submitted');
+  });
+
+  test("Ordering - Orders page shows an order's total", claims('ORD-READ-ORDERS-ROW', 'ui'), async ({ ordersPage, testData }) => {
+    const placed = await testData.orders.place();
+
+    await ordersPage.goto();
+
+    await ordersPage.verifyPageIsOpen();
+    await expect(ordersPage.orderTotal(placed.orderNumber), '1 × 12.50 + 2 × 7.25').toHaveText('$27.00');
+  });
+
+  test("Ordering - Order's total is units times unit price, shown with two decimals", claims('ORD-READ-ORDERS-TOTAL', 'ui'), async ({ ordersPage, testData }) => {
+    // 3 × 4.10 = 12.30: a total whose second decimal is a zero the format must keep.
+    const placed = await testData.orders.place({ lines: [{ price: 4.1, quantity: 3 }] });
+
+    await ordersPage.goto();
+
+    await ordersPage.verifyPageIsOpen();
+    await expect(ordersPage.orderTotal(placed.orderNumber)).toHaveText('$12.30');
+  });
+
+  test("Ordering - Orders page leaves out another user's orders", claims('ORD-READ-ORDERS-OWN', 'ui'), async ({ ordersPage, testData }) => {
+    const own = await testData.orders.place();
+    const otherBuyer = await testData.users.create();
+    const others = await testData.orders.place({ buyer: otherBuyer });
+
+    await ordersPage.goto();
+
+    await ordersPage.verifyPageIsOpen();
+    await expect(ordersPage.order(own.orderNumber)).toBeVisible();
+    await expect(ordersPage.order(others.orderNumber)).toHaveCount(0);
+  });
+
+  test('Ordering - Order cancelled through the API shows Cancelled', claims('ORD-WRITE-CANCEL-SHOWN', 'ui'), async ({ ordersPage, orderingApi, testData }) => {
+    const placed = await testData.orders.place();
+    // The web app has no cancel button: cancelling is API only.
+    await orderingApi.cancelOrder(placed.orderNumber);
+
+    await ordersPage.goto();
+
+    await ordersPage.verifyPageIsOpen();
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Cancelled');
+  });
+});
+
 test.describe('Checkout form, prefilled', () => {
   // Every test user gets the same default address, so this user gets one of its own: a value the
   // form could only have taken from this user's profile.

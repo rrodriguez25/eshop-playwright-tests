@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { ContractValidator, type OpenApiDocument, type Operation } from './contract';
 import type { components } from './generated/ordering';
@@ -63,6 +64,20 @@ export class OrderingApiService {
         data: order,
       }));
     expectStatus(response, 200, 'POST /api/orders');
+  }
+
+  /**
+   * Cancels an order. `requestId` makes the call idempotent: the same id twice cancels once. The
+   * API answers 500 when the command behind it fails (an unknown order, or one past cancelling).
+   */
+  async cancelOrder(orderNumber: number, requestId: string = randomUUID()): Promise<void> {
+    const response = await this.send({ method: 'put', path: '/api/orders/cancel' },
+      async () => this.request.put(`${this.baseUrl}/api/orders/cancel`, {
+        params: { 'api-version': API_VERSION },
+        headers: await this.headers({ 'x-requestid': requestId }),
+        data: { orderNumber },
+      }));
+    expectStatus(response, 200, `PUT /api/orders/cancel (order ${orderNumber})`);
   }
 
   /** Status of listing the user's orders. */
