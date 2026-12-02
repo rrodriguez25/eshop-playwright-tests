@@ -4,8 +4,9 @@ import { BasePage } from './base-page';
 /**
  * The orders page at `/user/orders`. It requires login. Lists the user's orders, one row each with
  * number, date, total and status, under a header row; a user with none sees "No orders yet". The
- * page refreshes itself when an order's status changes. Mapped only as far as the tests use it so
- * far: the rows' total and status, and the state with no orders.
+ * page refreshes itself when an order's status changes, except when an order is cancelled for lack
+ * of stock (issue-2026-12-02-11995). Mapped only as far as the tests use it so far: the rows'
+ * number, date, total and status, and the state with no orders.
  * Source: eShop `src/WebApp/Components/Pages/User/Orders.razor`.
  */
 export class OrdersPage extends BasePage {
@@ -14,6 +15,13 @@ export class OrdersPage extends BasePage {
     heading: 'Orders',
     noOrders: 'No orders yet',
     startShopping: 'Start shopping',
+    /** An order's status as the page shows it: eShop's status name (`Orders.razor:52`). */
+    status: {
+      submitted: 'Submitted',
+      awaitingValidation: 'AwaitingValidation',
+      paid: 'Paid',
+      cancelled: 'Cancelled',
+    },
   } as const;
 
   readonly URL_PATH = '/user/orders';

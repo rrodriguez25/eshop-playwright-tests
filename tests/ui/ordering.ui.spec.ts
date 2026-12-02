@@ -4,9 +4,16 @@ import { expectToStay } from '../../helpers/retry-helper';
 import type { Address } from '../../helpers/setup/test-users';
 import { addItemToBag } from '../../helpers/ui/basket';
 import { ADDRESS_FIELDS, CheckoutPage, type AddressField, type ShippingAddress } from '../../pages/checkout-page';
+import { OrdersPage } from '../../pages/orders-page';
 
 /** The profile field each checkout field starts filled from. */
 const PROFILE_FIELD: Record<AddressField, keyof Address> = { address: 'street', city: 'city', state: 'state', zipCode: 'zipCode', country: 'country' };
+const STATUS = OrdersPage.TEXTS.status;
+
+/** The first three numbers in a date's text, sorted: the same for a date in any culture's format. */
+function dateNumbers(text: string): number[] {
+  return (text.match(/\d+/g) ?? []).slice(0, 3).map(Number).sort((a, b) => a - b);
+}
 
 test.describe('Orders page', () => {
   // A user of its own, so the order list starts empty.
@@ -149,7 +156,7 @@ test.describe('Placing an order', () => {
     const ordersPage = await checkoutPage.placeOrder();
 
     // Read within eShop's one-minute grace period, before the order moves on by itself.
-    await expect(ordersPage.orderStatus(await onlyOrderNumber(orderingApi))).toHaveText('Submitted');
+    await expect(ordersPage.orderStatus(await onlyOrderNumber(orderingApi))).toHaveText(STATUS.submitted);
   });
 
   test('Ordering - Order ships to the address entered at checkout, not the profile one', claims('ORD-WRITE-SHIPPING-ADDRESS', 'ui'), async ({ itemPage, checkoutPage, orderingApi, testData }) => {
@@ -209,8 +216,10 @@ test.describe('Orders page with orders', () => {
     await ordersPage.goto();
 
     await ordersPage.verifyPageIsOpen();
-    // The time's format follows the server's culture; the day is the same in every one.
-    await expect(ordersPage.orderDate(placed.orderNumber)).toContainText(date.slice(0, 10));
+    // The server prints the date in its own culture (eShop sets none), so the order and padding of
+    // year, month and day vary: compare the cell's first three numbers with the API's date.
+    await expect.poll(async () => dateNumbers(await ordersPage.orderDate(placed.orderNumber).innerText()))
+      .toEqual(dateNumbers(date.slice(0, 10)));
   });
 
   test("Ordering - Orders page shows an order's status", claims('ORD-READ-ORDERS-ROW', 'ui'), async ({ ordersPage, testData }) => {
@@ -220,11 +229,11 @@ test.describe('Orders page with orders', () => {
 
     await ordersPage.verifyPageIsOpen();
     // Read within eShop's one-minute grace period, before the order moves on by itself.
-    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Submitted');
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.submitted);
   });
 
   test("Ordering - Orders page shows an order's total", claims('ORD-READ-ORDERS-ROW', 'ui'), async ({ ordersPage, testData }) => {
-    const placed = await testData.orders.place();
+    const placed = await testData.orders.place({ lines: [{ price: 12.5, quantity: 1 }, { price: 7.25, quantity: 2 }] });
 
     await ordersPage.goto();
 
@@ -232,14 +241,15 @@ test.describe('Orders page with orders', () => {
     await expect(ordersPage.orderTotal(placed.orderNumber), '1 × 12.50 + 2 × 7.25').toHaveText('$27.00');
   });
 
-  test("Ordering - Order's total is units times unit price, shown with two decimals", claims('ORD-READ-ORDERS-TOTAL', 'ui'), async ({ ordersPage, testData }) => {
-    // 3 × 4.10 = 12.30: a total whose second decimal is a zero the format must keep.
-    const placed = await testData.orders.place({ lines: [{ price: 4.1, quantity: 3 }] });
+  test("Ordering - Order's total is units times unit price over its lines, shown with two decimals", claims('ORD-READ-ORDERS-TOTAL', 'ui'), async ({ ordersPage, testData }) => {
+    // 3 × 4.10 + 2 × 2.50 = 17.30: no line alone makes it, and its second decimal is a zero the
+    // format must keep.
+    const placed = await testData.orders.place({ lines: [{ price: 4.1, quantity: 3 }, { price: 2.5, quantity: 2 }] });
 
     await ordersPage.goto();
 
     await ordersPage.verifyPageIsOpen();
-    await expect(ordersPage.orderTotal(placed.orderNumber)).toHaveText('$12.30');
+    await expect(ordersPage.orderTotal(placed.orderNumber)).toHaveText('$17.30');
   });
 
   test("Ordering - Orders page leaves out another user's orders", claims('ORD-READ-ORDERS-OWN', 'ui'), async ({ ordersPage, testData }) => {
@@ -262,7 +272,7 @@ test.describe('Orders page with orders', () => {
     await ordersPage.goto();
 
     await ordersPage.verifyPageIsOpen();
-    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Cancelled');
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.cancelled);
   });
 });
 
@@ -284,7 +294,7 @@ test.describe('Order status over time', () => {
     // Reloaded each time, so the test doesn't depend on the page refreshing itself.
     await expect(async () => {
       await ordersPage.goto();
-      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Paid', { timeout: 1_000 });
+      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.paid, { timeout: 1_000 });
     }).toPass({ timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] });
   });
 
@@ -293,10 +303,10 @@ test.describe('Order status over time', () => {
     await ordersPage.goto();
     await ordersPage.verifyPageIsOpen();
     // Precondition: the page was loaded before the status changed.
-    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Submitted');
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.submitted);
 
     // The first status after Submitted: set once the grace period ends, ahead of the slow steps.
-    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('AwaitingValidation', { timeout: STATUS_CHANGE_TIMEOUT });
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.awaitingValidation, { timeout: STATUS_CHANGE_TIMEOUT });
   });
 
   test('Ordering - Order for more units than in stock is cancelled', claims('ORD-FX-STOCK-REJECTED', 'ui'), async ({ ordersPage, testData }) => {
@@ -306,7 +316,7 @@ test.describe('Order status over time', () => {
     // Reloaded each time, so the test doesn't depend on the page refreshing itself.
     await expect(async () => {
       await ordersPage.goto();
-      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Cancelled', { timeout: 1_000 });
+      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.cancelled, { timeout: 1_000 });
     }).toPass({ timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] });
   });
 
@@ -316,15 +326,15 @@ test.describe('Order status over time', () => {
     await ordersPage.goto();
     await ordersPage.verifyPageIsOpen();
     // Precondition: the page was loaded before the status changed.
-    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Submitted');
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.submitted);
 
     // Wait for eShop to cancel the order, read through the API, so the page has only the push left.
     await expect.poll(async () => (await orderingApi.getOrder(placed.orderNumber)).status, { timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] })
-      .toBe('Cancelled');
+      .toBe(STATUS.cancelled);
     // Open orders page doesn't show Cancelled when stock is short
     await knownBug('issue-2026-12-02-11995', async () => {
       // The web app pushes a status change to an open page as it happens; 10 s leaves room for it.
-      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Cancelled', { timeout: 10_000 });
+      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.cancelled, { timeout: 10_000 });
     });
   });
 });

@@ -345,7 +345,8 @@ export class CheckoutPage extends BasePage {
   whether the test placed them through the API or the web app. Why: eShop's Ordering service
   handles one event at a time and waits 10 s in each stock and payment step, so every order left
   to run through holds up the others for about 20 s, and tests that wait for a status change time
-  out behind them. A test that needs an order to move on waits for it before it ends.
+  out behind them. A test that needs an order to move on lets it run, and its `describe` counts
+  every step its orders take, during the test or after it, in the timeout it sets.
 - A test that must not be logged in leaves `user` unset. In a `describe` that sets it, give those
   tests a `describe` of their own.
 - Every user, static or test-owned, logs in with `USER_PASSWORD`. Why: a person can sign in as
