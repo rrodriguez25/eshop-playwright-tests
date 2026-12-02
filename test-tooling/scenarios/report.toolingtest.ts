@@ -52,7 +52,7 @@ function result(): CheckResult {
   return { problems: [], obligations: computeObligations(catalogs, claims), catalogs, modules: MODULES, inventory: INVENTORY, claims };
 }
 
-test('summarises owed, covered, blocked and missing per layer', () => {
+test('Scenario report - Module report summarises owed, covered, blocked and missing per layer', () => {
   const report = buildModuleReport('catalog', result());
 
   assert.deepEqual(report.summary, {
@@ -64,20 +64,20 @@ test('summarises owed, covered, blocked and missing per layer', () => {
   assert.match(text, /API\s+2 owed → 1 covered · 1 blocked · 0 missing\s+50%/);
 });
 
-test('shows - for a layer that owes nothing', () => {
+test('Scenario report - Module report shows - for a layer that owes nothing', () => {
   const text = formatModuleReport(buildModuleReport('basket', result()));
 
   assert.match(text, /UI\s+0 owed → 0 covered · 0 blocked · 0 missing\s+-/);
 });
 
-test('lists missing obligations as id (layer)', () => {
+test('Scenario report - Module report lists missing obligations as id (layer)', () => {
   const text = formatModuleReport(buildModuleReport('catalog', result()));
 
   assert.match(text, /missing: CAT-UI-GONE \(ui\)/);
   assert.match(text, /blocked: CAT-VAL-NAME \(api\)/);
 });
 
-test('lists each row with its claiming tests', () => {
+test('Scenario report - Module report lists each row with its claiming tests', () => {
   const text = formatModuleReport(buildModuleReport('catalog', result()));
 
   assert.match(text, /CAT-READ-LIST/);
@@ -85,14 +85,14 @@ test('lists each row with its claiming tests', () => {
   assert.doesNotMatch(text, /CAT-READ-OLD/);
 });
 
-test('lists inventory items no active row names', () => {
+test('Scenario report - Module report lists inventory items no active row names', () => {
   const report = buildModuleReport('catalog', result());
 
   assert.deepEqual(report.unnamedScreens, ['webapp:/item/:itemId']);
   assert.deepEqual(report.unnamedEndpoints, ['GET /api/catalog/catalogtypes']);
 });
 
-test('the overview has a line per module and layer and a total', () => {
+test('Scenario report - Overview has a line per module and layer and a total', () => {
   const reports = MODULES.map((m) => buildModuleReport(m.id, result()));
 
   const text = formatOverview(reports);
@@ -102,7 +102,7 @@ test('the overview has a line per module and layer and a total', () => {
   assert.match(text, /total\s+ui\s+2 owed/);
 });
 
-test('unknown module throws', () => {
+test('Scenario report - Unknown module throws', () => {
   assert.throws(
     () => buildModuleReport('payments', result()),
     { message: 'Unknown module payments. Known: catalog, basket, ordering, identity' },

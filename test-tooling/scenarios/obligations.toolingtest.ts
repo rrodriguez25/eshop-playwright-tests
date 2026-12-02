@@ -20,7 +20,7 @@ const catalogOf = (...rows: ScenarioRow[]): CatalogFile[] => [{ module: 'catalog
 const summary = (catalogs: CatalogFile[], claims: Claim[]) =>
   computeObligations(catalogs, claims).map((o) => `${o.rowId} ${o.layer} ${o.state}`);
 
-test('a row with a screen owes ui and a row with an endpoint owes api', () => {
+test('Obligations - Row with a screen owes ui and a row with an endpoint owes api', () => {
   const catalogs = catalogOf(
     row('CAT-UI-HOME', { screens: ['webapp:/'] }),
     row('CAT-READ-LIST', { endpoints: ['GET /api/catalog/items'] }),
@@ -35,7 +35,7 @@ test('a row with a screen owes ui and a row with an endpoint owes api', () => {
   ]);
 });
 
-test('a claim alone makes its layer owed', () => {
+test('Obligations - Claim alone makes its layer owed', () => {
   const obligations = computeObligations(catalogOf(row('CAT-READ-X')), [claim('CAT-READ-X', 'api')]);
 
   assert.deepEqual(obligations.map((o) => `${o.layer} ${o.state}`), ['api covered']);
@@ -43,32 +43,32 @@ test('a claim alone makes its layer owed', () => {
   assert.equal(obligations[0]?.claims.length, 1);
 });
 
-test('knownBug-only claims are blocked', () => {
+test('Obligations - knownBug-only claims are blocked', () => {
   const catalogs = catalogOf(row('CAT-VAL-X', { endpoints: ['POST /api/catalog/items'] }));
 
   assert.deepEqual(summary(catalogs, [claim('CAT-VAL-X', 'api', { knownBug: true })]), ['CAT-VAL-X api blocked']);
 });
 
-test('skipped-only claims are missing', () => {
+test('Obligations - Skipped-only claims are missing', () => {
   const catalogs = catalogOf(row('CAT-VAL-X', { endpoints: ['POST /api/catalog/items'] }));
 
   assert.deepEqual(summary(catalogs, [claim('CAT-VAL-X', 'api', { skipped: true })]), ['CAT-VAL-X api missing']);
 });
 
-test('one passing claim beats a knownBug claim', () => {
+test('Obligations - One passing claim beats a knownBug claim', () => {
   const catalogs = catalogOf(row('CAT-VAL-X', { endpoints: ['POST /api/catalog/items'] }));
   const claims = [claim('CAT-VAL-X', 'api', { knownBug: true }), claim('CAT-VAL-X', 'api')];
 
   assert.deepEqual(summary(catalogs, claims), ['CAT-VAL-X api covered']);
 });
 
-test('a claim on one layer does not cover the other', () => {
+test('Obligations - Claim on one layer does not cover the other', () => {
   const catalogs = catalogOf(row('CAT-READ-BOTH', { screens: ['webapp:/'], endpoints: ['GET /api/catalog/items'] }));
 
   assert.deepEqual(summary(catalogs, [claim('CAT-READ-BOTH', 'ui')]), ['CAT-READ-BOTH ui covered', 'CAT-READ-BOTH api missing']);
 });
 
-test('retired rows owe nothing', () => {
+test('Obligations - Retired rows owe nothing', () => {
   const catalogs = catalogOf(row('CAT-READ-OLD', { status: 'retired', screens: ['webapp:/'] }));
 
   assert.deepEqual(summary(catalogs, [claim('CAT-READ-OLD', 'ui')]), []);

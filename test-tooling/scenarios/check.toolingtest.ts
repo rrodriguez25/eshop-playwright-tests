@@ -38,14 +38,14 @@ function repo(rows: Record<string, unknown>[], specs: Record<string, string> = {
 const spec = (line: string) => `import { claims, test } from '../../fixtures/test';\n${line}\n`;
 const errors = (input: CheckInput) => runCheck(input).problems.filter((p) => p.level === 'error');
 
-test('unclaimed rows produce no problems', () => {
+test('Scenario check - Unclaimed rows produce no problems', () => {
   const result = runCheck(repo([{ id: 'CAT-READ-LIST', status: 'active', ...ROW }]));
 
   assert.deepEqual(result.problems, []);
   assert.deepEqual(result.obligations.map((o) => o.state), ['missing']);
 });
 
-test('claim of an unknown id fails', () => {
+test('Scenario check - Claim of an unknown id fails', () => {
   const input = repo([{ id: 'CAT-READ-LIST', status: 'active', ...ROW }], {
     'tests/api/a.api.spec.ts': spec("test('a', claims('CAT-READ-NOPE', 'api'), async () => {});"),
   });
@@ -57,7 +57,7 @@ test('claim of an unknown id fails', () => {
   assert.equal(found[0]?.where, 'tests/api/a.api.spec.ts:2');
 });
 
-test('claim of a retired row fails', () => {
+test('Scenario check - Claim of a retired row fails', () => {
   const input = repo([{ id: 'CAT-READ-OLD', status: 'retired', ...ROW }], {
     'tests/api/a.api.spec.ts': spec("test('a', claims('CAT-READ-OLD', 'api'), async () => {});"),
   });
@@ -65,7 +65,7 @@ test('claim of a retired row fails', () => {
   assert.match(errors(input)[0]?.message ?? '', /CAT-READ-OLD.*retired/);
 });
 
-test('a row owing nothing warns', () => {
+test('Scenario check - Row owing nothing gets a warning', () => {
   const result = runCheck(repo([{ id: 'CAT-READ-LIST', status: 'active', ...ROW, endpoints: [] }]));
 
   assert.equal(result.problems.length, 1);
@@ -73,7 +73,7 @@ test('a row owing nothing warns', () => {
   assert.match(result.problems[0]?.message ?? '', /owes nothing/);
 });
 
-test('a claimed row is covered', () => {
+test('Scenario check - Claimed row is covered', () => {
   const input = repo([{ id: 'CAT-READ-LIST', status: 'active', ...ROW }], {
     'tests/api/a.api.spec.ts': spec("test('a', claims('CAT-READ-LIST', 'api'), async () => {});"),
   });
@@ -84,7 +84,7 @@ test('a claimed row is covered', () => {
   assert.deepEqual(result.obligations.map((o) => o.state), ['covered']);
 });
 
-test('missing inventory file fails', () => {
+test('Scenario check - Missing inventory file fails', () => {
   const input = repo([{ id: 'CAT-READ-LIST', status: 'active', ...ROW }]);
   rmSync(input.endpointsFile);
 

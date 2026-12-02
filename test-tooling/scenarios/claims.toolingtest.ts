@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { claims } from './claims';
 
-test('adds a tag and an annotation per id', () => {
+test('Claims - claims() adds a tag and an annotation per id', () => {
   assert.deepEqual(claims(['CAT-READ-A', 'CAT-READ-B'], 'api'), {
     tag: ['@CAT-READ-A', '@CAT-READ-B'],
     annotation: [
@@ -12,7 +12,7 @@ test('adds a tag and an annotation per id', () => {
   });
 });
 
-test('keeps existing tag and annotation', () => {
+test('Claims - claims() keeps an existing tag and annotation', () => {
   const details = claims('CAT-READ-A', 'ui', {
     tag: '@smoke',
     annotation: { type: 'issue', description: 'x' },
@@ -24,10 +24,10 @@ test('keeps existing tag and annotation', () => {
   });
 });
 
-test('accepts a single id string', () => {
+test('Claims - claims() accepts a single id string', () => {
   assert.deepEqual(claims('CAT-READ-A', 'ui').tag, ['@CAT-READ-A']);
 });
 
-test('does not duplicate a tag already present', () => {
+test('Claims - claims() does not duplicate a tag already present', () => {
   assert.deepEqual(claims(['CAT-READ-A'], 'api', { tag: ['@CAT-READ-A'] }).tag, ['@CAT-READ-A']);
 });

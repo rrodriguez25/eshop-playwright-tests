@@ -44,7 +44,7 @@ function result(title: string): ProbeResult {
   return found;
 }
 
-test('an open bug that still fails is an expected failure, reported present', () => {
+test('Known bug - Open bug that still fails is an expected failure, reported present', () => {
   const { status, annotations, errors } = result('open bug that still fails');
 
   assert.equal(status, 'expected');
@@ -52,40 +52,40 @@ test('an open bug that still fails is an expected failure, reported present', ()
   assert.match(errors.join('\n'), /^Error: still broken/);
 });
 
-test('an open bug that passes is reported looks-fixed and the test passes', () => {
+test('Known bug - Open bug that passes is reported looks-fixed and the test passes', () => {
   assert.deepEqual(result('open bug that passes'), { status: 'expected', annotations: ['probe-open: looks-fixed'], errors: [] });
 });
 
-test('a fixed bug that fails again is a real failure, reported regressed', () => {
+test('Known bug - Fixed bug that fails again is a real failure, reported regressed', () => {
   const { status, annotations } = result('fixed bug that fails again');
 
   assert.equal(status, 'unexpected');
   assert.deepEqual(annotations, ['probe-fixed: regressed']);
 });
 
-test('a fixed bug that passes is reported stale and the test passes', () => {
+test('Known bug - Fixed bug that passes is reported stale and the test passes', () => {
   assert.deepEqual(result('fixed bug that passes'), { status: 'expected', annotations: ['probe-fixed: stale'], errors: [] });
 });
 
-test('rethrows whatever the callback throws', () => {
+test('Known bug - Wrapper rethrows whatever the callback throws', () => {
   const { status, errors } = result('a thrown non-Error');
 
   assert.equal(status, 'unexpected');
   assert.match(errors.join('\n'), /plain string/);
 });
 
-test('rejects an unknown bug id', () => {
+test('Known bug - Wrapper rejects an unknown bug id', () => {
   const { status, errors } = result('an unknown bug id');
 
   assert.equal(status, 'unexpected');
   assert.match(errors.join('\n'), /Unknown bug id "no-such-bug"/);
 });
 
-test('an earlier unrelated failure is not excused by a present bug', () => {
+test('Known bug - Earlier unrelated failure is not excused by a present bug', () => {
   assert.equal(result('a soft failure before a present bug').status, 'unexpected');
 });
 
-test('a soft failure inside the callback counts as the bug being present', () => {
+test('Known bug - Soft failure inside the callback counts as the bug being present', () => {
   const { status, annotations } = result('a soft failure inside the callback');
 
   assert.equal(status, 'expected');
