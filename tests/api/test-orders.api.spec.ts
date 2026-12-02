@@ -1,35 +1,35 @@
 import { expect, test } from '../../fixtures/test';
 
-// Proves the `orders` fixture and the user-bound `ordering` fixture, not eShop's ordering rows:
+// Proves `testData.orders` and the user-bound `orderingApi` fixture, not eShop's ordering rows:
 // those are claimed by the ordering specs.
 test.describe('Test orders', () => {
   test.describe('for the logged-in new user', () => {
     test.use({ user: 'new' });
 
-    test('are placed through the Ordering API and listed for their buyer', async ({ orders, ordering }) => {
-      const order = await orders.place();
+    test('Test orders - Placed order is listed for its buyer with its total', async ({ testData, orderingApi }) => {
+      const order = await testData.orders.place();
 
-      const listed = await ordering.getOrders();
+      const listed = await orderingApi.getOrders();
 
       expect(listed.map(summary => summary.orderNumber)).toEqual([order.orderNumber]);
       expect(order.total, '1 × 12.50 + 2 × 7.25').toBe(27);
     });
 
-    test("for another buyer don't show in the logged-in user's orders", async ({ orders, ordering, users }) => {
-      const buyer = await users.create();
+    test("Test orders - Another buyer's order isn't listed for the logged-in user", async ({ testData, orderingApi }) => {
+      const buyer = await testData.users.create();
 
-      const order = await orders.place({ buyer, lines: [{ price: 30, quantity: 3 }] });
+      const order = await testData.orders.place({ buyer, lines: [{ price: 30, quantity: 3 }] });
 
-      const buyersOrders = await ordering.as(buyer).getOrders();
-      const loggedInUsersOrders = await ordering.getOrders();
+      const buyersOrders = await orderingApi.as(buyer).getOrders();
+      const loggedInUsersOrders = await orderingApi.getOrders();
       expect(buyersOrders.map(summary => summary.orderNumber)).toEqual([order.orderNumber]);
       expect(loggedInUsersOrders).toEqual([]);
     });
 
-    test('use an existing catalog item for a line given one', async ({ orders, catalogItems }) => {
-      const item = await catalogItems.create({ price: 4.5 });
+    test('Test orders - A line given an existing catalog item uses that item', async ({ testData }) => {
+      const item = await testData.catalogItems.create({ price: 4.5 });
 
-      const order = await orders.place({ lines: [{ item, quantity: 4 }] });
+      const order = await testData.orders.place({ lines: [{ item, quantity: 4 }] });
 
       expect(order.lines).toEqual([{ item, quantity: 4 }]);
       expect(order.total, '4 × 4.50').toBe(18);
@@ -39,14 +39,14 @@ test.describe('Test orders', () => {
   test.describe('for a static user', () => {
     test.use({ user: 'alice' });
 
-    test('are refused, so a shared user never gets orders', async ({ orders }) => {
-      await expect(orders.place()).rejects.toThrow(/static user "alice"/);
+    test('Test orders - A static user is refused as a buyer', async ({ testData }) => {
+      await expect(testData.orders.place()).rejects.toThrow(/static user "alice"/);
     });
   });
 
   test.describe('with no one logged in', () => {
-    test('the Ordering API refuses to be called as nobody, naming the ways out', async ({ ordering }) => {
-      await expect(ordering.getOrders()).rejects.toThrow(/No one is logged in.*\.as\(user\) or \.anonymous\(\)/);
+    test('Test orders - Calling the Ordering API with no one logged in names .as() and .anonymous()', async ({ orderingApi }) => {
+      await expect(orderingApi.getOrders()).rejects.toThrow(/No one is logged in.*\.as\(user\) or \.anonymous\(\)/);
     });
   });
 });

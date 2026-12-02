@@ -4,7 +4,7 @@ import { staticCredentials, staticUser } from '../../helpers/setup/static-users'
 test.describe('Logged-in header as alice', () => {
   test.use({ user: 'alice' });
 
-  test('shows alice in the account menu', async ({ homePage }) => {
+  test('Login - Account menu shows alice when logged in as alice', async ({ homePage }) => {
     await homePage.goto();
 
     await homePage.verifyPageIsOpen();
@@ -15,7 +15,7 @@ test.describe('Logged-in header as alice', () => {
 test.describe('Logged-in header as bob', () => {
   test.use({ user: 'bob' });
 
-  test('shows bob in the account menu', async ({ homePage }) => {
+  test('Login - Account menu shows bob when logged in as bob', async ({ homePage }) => {
     await homePage.goto();
 
     await homePage.verifyPageIsOpen();
@@ -26,7 +26,7 @@ test.describe('Logged-in header as bob', () => {
 test.describe('Logged-in header as a new user', () => {
   test.use({ user: 'new' });
 
-  test('shows the new user in the account menu', async ({ homePage, loggedInUser }) => {
+  test('Login - Account menu shows a new user when logged in as them', async ({ homePage, loggedInUser }) => {
     await homePage.goto();
 
     await homePage.verifyPageIsOpen();
@@ -35,8 +35,8 @@ test.describe('Logged-in header as a new user', () => {
 });
 
 test.describe('Switching users', () => {
-  test('logs the browser in as a created user, then as a static user', async ({ homePage, users, logInAs }) => {
-    const createdUser = await users.create();
+  test('Login - logInAs switches the browser to a created user, then a static one', async ({ homePage, testData, logInAs }) => {
+    const createdUser = await testData.users.create();
 
     await logInAs(createdUser);
     await homePage.goto();
@@ -51,7 +51,7 @@ test.describe('Switching users', () => {
 test.describe('Per-worker login', () => {
   // A worker logs in several users with one client. If the first user's Identity cookie carried
   // over, the second login would skip Identity's form and fail at its first step.
-  test('logs a second user in after the first', async ({ identity }) => {
+  test('Login - One worker logs a second user in after the first', async ({ identity }) => {
     await identity.logIn(staticCredentials('alice'));
 
     await expect(identity.logIn(staticCredentials('bob'))).resolves.toBeDefined();
@@ -59,7 +59,7 @@ test.describe('Per-worker login', () => {
 });
 
 test.describe('Header without a user', () => {
-  test('shows the sign-in link', async ({ homePage }) => {
+  test('Login - Header shows Sign in when no one is logged in', async ({ homePage }) => {
     await homePage.goto();
 
     await homePage.verifyPageIsOpen();

@@ -29,7 +29,7 @@ const CHECKOUT_CARD = {
 
 /**
  * Places an order for `buyer` through `ordering`, which must be called as the buyer
- * (`ordering.as(buyer)`). The order is built as the web app's checkout builds it
+ * (`orderingApi.as(buyer)`). The order is built as the web app's checkout builds it
  * (`src/WebApp/Services/BasketState.cs:78-109`).
  *
  * The API returns no order number, and 200 even when the order isn't created, so the new order is

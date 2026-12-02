@@ -39,7 +39,7 @@ pnpm test:tooling                  # the tooling's own tests
   "endpoints": ["GET /api/catalog/items"],
   "kind": "happy",
   "source": "existing-test",
-  "sourceNote": "tests/api/catalog.api.spec.ts 'filters by name prefix'",
+  "sourceNote": "tests/api/catalog.api.spec.ts 'Catalog - Item list filters by name prefix'",
   "status": "active",
   "lastUpdated": "2026-11-26"
 }
@@ -141,7 +141,7 @@ whether that test passes is the test run's answer.
 ```ts
 import { claims, expect, test } from '../../fixtures/test';
 
-test('filters by name prefix', claims('CAT-READ-FILTER-NAME-PREFIX', 'api'), async ({ catalog }) => {
+test('Catalog - Item list filters by name prefix', claims('CAT-READ-FILTER-NAME-PREFIX', 'api'), async ({ catalogApi }) => {
   // ...
 });
 ```

@@ -18,8 +18,8 @@ and isolation (§8), fixtures and naming (§10). This skill is the procedure and
 
 1. **Check what exists.** Read `fixtures/test.ts` (fixtures grouped by type: `PageFixtures`,
    `UserFixtures`, `DataFixtures`, …), `helpers/setup`, `helpers/api`, `helpers/db` and the API
-   services in `api/`. Extend what's there before adding: a second item is `catalogItems.create()`,
-   a second user is `users.create()`.
+   services in `api/`. Extend what's there before adding: a second item is `testData.catalogItems.create()`,
+   a second user is `testData.users.create()`.
 
 2. **Choose the layer, fastest reliable first:**
    1. **eShop's API**, through its service in `api/` (every response is contract-checked).
@@ -45,9 +45,9 @@ and isolation (§8), fixtures and naming (§10). This skill is the procedure and
    every one even when one fails (collect the errors, then throw). Delete by id, never by a name
    pattern: parallel workers would delete each other's data and overlap locks. When eShop can't
    delete something (orders), it must belong to a user the test owns and deletes, so nothing
-   reaches another test; the fixture then has no teardown of its own, still goes in
-   `DataFixtures`, and its comment says what stays behind and why. Data a test deletes early goes through
-   the fixture (`catalogItems.delete(item)`), so teardown skips it.
+   reaches another test; the member then has no teardown of its own, still joins `testData`,
+   and its comment says what stays behind and why. Data a test deletes early goes through
+   the fixture (`testData.catalogItems.delete(item)`), so teardown skips it.
 
 6. **Make it parallel-safe.** Unique names with `uniqueName('<descriptive-prefix>')`, realistic
    values, and values whose sums and totals can't coincide between items. Read-only use of seeded
@@ -58,10 +58,12 @@ and isolation (§8), fixtures and naming (§10). This skill is the procedure and
 7. **Shape the API.** Put each piece where the Helpers rules send it: one API call in its service;
    a multi-call API flow in `helpers/api/`; work spanning layers (API and database, or creating a
    user and logging them in) in `helpers/setup/`; SQL in `helpers/db/`. A fixture when it needs
-   setup and teardown, or state per test or per worker; a plain function otherwise. A fixture
-   that creates several things is a factory (`create(overrides?)`, plus `delete(x)` when tests
-   remove one early), joins its group's type in `fixtures/test.ts`, and works for every user the
-   suite can log in that it applies to, or throws saying which it doesn't support.
+   setup and teardown, or state per test or per worker; a plain function otherwise. Test data
+   the test owns is a new member of `testData` (§10): an internal `_<name>` fixture that hands
+   the test a factory (`create(overrides?)`, plus `delete(x)` when tests remove one early) and
+   creates nothing until it's called, never depends on the browser, and gets anything expensive
+   from a worker-scoped fixture. It works for every user the suite can log in that it applies to,
+   or throws saying which it doesn't support.
 
 8. **Prove it with a minimal spec,** or with the test that needed it. The proving test checks the
    fixture's contract: what was created, that cleanup ran, that two parallel tests don't see each

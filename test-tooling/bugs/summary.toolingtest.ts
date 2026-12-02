@@ -6,17 +6,17 @@ import { KnownBugCollector, parseKnownBugAnnotation, summarizeKnownBugs, type Kn
 const bug = (title: string): BugEntry => ({ title, priority: 'low', status: 'open' });
 const knownBugAnnotation = (description: string) => ({ type: 'known-bug', description });
 
-test('parses a known-bug annotation', () => {
+test('Known-bugs summary - Annotation parser reads a known-bug annotation', () => {
   assert.deepEqual(parseKnownBugAnnotation('issue-2026-11-25-49350: looks-fixed'),
     { bugId: 'issue-2026-11-25-49350', outcome: 'looks-fixed' });
 });
 
-test('ignores a malformed annotation', () => {
+test('Known-bugs summary - Annotation parser ignores a malformed annotation', () => {
   assert.equal(parseKnownBugAnnotation('issue-2026-11-25-49350: maybe'), undefined);
   assert.equal(parseKnownBugAnnotation('nothing'), undefined);
 });
 
-test('a later attempt replaces an earlier one', () => {
+test("Known-bugs summary - Collector keeps a test's later attempt over an earlier one", () => {
   const collector = new KnownBugCollector();
 
   collector.record('t1', 'T1', [knownBugAnnotation('x: regressed')]);
@@ -25,7 +25,7 @@ test('a later attempt replaces an earlier one', () => {
   assert.deepEqual(collector.records(), [{ bugId: 'x', outcome: 'stale', test: 'T1' }]);
 });
 
-test('lists every known bug a test reports', () => {
+test('Known-bugs summary - Collector lists every known bug a test reports', () => {
   const collector = new KnownBugCollector();
 
   collector.record('t1', 'T1', [
@@ -40,7 +40,7 @@ test('lists every known bug a test reports', () => {
   ]);
 });
 
-test('summarizes by outcome, most urgent first', () => {
+test('Known-bugs summary - Summary groups bugs by outcome, most urgent first', () => {
   const records: KnownBugRecord[] = [
     { bugId: 'p', outcome: 'present', test: 'Present test' },
     { bugId: 's', outcome: 'stale', test: 'Stale test' },
@@ -58,10 +58,10 @@ test('summarizes by outcome, most urgent first', () => {
   assert.match(summary, /r {2}R title {2}\(Regressed test\)/);
 });
 
-test('summary is empty without records', () => {
+test('Known-bugs summary - Summary is empty without records', () => {
   assert.equal(summarizeKnownBugs([], {}), '');
 });
 
-test('leaves out bugs that are not in the list', () => {
+test('Known-bugs summary - Summary leaves out bugs that are not in the list', () => {
   assert.equal(summarizeKnownBugs([{ bugId: 'demo-open', outcome: 'present', test: 'T' }], {}), '');
 });

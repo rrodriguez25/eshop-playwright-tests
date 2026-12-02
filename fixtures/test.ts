@@ -1,5 +1,4 @@
 import { test as base, expect } from '@playwright/test';
-import { ApiClient } from '../api/api-client';
 import { CatalogApiService } from '../api/catalog-api-service';
 import { OrderingApiService } from '../api/ordering-api-service';
 import { IdentityClient, type Credentials } from '../auth/identity-client';
@@ -40,21 +39,20 @@ type PageFixtures = {
 
 /** eShop's APIs. */
 type ApiFixtures = {
-  api: ApiClient;
   /**
    * The Ordering API, called as the logged-in user: their token is fetched on first use and sent
-   * with every call. `ordering.as(user)` calls it as another user (a created one, a static key, or
-   * `loggedInUser`); `ordering.anonymous()` sends no token.
+   * with every call. `orderingApi.as(user)` calls it as another user (a created one, a static key,
+   * or `loggedInUser`); `orderingApi.anonymous()` sends no token.
    */
-  ordering: OrderingApiService & {
+  orderingApi: OrderingApiService & {
     as(user: Credentials | StaticUserKey): OrderingApiService;
     anonymous(): OrderingApiService;
   };
 };
 
 type ApiWorkerFixtures = {
-  catalog: CatalogApiService;
-  /** Internal: the Ordering API with no token, which `ordering` binds to a user. Specs use `ordering`. */
+  catalogApi: CatalogApiService;
+  /** Internal: the Ordering API with no token, which `orderingApi` binds to a user. Specs use `orderingApi`. */
   _orderingApi: OrderingApiService;
 };
 
@@ -78,44 +76,40 @@ type UserFixtures = {
   /** Username and password of the user `user` logged the browser in as. Throws when no one is. */
   loggedInUser: Credentials;
   /**
-   * More users for this test, in any project: no browser needed. Every user it creates is
-   * deleted after the test. Needs the database settings in `.env`.
-   */
-  users: {
-    /** Creates a user, not logged in. */
-    create(): Promise<TestUser>;
-  };
-  /**
-   * Replaces the browser's session with a fresh login: a user from `users.create()`, a static one
-   * by key, or `loggedInUser` to switch back.
+   * Replaces the browser's session with a fresh login: a user from `testData.users.create()`, a
+   * static one by key, or `loggedInUser` to switch back.
    */
   logInAs: (user: Credentials | StaticUserKey) => Promise<void>;
   /** Internal to `user: 'new'`, shared by `context` and `loggedInUser`. Specs use `loggedInUser`. */
-  newUser: TestUser | undefined;
+  _newUser: TestUser | undefined;
 };
 
 type UserWorkerFixtures = {
   /** Logs users in to eShop's web app over HTTP. */
   identity: IdentityClient;
   /** Internal to static users: this worker's logged-in sessions, one per user, made on first use. */
-  sessions: SessionStore;
+  _sessions: SessionStore;
 };
 
-/** Data a test creates and owns, deleted after it. */
-type DataFixtures = {
-  /** A uniquely named catalog item created for this test and deleted after it. */
-  catalogItem: CreatedCatalogItem;
-  /** Creates uniquely named catalog items for this test (`await catalogItems.create({ price: 12.5 })`); all are deleted after it. */
+/**
+ * Data a test creates and owns, cleaned up after it where eShop allows. Each member is an internal
+ * fixture of its own, so Playwright cleans them up in dependency order and reports each failure
+ * under its member. Asking for `testData` sets every member up, so a member creates nothing until
+ * it's called, never depends on the browser, and gets anything expensive from a worker fixture.
+ */
+type TestData = {
+  /** Creates uniquely named catalog items (`await testData.catalogItems.create({ price: 12.5 })`); all are deleted after the test. */
   catalogItems: {
     create(overrides?: Partial<NewCatalogItem>): Promise<CreatedCatalogItem>;
     /** Deletes an item now, through the Catalog API; teardown then skips it. */
     delete(item: CreatedCatalogItem): Promise<void>;
   };
   /**
-   * Places orders through the Ordering API: `await orders.place()` for the logged-in new user, or
-   * `orders.place({ buyer, lines: [{ price: 12.5, quantity: 2 }] })`. Each line without an `item`
-   * gets a catalog item of its own from `catalogItems`. Placing an order empties the buyer's bag,
-   * and the order leaves "submitted" by itself about a minute later (see `placeOrder`).
+   * Places orders through the Ordering API: `await testData.orders.place()` for the logged-in new
+   * user, or `testData.orders.place({ buyer, lines: [{ price: 12.5, quantity: 2 }] })`. Each line
+   * without an `item` gets a catalog item of its own from `catalogItems`. Placing an order empties
+   * the buyer's bag, and the order leaves "submitted" by itself about a minute later (see
+   * `placeOrder`).
    *
    * Nothing is deleted after the test: eShop can't delete orders. Every buyer is a user the test
    * owns and deletes, so the orders stay in orderingdb under a deleted user no other test sees.
@@ -123,6 +117,22 @@ type DataFixtures = {
   orders: {
     place(options?: { buyer?: TestUser; lines?: OrderLineSpec[] }): Promise<PlacedOrder>;
   };
+  /**
+   * More users for this test, in any project: no browser needed. Every user it creates is
+   * deleted after the test. Needs the database settings in `.env`.
+   */
+  users: {
+    /** Creates a user, not logged in. */
+    create(): Promise<TestUser>;
+  };
+};
+
+type DataFixtures = {
+  testData: TestData;
+  /** Internal members of `testData`. Specs use `testData`. */
+  _catalogItems: TestData['catalogItems'];
+  _orders: TestData['orders'];
+  _users: TestData['users'];
 };
 
 /** One line of an order to place: an existing item, or a price for a new one. */
@@ -159,21 +169,13 @@ export const test = base.extend<
   ordersPage: pageFixture(OrdersPage),
 
   // APIs
-  api: async ({ playwright }, use) => {
-    const context = await playwright.request.newContext({
-      baseURL: env.apiUrl,
-      ignoreHTTPSErrors: true,
-    });
-    await use(new ApiClient(context));
-    await context.dispose();
-  },
-  catalog: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
+  catalogApi: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
   _orderingApi: [apiServiceFixture(OrderingApiService, env.orderingApiUrl), { scope: 'worker', box: true }],
-  ordering: async ({ _orderingApi, identity, user, newUser }, use) => {
+  orderingApi: async ({ _orderingApi, identity, user, _newUser }, use) => {
     // One token per user, fetched on the first call made as them and kept for the test.
     const tokens = new Map<string, Promise<string>>();
     const tokenFor = (who?: Credentials | StaticUserKey): Promise<string> => {
-      const credentials = credentialsFor(who, user, newUser);
+      const credentials = credentialsFor(who, user, _newUser);
       let token = tokens.get(credentials.username);
       if (!token) {
         token = identity.requestAccessToken(credentials, TOKEN_CLIENTS.ordering);
@@ -196,10 +198,10 @@ export const test = base.extend<
   // Users
   user: [undefined, { option: true }],
   // Static users only: the browser starts from the session this worker saved for them.
-  storageState: async ({ user, sessions, storageState }, use) => {
-    await use(user === undefined || user === 'new' ? storageState : await sessions.sessionFile(user, staticCredentials(user)));
+  storageState: async ({ user, _sessions, storageState }, use) => {
+    await use(user === undefined || user === 'new' ? storageState : await _sessions.sessionFile(user, staticCredentials(user)));
   },
-  newUser: [async ({ user, db }, use) => {
+  _newUser: [async ({ user, db }, use) => {
     if (user !== 'new') {
       await use(undefined);
       return;
@@ -213,14 +215,14 @@ export const test = base.extend<
   }, { box: true }],
   // A new user exists for one test, so there is no saved session to start from: they are logged
   // in here, once the browser context exists.
-  context: async ({ context, newUser, identity }, use) => {
-    if (newUser) {
-      const session = await identity.logIn(newUser);
+  context: async ({ context, _newUser, identity }, use) => {
+    if (_newUser) {
+      const session = await identity.logIn(_newUser);
       await context.addCookies(session.cookies);
     }
     await use(context);
   },
-  loggedInUser: async ({ user, newUser }, use) => {
+  loggedInUser: async ({ user, _newUser }, use) => {
     if (user === undefined) {
       throw new Error("loggedInUser: no one is logged in; set test.use({ user: 'new' }) or a static user");
     }
@@ -228,25 +230,8 @@ export const test = base.extend<
       await use(staticCredentials(user));
       return;
     }
-    if (!newUser) throw new Error("loggedInUser: user is 'new' but no user was created");
-    await use(newUser);
-  },
-  users: async ({ db }, use) => {
-    const created: TestUser[] = [];
-    try {
-      await use({
-        create: async () => {
-          const user = await createTestUser(db.identity);
-          created.push(user);
-          return user;
-        },
-      });
-    } finally {
-      // Delete every user even when one fails, then report all the failures.
-      const results = await Promise.allSettled(created.map(user => deleteTestUser(db.identity, user)));
-      const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
-      if (errors.length > 0) throw new AggregateError(errors, `users: ${errors.length} test user(s) not deleted`);
-    }
+    if (!_newUser) throw new Error("loggedInUser: user is 'new' but no user was created");
+    await use(_newUser);
   },
   logInAs: async ({ identity, context }, use) => {
     await use(async (user) => {
@@ -261,60 +246,75 @@ export const test = base.extend<
   identity: [async ({ playwright }, use) => {
     await use(new IdentityClient(playwright.request, env.baseUrl));
   }, { scope: 'worker' }],
-  sessions: [async ({ identity }, use, workerInfo) => {
+  _sessions: [async ({ identity }, use, workerInfo) => {
     await use(new SessionStore(identity, SESSION_DIR, workerInfo.parallelIndex, { maxAgeMs: SESSION_MAX_AGE_MS }));
   }, { scope: 'worker', box: true }],
 
   // Test data
-  catalogItem: async ({ catalog }, use) => {
-    const item = await createCatalogItem(catalog);
-    await use(item);
-    await catalog.deleteItem(item.id);
+  testData: async ({ _catalogItems, _orders, _users }, use) => {
+    await use({ catalogItems: _catalogItems, orders: _orders, users: _users });
   },
-  catalogItems: async ({ catalog }, use) => {
+  _catalogItems: [async ({ catalogApi }, use) => {
     const created: CreatedCatalogItem[] = [];
     await use({
       create: async (overrides = {}) => {
-        const item = await createCatalogItem(catalog, overrides);
+        const item = await createCatalogItem(catalogApi, overrides);
         created.push(item);
         return item;
       },
       delete: async (item) => {
         const index = created.findIndex(tracked => tracked.id === item.id);
         if (index === -1) {
-          throw new Error(`catalogItems.delete: item ${item.id} wasn't created by catalogItems`);
+          throw new Error(`testData.catalogItems.delete: item ${item.id} wasn't created by testData.catalogItems`);
         }
-        await catalog.deleteItem(item.id);
+        await catalogApi.deleteItem(item.id);
         created.splice(index, 1);
       },
     });
     // Delete every item even when one fails, then report all the failures.
-    const results = await Promise.allSettled(created.map(item => catalog.deleteItem(item.id)));
+    const results = await Promise.allSettled(created.map(item => catalogApi.deleteItem(item.id)));
     const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
-    if (errors.length > 0) throw new AggregateError(errors, `catalogItems: ${errors.length} item(s) not deleted`);
-  },
-  orders: async ({ ordering, catalogItems, user, newUser }, use) => {
+    if (errors.length > 0) throw new AggregateError(errors, `testData.catalogItems: ${errors.length} item(s) not deleted`);
+  }, { box: true }],
+  _orders: [async ({ orderingApi, _catalogItems, user, _newUser }, use) => {
     // One order at a time: two placed at once for the same buyer couldn't be told apart.
     let queue: Promise<unknown> = Promise.resolve();
     await use({
       place: ({ buyer, lines = DEFAULT_ORDER_LINES } = {}) => {
         const placing = queue.then(async () => {
-          const owner = buyer ?? newUser;
+          const owner = buyer ?? _newUser;
           if (!owner) {
-            throw new Error(`orders.place: needs a buyer the test owns and deletes, not ${user === undefined ? 'no user' : `static user "${user}"`}; ` +
-              "set test.use({ user: 'new' }) or pass { buyer: await users.create() }");
+            throw new Error(`testData.orders.place: needs a buyer the test owns and deletes, not ${user === undefined ? 'no user' : `static user "${user}"`}; ` +
+              "set test.use({ user: 'new' }) or pass { buyer: await testData.users.create() }");
           }
           const ordered = await Promise.all(lines.map(async line => ({
-            item: 'item' in line ? line.item : await catalogItems.create(line.price === undefined ? {} : { price: line.price }),
+            item: 'item' in line ? line.item : await _catalogItems.create(line.price === undefined ? {} : { price: line.price }),
             quantity: line.quantity,
           })));
-          return placeOrder(ordering.as(owner), owner, ordered);
+          return placeOrder(orderingApi.as(owner), owner, ordered);
         });
         queue = placing.catch(() => undefined);
         return placing;
       },
     });
-  },
+  }, { box: true }],
+  _users: [async ({ db }, use) => {
+    const created: TestUser[] = [];
+    try {
+      await use({
+        create: async () => {
+          const user = await createTestUser(db.identity);
+          created.push(user);
+          return user;
+        },
+      });
+    } finally {
+      // Delete every user even when one fails, then report all the failures.
+      const results = await Promise.allSettled(created.map(user => deleteTestUser(db.identity, user)));
+      const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
+      if (errors.length > 0) throw new AggregateError(errors, `testData.users: ${errors.length} test user(s) not deleted`);
+    }
+  }, { box: true }],
 });
 
 export { expect };

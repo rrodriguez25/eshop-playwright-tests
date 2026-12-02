@@ -5,7 +5,7 @@ import { staticCredentials, staticUserKeys } from '../../helpers/setup/static-us
 // static user one failed attempt, far from Identity's lockout after five.
 test.describe('Static users', () => {
   for (const key of staticUserKeys) {
-    test(`${key} logs in with USER_PASSWORD`, async ({ identity }) => {
+    test(`Static users - ${key} logs in with USER_PASSWORD`, async ({ identity }) => {
       await expect(
         identity.logIn(staticCredentials(key)),
         `${key} should log in with USER_PASSWORD from .env (seeded users: see eShop's UsersSeed.cs)`,

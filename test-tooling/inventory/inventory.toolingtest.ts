@@ -15,13 +15,13 @@ function openApi(paths: Record<string, Record<string, unknown>>) {
   return { openapi: '3.0.1', info: { title: 't', version: '1' }, paths };
 }
 
-test('converts a Blazor route template', () => {
+test('Inventory - Blazor route template converts to a screen route', () => {
   assert.equal(routeToScreenRoute('/item/{itemId:int}'), '/item/:itemId');
   assert.equal(routeToScreenRoute('/'), '/');
   assert.equal(routeToScreenRoute('/User/Orders'), '/user/orders');
 });
 
-test('discovers @page routes including files with a BOM', () => {
+test('Inventory - Screen discovery finds @page routes, including in files with a BOM', () => {
   const pages = makeTempDir();
   writeTempFile('Item/ItemPage.razor', '﻿@page "/item/{itemId:int}"\n<h1>x</h1>\n', pages);
 
@@ -35,7 +35,7 @@ test('discovers @page routes including files with a BOM', () => {
   assert.match(screens[0]?.source ?? '', /ItemPage\.razor:1$/);
 });
 
-test('matches a single-file screen source', () => {
+test('Inventory - Screen discovery matches a single-file screen source', () => {
   const pages = makeTempDir();
   writeTempFile('User/Orders.razor', '@page "/user/orders"\n', pages);
   writeTempFile('User/LogIn.razor', '@page "/user/login"\n', pages);
@@ -48,7 +48,7 @@ test('matches a single-file screen source', () => {
   );
 });
 
-test('reports a page no module claims', () => {
+test('Inventory - Screen discovery reports a page no module claims', () => {
   const pages = makeTempDir();
   writeTempFile('Cart/CartPage.razor', '@page "/cart"\n', pages);
 
@@ -60,7 +60,7 @@ test('reports a page no module claims', () => {
   assert.match(problems[0]?.message ?? '', /CartPage\.razor/);
 });
 
-test('merges an endpoint present in two versions', () => {
+test('Inventory - Endpoint discovery merges an endpoint present in two versions', () => {
   const dir = makeTempDir();
   const v1 = writeTempFile('v1.json', openApi({ '/api/catalog/items': { get: { operationId: 'list' } } }), dir);
   const v2 = writeTempFile('v2.json', openApi({ '/api/catalog/items': { get: {}, post: {} } }), dir);
@@ -75,7 +75,7 @@ test('merges an endpoint present in two versions', () => {
   assert.equal(endpoints[0]?.operationId, 'list');
 });
 
-test('assigns endpoints by longest prefix and reports unassigned ones', () => {
+test('Inventory - Endpoint discovery assigns endpoints by longest prefix and reports unassigned ones', () => {
   const modules: ModuleEntry[] = [
     ...MODULES,
     { id: 'pictures', name: 'Pictures', prefix: 'PIC', screenSources: [], endpointPrefixes: ['/api/catalog/items/{id}/pic'] },
@@ -96,7 +96,7 @@ test('assigns endpoints by longest prefix and reports unassigned ones', () => {
   assert.match(problems[0]?.message ?? '', /GET \/api\/basket/);
 });
 
-test('sorts screens and endpoints by id', () => {
+test('Inventory - Screens and endpoints are sorted by id', () => {
   const pages = makeTempDir();
   writeTempFile('Item/ItemPage.razor', '@page "/item/{itemId:int}"\n', pages);
   writeTempFile('Catalog/Catalog.razor', '@page "/"\n', pages);
@@ -109,7 +109,7 @@ test('sorts screens and endpoints by id', () => {
   assert.deepEqual(endpoints.map((e) => e.id), ['GET /api/orders', 'POST /api/orders']);
 });
 
-test('merges supplement screens and endpoints and reports an unknown module', () => {
+test('Inventory - Supplement screens and endpoints are merged, and an unknown module is reported', () => {
   const supplement = writeTempFile('supplement.json', {
     about: 'x',
     screens: [{ app: 'identity', route: '/account/login', module: 'identity', name: 'Login', source: 'A.cs:39' }],
@@ -127,7 +127,7 @@ test('merges supplement screens and endpoints and reports an unknown module', ()
   assert.match(problems[0]?.message ?? '', /nope/);
 });
 
-test('reading a missing inventory file is a problem, not a crash', () => {
+test('Inventory - Missing inventory file is a problem, not a crash', () => {
   const dir = makeTempDir();
 
   const { inventory, problems } = readInventory(join(dir, 'screens.json'), join(dir, 'endpoints.json'));

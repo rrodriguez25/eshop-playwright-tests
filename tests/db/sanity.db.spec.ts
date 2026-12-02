@@ -14,7 +14,7 @@ const seededTables: Record<DatabaseKey, { schema: string; table: string } | unde
 
 test.describe('Database sanity', () => {
   for (const key of Object.keys(DATABASES) as DatabaseKey[]) {
-    test(`connects to ${DATABASES[key]} and reads data`, async ({ db }) => {
+    test(`Database - Connects to ${DATABASES[key]} and reads data`, async ({ db }) => {
       const database = db.database(key);
 
       expect(await currentDatabase(database)).toBe(DATABASES[key]);
@@ -27,7 +27,7 @@ test.describe('Database sanity', () => {
     });
   }
 
-  test('writes and reads back inside a transaction that rolls back', async ({ db }) => {
+  test('Database - A transaction reads back its own writes and rolls them back', async ({ db }) => {
     const value = uniqueName('write-probe');
 
     const result = await probeWrite(db.catalog, value);

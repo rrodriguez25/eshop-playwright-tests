@@ -58,7 +58,7 @@ function errorsMatching(problems: Problem[], pattern: RegExp): Problem[] {
   return problems.filter((p) => p.level === 'error' && pattern.test(p.message));
 }
 
-test('loads a valid catalog with no problems', () => {
+test('Scenario catalog - Valid catalog loads with no problems', () => {
   const { catalogs, problems } = load({ 'catalog.scenarios.json': catalog([row()]) });
 
   assert.deepEqual(problems, []);
@@ -66,26 +66,26 @@ test('loads a valid catalog with no problems', () => {
   assert.equal(catalogs[0]?.scenarios[0]?.id, 'CAT-READ-LIST');
 });
 
-test('rejects invalid JSON', () => {
+test('Scenario catalog - Invalid JSON is rejected', () => {
   const { problems } = load({ 'catalog.scenarios.json': '{ not json' });
 
   assert.equal(errorsMatching(problems, /not valid JSON/).length, 1);
 });
 
-test('rejects a file that breaks the schema', () => {
+test('Scenario catalog - File that breaks the schema is rejected', () => {
   const { catalogs, problems } = load({ 'catalog.scenarios.json': catalog([row({ kind: 'sad' as never })]) });
 
   assert.equal(catalogs.length, 0);
   assert.equal(errorsMatching(problems, /kind/).length, 1);
 });
 
-test('rejects a misnamed json file', () => {
+test('Scenario catalog - Misnamed JSON file is rejected', () => {
   const { problems } = load({ 'catalog.json': catalog([row()]) });
 
   assert.equal(errorsMatching(problems, /<module>\.scenarios\.json/).length, 1);
 });
 
-test('skips files starting with _ but validates the template against the schema', () => {
+test('Scenario catalog - Files starting with _ are skipped, but the template is validated against the schema', () => {
   const valid = load({ '_template.scenarios.json': catalog([row()]) });
   const broken = load({ '_template.scenarios.json': { module: 'catalog' } });
 
@@ -95,31 +95,31 @@ test('skips files starting with _ but validates the template against the schema'
   assert.ok(broken.problems.some((p) => p.level === 'error' && p.where.endsWith('_template.scenarios.json')));
 });
 
-test('rejects a file for an unknown module', () => {
+test('Scenario catalog - File for an unknown module is rejected', () => {
   const { problems } = load({ 'payments.scenarios.json': catalog([row()], 'payments') });
 
   assert.equal(errorsMatching(problems, /payments.*modules\.json/).length, 1);
 });
 
-test('rejects a module field that differs from the file name', () => {
+test('Scenario catalog - Module field that differs from the file name is rejected', () => {
   const { problems } = load({ 'catalog.scenarios.json': catalog([row()], 'basket') });
 
   assert.equal(errorsMatching(problems, /"basket"/).length, 1);
 });
 
-test('rejects a prefix that differs from modules.json', () => {
+test('Scenario catalog - Prefix that differs from modules.json is rejected', () => {
   const { problems } = load({ 'catalog.scenarios.json': catalog([row({ id: 'CAX-READ-LIST' })], 'catalog', 'CAX') });
 
   assert.equal(errorsMatching(problems, /prefix "CAX".*CAT/).length, 1);
 });
 
-test('rejects an id without its prefix', () => {
+test('Scenario catalog - Id without its prefix is rejected', () => {
   const { problems } = load({ 'catalog.scenarios.json': catalog([row({ id: 'BSK-READ-LIST' })]) });
 
   assert.equal(errorsMatching(problems, /BSK-READ-LIST.*CAT-/).length, 1);
 });
 
-test('rejects an id used twice across catalogs', () => {
+test('Scenario catalog - Id used twice across catalogs is rejected', () => {
   const { problems } = load({
     'catalog.scenarios.json': catalog([row({ id: 'CAT-READ-LIST' }), row({ id: 'CAT-READ-LIST' })]),
   });
@@ -127,13 +127,13 @@ test('rejects an id used twice across catalogs', () => {
   assert.equal(errorsMatching(problems, /CAT-READ-LIST.*twice/).length, 1);
 });
 
-test('rejects 2026-02-30', () => {
+test('Scenario catalog - Impossible date 2026-02-30 is rejected', () => {
   const { problems } = load({ 'catalog.scenarios.json': catalog([row({ lastUpdated: '2026-02-30' })]) });
 
   assert.equal(errorsMatching(problems, /2026-02-30/).length, 1);
 });
 
-test('rejects a row that still has added and changed instead of lastUpdated', () => {
+test('Scenario catalog - Row with added and changed instead of lastUpdated is rejected', () => {
   const { lastUpdated: _lastUpdated, ...rest } = row();
   const oldRow = { ...rest, added: '2026-11-26', changed: '2026-11-26' };
   const { problems } = load({ 'catalog.scenarios.json': { module: 'catalog', prefix: 'CAT', scenarios: [oldRow] } });
@@ -141,7 +141,7 @@ test('rejects a row that still has added and changed instead of lastUpdated', ()
   assert.ok(errorsMatching(problems, /lastUpdated|added|changed/).length > 0);
 });
 
-test('rejects an active row naming an unknown screen or endpoint', () => {
+test('Scenario catalog - Active row naming an unknown screen or endpoint is rejected', () => {
   const { catalogs } = load({
     'catalog.scenarios.json': catalog([row({ screens: ['webapp:/nowhere'], endpoints: ['GET /api/nowhere'] })]),
   });
@@ -152,7 +152,7 @@ test('rejects an active row naming an unknown screen or endpoint', () => {
   assert.equal(errorsMatching(problems, /GET \/api\/nowhere/).length, 1);
 });
 
-test('allows a retired row naming an unknown screen', () => {
+test('Scenario catalog - Retired row naming an unknown screen is allowed', () => {
   const { catalogs } = load({
     'catalog.scenarios.json': catalog([row({ status: 'retired', screens: ['webapp:/gone'] })]),
   });
@@ -160,7 +160,7 @@ test('allows a retired row naming an unknown screen', () => {
   assert.deepEqual(catalogReferenceProblems(catalogs, INVENTORY), []);
 });
 
-test("warns on a row naming another module's screen", () => {
+test("Scenario catalog - Row naming another module's screen gets a warning", () => {
   const { catalogs } = load({ 'catalog.scenarios.json': catalog([row({ screens: ['webapp:/cart'] })]) });
 
   const problems = catalogReferenceProblems(catalogs, INVENTORY);
@@ -170,7 +170,7 @@ test("warns on a row naming another module's screen", () => {
   assert.match(problems[0]?.message ?? '', /basket/);
 });
 
-test('ignores code and its self-tests beside the catalogs', () => {
+test('Scenario catalog - Code and self-tests beside the catalogs are ignored', () => {
   const { catalogs, problems } = load({
     'catalog.scenarios.json': catalog([row()]),
     'catalog.ts': 'export const x = 1;\n',

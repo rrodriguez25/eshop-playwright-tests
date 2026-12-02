@@ -1,7 +1,7 @@
 /**
  * `claims()`: how a test says which scenario-catalog rows it checks, and on which layer.
  *
- *     test('filters by name prefix', claims(['CAT-READ-FILTER-NAME-PREFIX'], 'api'), async ({ catalog }) => { ... });
+ *     test('Catalog - Item list filters by name prefix', claims(['CAT-READ-FILTER-NAME-PREFIX'], 'api'), async ({ catalogApi }) => { ... });
  *
  * It goes in the test's details argument, never in the title. For each row it adds a tag `@<ID>`,
  * so `--grep @CAT-READ-FILTER-NAME-PREFIX` runs every test that claims the row, and a `scenario`

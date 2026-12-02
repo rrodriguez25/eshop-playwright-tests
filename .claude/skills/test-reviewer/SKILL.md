@@ -36,6 +36,10 @@ the base has since changed, say so in the finding; it is still a finding.
    fixture's contract instead (`test-data-seeder`): what is created, how it is found, that it is
    isolated between parallel tests, what is cleaned up or left behind. Label those tests
    "none (fixture contract)" in the table.
+   A rename or refactor meant to change no behaviour has its own spine: diff the test bodies
+   with the names normalised (only names may differ), and grep the whole repo for every old
+   name, including docs, skills, comments and the catalogs. A row's `sourceNote` often quotes a
+   test's file and title, so renaming a spec or retitling a test changes the catalog too.
 
 3. **For each test, check it proves its row.**
    - Open the eShop `file:line` the row rests on (`C:\GitHub\eShop`, read-only).
@@ -58,6 +62,8 @@ the base has since changed, say so in the finding; it is still a finding.
 5. **Check the conventions** on every changed file, section by section: layers and imports,
    locators, waiting, page-object layout and `TEXTS`, steps, spec structure, helpers' folders,
    fixtures, database rules, test data and isolation, naming.
+   - A new member of `testData`: does its setup create anything, depend on `page` or `context`,
+     or open something per test? Every test that asks for `testData` pays for it.
    - Spec structure: arrange, act, assert once. A check in arrange that pins the baseline the
      final assertion compares against (the bag's total before placing the order) is a
      precondition: fine with a comment saying so. Any other assertion in arrange, or a second
