@@ -4,6 +4,19 @@ import type { CreateOrderRequest, OrderingApiService } from '../../api/ordering-
 import type { TestUser } from '../setup/test-users';
 import type { CreatedCatalogItem } from './catalog';
 
+/**
+ * The number of the user's one order, for a test that placed it through the web app, which shows
+ * no order number when placing. Throws unless the user has exactly one order.
+ */
+export async function onlyOrderNumber(ordering: OrderingApiService): Promise<number> {
+  const orders = await ordering.getOrders();
+  const [order] = orders;
+  if (orders.length !== 1 || !order) {
+    throw new Error(`onlyOrderNumber: expected the user to have one order, found ${orders.length}`);
+  }
+  return Number(order.orderNumber);
+}
+
 export interface OrderedLine {
   item: CreatedCatalogItem;
   quantity: number;

@@ -1,9 +1,8 @@
 import { claims, expect, test } from '../../fixtures/test';
+import { onlyOrderNumber } from '../../helpers/api/ordering';
 import type { Address } from '../../helpers/setup/test-users';
 import { addItemToBag } from '../../helpers/ui/basket';
-import { CheckoutPage, type AddressField } from '../../pages/checkout-page';
-
-const ADDRESS_FIELDS: AddressField[] = ['address', 'city', 'state', 'zipCode', 'country'];
+import { ADDRESS_FIELDS, CheckoutPage, type AddressField, type ShippingAddress } from '../../pages/checkout-page';
 
 /** The profile field each checkout field starts filled from. */
 const PROFILE_FIELD: Record<AddressField, keyof Address> = { address: 'street', city: 'city', state: 'state', zipCode: 'zipCode', country: 'country' };
@@ -109,6 +108,64 @@ test.describe('Checkout form', () => {
     await checkoutPage.backToBagLink.click();
 
     await cartPage.verifyPageIsOpen();
+  });
+});
+
+test.describe('Placing an order', () => {
+  // A user of its own, so the order placed is the user's only one.
+  test.use({ user: 'new' });
+
+  test('Ordering - Placing an order opens the orders page, which lists it', claims('ORD-WRITE-PLACE-ORDER', 'ui'), async ({ itemPage, checkoutPage, orderingApi, testData }) => {
+    const item = await testData.catalogItems.create();
+    await addItemToBag(itemPage, item);
+    await checkoutPage.goto();
+    await checkoutPage.verifyPageIsOpen();
+
+    const ordersPage = await checkoutPage.placeOrder();
+
+    await expect(ordersPage.order(await onlyOrderNumber(orderingApi))).toBeVisible();
+  });
+
+  test("Ordering - New order's total is the bag's total at checkout", claims('ORD-WRITE-PLACE-ORDER-TOTAL', 'ui'), async ({ itemPage, checkoutPage, orderingApi, testData }) => {
+    const first = await testData.catalogItems.create({ price: 12.5 });
+    const second = await testData.catalogItems.create({ price: 7.25 });
+    await addItemToBag(itemPage, first, 1);
+    await addItemToBag(itemPage, second, 2);
+    await checkoutPage.goto();
+    await checkoutPage.verifyPageIsOpen();
+
+    const ordersPage = await checkoutPage.placeOrder();
+
+    await expect(ordersPage.orderTotal(await onlyOrderNumber(orderingApi)), '1 × 12.50 + 2 × 7.25').toHaveText('$27.00');
+  });
+
+  test('Ordering - New order starts as Submitted', claims('ORD-WRITE-PLACE-ORDER-SUBMITTED', 'ui'), async ({ itemPage, checkoutPage, orderingApi, testData }) => {
+    const item = await testData.catalogItems.create();
+    await addItemToBag(itemPage, item);
+    await checkoutPage.goto();
+    await checkoutPage.verifyPageIsOpen();
+
+    const ordersPage = await checkoutPage.placeOrder();
+
+    // Read within eShop's one-minute grace period, before the order moves on by itself.
+    await expect(ordersPage.orderStatus(await onlyOrderNumber(orderingApi))).toHaveText('Submitted');
+  });
+
+  test('Ordering - Order ships to the address entered at checkout, not the profile one', claims('ORD-WRITE-SHIPPING-ADDRESS', 'ui'), async ({ itemPage, checkoutPage, orderingApi, testData }) => {
+    // Differs in every field from the profile address the form starts with.
+    const entered: ShippingAddress = { address: '500 Oracle Pkwy', city: 'Redwood City', state: 'CA', zipCode: '94065', country: 'United States' };
+    const item = await testData.catalogItems.create();
+    await addItemToBag(itemPage, item);
+    await checkoutPage.goto();
+    await checkoutPage.verifyPageIsOpen();
+    await checkoutPage.fillShippingAddress(entered);
+
+    await checkoutPage.placeOrder();
+
+    // The web app shows no address after placing; the Ordering API's order details are the one place.
+    const order = await orderingApi.getOrder(await onlyOrderNumber(orderingApi));
+    expect({ street: order.street, city: order.city, state: order.state, zipCode: order.zipcode, country: order.country })
+      .toEqual({ street: entered.address, city: entered.city, state: entered.state, zipCode: entered.zipCode, country: entered.country });
   });
 });
 

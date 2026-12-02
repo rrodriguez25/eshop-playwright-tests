@@ -42,6 +42,14 @@ export class OrderingApiService {
     return response.json() as Promise<OrderSummary[]>;
   }
 
+  /** One of the user's orders, with its address and lines. */
+  async getOrder(orderId: number): Promise<Order> {
+    const response = await this.send({ method: 'get', path: '/api/orders/{orderId}' },
+      async () => this.request.get(`${this.baseUrl}/api/orders/${orderId}`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
+    expectStatus(response, 200, `GET /api/orders/${orderId}`);
+    return response.json() as Promise<Order>;
+  }
+
   /**
    * Places an order. The API answers 200 with no body and no order number, also when the command
    * behind it fails, so callers find the new order in `getOrders()`. `requestId` makes the call

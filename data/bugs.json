@@ -38,5 +38,15 @@
     "expected": "Pages, the cart included, still load for that user",
     "actual": "Every page, / and /cart included, returns 200 and never renders",
     "source": "src/WebApp/Services/BasketState.cs:138"
+  },
+  "issue-2026-12-01-55068": {
+    "title": "Double-clicking Place order creates two orders",
+    "priority": "medium",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "Clicking Place order twice in quick succession creates one order (the checkout form makes a RequestId for idempotency)",
+    "actual": "Two orders are created: the browser aborts the first enhanced-form post, but the server still processes it; the second order appears about 2 s after the orders page opens",
+    "source": "src/WebApp/Components/Pages/Checkout/Checkout.razor:94; src/WebApp/Services/BasketState.cs:80-83"
   }
 }

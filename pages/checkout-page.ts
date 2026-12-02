@@ -1,8 +1,15 @@
-import type { Locator, Page } from '@playwright/test';
+import { test, type Locator, type Page } from '@playwright/test';
 import { BasePage } from './base-page';
+import { OrdersPage } from './orders-page';
 
 /** The checkout form's shipping address fields, by label. */
 export type AddressField = 'address' | 'city' | 'state' | 'zipCode' | 'country';
+
+/** The shipping address fields, in the form's order. */
+export const ADDRESS_FIELDS: readonly AddressField[] = ['address', 'city', 'state', 'zipCode', 'country'];
+
+/** A value for every shipping address field. */
+export type ShippingAddress = Record<AddressField, string>;
 
 /**
  * The checkout page at `/checkout`. It requires login. The form starts filled with the address in
@@ -52,6 +59,25 @@ export class CheckoutPage extends BasePage {
     this.placeOrderButton = this.form.getByRole('button', { name: CheckoutPage.TEXTS.placeOrder });
     this.backToBagLink = this.form.getByRole('link', { name: CheckoutPage.TEXTS.backToBag });
     this.cartEmptyMessage = this.form.getByText(CheckoutPage.TEXTS.cartEmpty);
+  }
+
+  /** Replaces the address the form holds with another one. */
+  async fillShippingAddress(address: ShippingAddress): Promise<void> {
+    await test.step(`Fill shipping address ${address.address}, ${address.city}`, async () => {
+      for (const field of ADDRESS_FIELDS) {
+        await this.input(field).fill(address[field]);
+      }
+    });
+  }
+
+  /** Places the order with the address the form holds, and waits for the orders page it opens. */
+  async placeOrder(): Promise<OrdersPage> {
+    return test.step('Place order', async () => {
+      await this.placeOrderButton.click();
+      const ordersPage = new OrdersPage(this.page);
+      await ordersPage.verifyPageIsOpen();
+      return ordersPage;
+    });
   }
 
   /** A shipping address field. */
