@@ -1,4 +1,12 @@
 import { claims, expect, test } from '../../fixtures/test';
+import type { Address } from '../../helpers/setup/test-users';
+import { addItemToBag } from '../../helpers/ui/basket';
+import { CheckoutPage, type AddressField } from '../../pages/checkout-page';
+
+const ADDRESS_FIELDS: AddressField[] = ['address', 'city', 'state', 'zipCode', 'country'];
+
+/** The profile field each checkout field starts filled from. */
+const PROFILE_FIELD: Record<AddressField, keyof Address> = { address: 'street', city: 'city', state: 'state', zipCode: 'zipCode', country: 'country' };
 
 test.describe('Orders page', () => {
   // A user of its own, so the order list starts empty.
@@ -48,4 +56,77 @@ test.describe('Ordering pages, logged out', () => {
 
     await loginPage.verifyPageIsOpen();
   });
+});
+
+test.describe('Checkout form', () => {
+  // A user of its own, so the bag holds only what the test adds.
+  test.use({ user: 'new' });
+
+  for (const field of ADDRESS_FIELDS) {
+    const label = CheckoutPage.TEXTS.labels[field];
+    test(`Ordering - Checkout with ${label} blank shows its required message`, claims('ORD-VAL-CHECKOUT-REQUIRED', 'ui'), async ({ itemPage, checkoutPage, testData }) => {
+      const item = await testData.catalogItems.create();
+      await addItemToBag(itemPage, item);
+      await checkoutPage.goto();
+      await checkoutPage.verifyPageIsOpen();
+      await checkoutPage.input(field).clear();
+
+      await checkoutPage.placeOrderButton.click();
+
+      await expect(checkoutPage.fieldMessage(field)).toHaveText(CheckoutPage.TEXTS.required[field]);
+      await checkoutPage.verifyPageIsOpen();
+    });
+  }
+
+  test('Ordering - Checkout counts a City of only spaces as blank', claims('ORD-VAL-CHECKOUT-WHITESPACE', 'ui'), async ({ itemPage, checkoutPage, testData }) => {
+    const item = await testData.catalogItems.create();
+    await addItemToBag(itemPage, item);
+    await checkoutPage.goto();
+    await checkoutPage.verifyPageIsOpen();
+    await checkoutPage.input('city').fill('   ');
+
+    await checkoutPage.placeOrderButton.click();
+
+    await expect(checkoutPage.fieldMessage('city')).toHaveText(CheckoutPage.TEXTS.required.city);
+    await checkoutPage.verifyPageIsOpen();
+  });
+
+  test('Ordering - Checkout with an empty bag says the cart is empty and places no order', claims('ORD-VAL-CHECKOUT-EMPTY-BAG', 'ui'), async ({ checkoutPage, orderingApi }) => {
+    await checkoutPage.goto();
+    await checkoutPage.verifyPageIsOpen();
+
+    await checkoutPage.placeOrderButton.click();
+
+    await expect(checkoutPage.cartEmptyMessage).toBeVisible();
+    await checkoutPage.verifyPageIsOpen();
+    expect(await orderingApi.getOrders(), 'no order should be created').toEqual([]);
+  });
+
+  test("Ordering - Checkout's Back to the shopping bag opens the cart", claims('ORD-ROUTE-CHECKOUT-BACK', 'ui'), async ({ checkoutPage, cartPage }) => {
+    await checkoutPage.goto();
+    await checkoutPage.verifyPageIsOpen();
+
+    await checkoutPage.backToBagLink.click();
+
+    await cartPage.verifyPageIsOpen();
+  });
+});
+
+test.describe('Checkout form, prefilled', () => {
+  // Every test user gets the same default address, so this user gets one of its own: a value the
+  // form could only have taken from this user's profile.
+  const PROFILE: Address = { street: '742 Evergreen Terrace', city: 'Springfield', state: 'OR', zipCode: '97403', country: 'United States' };
+
+  for (const field of ADDRESS_FIELDS) {
+    const label = CheckoutPage.TEXTS.labels[field];
+    test(`Ordering - Checkout ${label} starts filled from the user's profile`, claims('ORD-UI-CHECKOUT-PREFILLED', 'ui'), async ({ checkoutPage, testData, logInAs }) => {
+      const shopper = await testData.users.create(PROFILE);
+      await logInAs(shopper);
+
+      await checkoutPage.goto();
+
+      await checkoutPage.verifyPageIsOpen();
+      await expect(checkoutPage.input(field)).toHaveValue(shopper[PROFILE_FIELD[field]]);
+    });
+  }
 });

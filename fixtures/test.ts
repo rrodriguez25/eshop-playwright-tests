@@ -11,7 +11,7 @@ import { createCatalogItem, type CreatedCatalogItem } from '../helpers/api/catal
 import { placeOrder, type PlacedOrder } from '../helpers/api/ordering';
 import type { NewCatalogItem } from '../api/catalog-api-service';
 import { staticCredentials, type StaticUserKey } from '../helpers/setup/static-users';
-import { createTestUser, deleteTestUser, type TestUser } from '../helpers/setup/test-users';
+import { createTestUser, deleteTestUser, type Address, type TestUser } from '../helpers/setup/test-users';
 import { CartPage } from '../pages/cart-page';
 import { CheckoutPage } from '../pages/checkout-page';
 import { HomePage } from '../pages/home-page';
@@ -122,8 +122,8 @@ type TestData = {
    * deleted after the test. Needs the database settings in `.env`.
    */
   users: {
-    /** Creates a user, not logged in. */
-    create(): Promise<TestUser>;
+    /** Creates a user, not logged in, with the default profile address or the fields given. */
+    create(address?: Partial<Address>): Promise<TestUser>;
   };
 };
 
@@ -302,8 +302,8 @@ export const test = base.extend<
     const created: TestUser[] = [];
     try {
       await use({
-        create: async () => {
-          const user = await createTestUser(db.identity);
+        create: async (address = {}) => {
+          const user = await createTestUser(db.identity, address);
           created.push(user);
           return user;
         },

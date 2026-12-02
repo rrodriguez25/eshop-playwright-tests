@@ -19,15 +19,23 @@ export interface TestUser {
   country: string;
 }
 
+/** A user's profile address: what the checkout form starts filled with. */
+export type Address = Pick<TestUser, 'street' | 'city' | 'state' | 'zipCode' | 'country'>;
+
+/** Every test user's address unless the test gives its own. */
+const DEFAULT_ADDRESS: Address = { street: '1 Microsoft Way', city: 'Redmond', state: 'WA', zipCode: '98052', country: 'U.S.' };
+
 /**
  * Creates a user that exists only for the calling test, for tests that change a user's basket,
  * orders or profile, or that need failed logins. eShop's Identity has no registration, so the user
  * is written to identitydb directly.
  *
  * The user logs in with the static users' shared `USER_PASSWORD`, so a person can sign in as any
- * user with one password.
+ * user with one password. Every user gets the same profile address unless `address` replaces
+ * some of its fields; a test that reads the address back gives values of its own.
  */
-export async function createTestUser(db: Database): Promise<TestUser> {
+export async function createTestUser(db: Database, address: Partial<Address> = {}): Promise<TestUser> {
+  const profile = { ...DEFAULT_ADDRESS, ...address };
   const username = uniqueName('test-user');
   const user: NewIdentityUser = {
     id: randomUUID(),
@@ -37,11 +45,7 @@ export async function createTestUser(db: Database): Promise<TestUser> {
     phoneNumber: '4255550123',
     name: 'Test',
     lastName: 'Shopper',
-    street: '1 Microsoft Way',
-    city: 'Redmond',
-    state: 'WA',
-    country: 'U.S.',
-    zipCode: '98052',
+    ...profile,
     cardHolderName: 'Test Shopper',
     cardNumber: 'XXXXXXXXXXXX4242',
     cardType: 1,
