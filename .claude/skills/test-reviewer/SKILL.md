@@ -62,6 +62,8 @@ the base has since changed, say so in the finding; it is still a finding.
 5. **Check the conventions** on every changed file, section by section: layers and imports,
    locators, waiting, page-object layout and `TEXTS`, steps, spec structure, helpers' folders,
    fixtures, database rules, test data and isolation, naming.
+   - A new member of `testData`: does its setup create anything, depend on `page` or `context`,
+     or open something per test? Every test that asks for `testData` pays for it.
    - Spec structure: arrange, act, assert once. A check in arrange that pins the baseline the
      final assertion compares against (the bag's total before placing the order) is a
      precondition: fine with a comment saying so. Any other assertion in arrange, or a second

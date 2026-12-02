@@ -76,16 +76,8 @@ type UserFixtures = {
   /** Username and password of the user `user` logged the browser in as. Throws when no one is. */
   loggedInUser: Credentials;
   /**
-   * More users for this test, in any project: no browser needed. Every user it creates is
-   * deleted after the test. Needs the database settings in `.env`.
-   */
-  testUsers: {
-    /** Creates a user, not logged in. */
-    create(): Promise<TestUser>;
-  };
-  /**
-   * Replaces the browser's session with a fresh login: a user from `testUsers.create()`, a static one
-   * by key, or `loggedInUser` to switch back.
+   * Replaces the browser's session with a fresh login: a user from `testData.users.create()`, a
+   * static one by key, or `loggedInUser` to switch back.
    */
   logInAs: (user: Credentials | StaticUserKey) => Promise<void>;
   /** Internal to `user: 'new'`, shared by `context` and `loggedInUser`. Specs use `loggedInUser`. */
@@ -99,28 +91,48 @@ type UserWorkerFixtures = {
   _sessions: SessionStore;
 };
 
-/** Data a test creates and owns, deleted after it. */
-type DataFixtures = {
-  /** A uniquely named catalog item created for this test and deleted after it. */
-  testCatalogItem: CreatedCatalogItem;
-  /** Creates uniquely named catalog items for this test (`await testCatalogItems.create({ price: 12.5 })`); all are deleted after it. */
-  testCatalogItems: {
+/**
+ * Data a test creates and owns, cleaned up after it where eShop allows. Each member is an internal
+ * fixture of its own, so Playwright cleans them up in dependency order and reports each failure
+ * under its member. Asking for `testData` sets every member up, so a member creates nothing until
+ * it's called, never depends on the browser, and gets anything expensive from a worker fixture.
+ */
+type TestData = {
+  /** Creates uniquely named catalog items (`await testData.catalogItems.create({ price: 12.5 })`); all are deleted after the test. */
+  catalogItems: {
     create(overrides?: Partial<NewCatalogItem>): Promise<CreatedCatalogItem>;
     /** Deletes an item now, through the Catalog API; teardown then skips it. */
     delete(item: CreatedCatalogItem): Promise<void>;
   };
   /**
-   * Places orders through the Ordering API: `await testOrders.place()` for the logged-in new user, or
-   * `testOrders.place({ buyer, lines: [{ price: 12.5, quantity: 2 }] })`. Each line without an `item`
-   * gets a catalog item of its own from `testCatalogItems`. Placing an order empties the buyer's bag,
-   * and the order leaves "submitted" by itself about a minute later (see `placeOrder`).
+   * Places orders through the Ordering API: `await testData.orders.place()` for the logged-in new
+   * user, or `testData.orders.place({ buyer, lines: [{ price: 12.5, quantity: 2 }] })`. Each line
+   * without an `item` gets a catalog item of its own from `catalogItems`. Placing an order empties
+   * the buyer's bag, and the order leaves "submitted" by itself about a minute later (see
+   * `placeOrder`).
    *
    * Nothing is deleted after the test: eShop can't delete orders. Every buyer is a user the test
    * owns and deletes, so the orders stay in orderingdb under a deleted user no other test sees.
    */
-  testOrders: {
+  orders: {
     place(options?: { buyer?: TestUser; lines?: OrderLineSpec[] }): Promise<PlacedOrder>;
   };
+  /**
+   * More users for this test, in any project: no browser needed. Every user it creates is
+   * deleted after the test. Needs the database settings in `.env`.
+   */
+  users: {
+    /** Creates a user, not logged in. */
+    create(): Promise<TestUser>;
+  };
+};
+
+type DataFixtures = {
+  testData: TestData;
+  /** Internal members of `testData`. Specs use `testData`. */
+  _catalogItems: TestData['catalogItems'];
+  _orders: TestData['orders'];
+  _users: TestData['users'];
 };
 
 /** One line of an order to place: an existing item, or a price for a new one. */
@@ -221,23 +233,6 @@ export const test = base.extend<
     if (!_newUser) throw new Error("loggedInUser: user is 'new' but no user was created");
     await use(_newUser);
   },
-  testUsers: async ({ db }, use) => {
-    const created: TestUser[] = [];
-    try {
-      await use({
-        create: async () => {
-          const user = await createTestUser(db.identity);
-          created.push(user);
-          return user;
-        },
-      });
-    } finally {
-      // Delete every user even when one fails, then report all the failures.
-      const results = await Promise.allSettled(created.map(user => deleteTestUser(db.identity, user)));
-      const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
-      if (errors.length > 0) throw new AggregateError(errors, `testUsers: ${errors.length} test user(s) not deleted`);
-    }
-  },
   logInAs: async ({ identity, context }, use) => {
     await use(async (user) => {
       const credentials = typeof user === 'string' ? staticCredentials(user) : user;
@@ -256,12 +251,10 @@ export const test = base.extend<
   }, { scope: 'worker', box: true }],
 
   // Test data
-  testCatalogItem: async ({ catalogApi }, use) => {
-    const item = await createCatalogItem(catalogApi);
-    await use(item);
-    await catalogApi.deleteItem(item.id);
+  testData: async ({ _catalogItems, _orders, _users }, use) => {
+    await use({ catalogItems: _catalogItems, orders: _orders, users: _users });
   },
-  testCatalogItems: async ({ catalogApi }, use) => {
+  _catalogItems: [async ({ catalogApi }, use) => {
     const created: CreatedCatalogItem[] = [];
     await use({
       create: async (overrides = {}) => {
@@ -272,7 +265,7 @@ export const test = base.extend<
       delete: async (item) => {
         const index = created.findIndex(tracked => tracked.id === item.id);
         if (index === -1) {
-          throw new Error(`testCatalogItems.delete: item ${item.id} wasn't created by testCatalogItems`);
+          throw new Error(`testData.catalogItems.delete: item ${item.id} wasn't created by testData.catalogItems`);
         }
         await catalogApi.deleteItem(item.id);
         created.splice(index, 1);
@@ -281,9 +274,9 @@ export const test = base.extend<
     // Delete every item even when one fails, then report all the failures.
     const results = await Promise.allSettled(created.map(item => catalogApi.deleteItem(item.id)));
     const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
-    if (errors.length > 0) throw new AggregateError(errors, `testCatalogItems: ${errors.length} item(s) not deleted`);
-  },
-  testOrders: async ({ orderingApi, testCatalogItems, user, _newUser }, use) => {
+    if (errors.length > 0) throw new AggregateError(errors, `testData.catalogItems: ${errors.length} item(s) not deleted`);
+  }, { box: true }],
+  _orders: [async ({ orderingApi, _catalogItems, user, _newUser }, use) => {
     // One order at a time: two placed at once for the same buyer couldn't be told apart.
     let queue: Promise<unknown> = Promise.resolve();
     await use({
@@ -291,11 +284,11 @@ export const test = base.extend<
         const placing = queue.then(async () => {
           const owner = buyer ?? _newUser;
           if (!owner) {
-            throw new Error(`testOrders.place: needs a buyer the test owns and deletes, not ${user === undefined ? 'no user' : `static user "${user}"`}; ` +
-              "set test.use({ user: 'new' }) or pass { buyer: await testUsers.create() }");
+            throw new Error(`testData.orders.place: needs a buyer the test owns and deletes, not ${user === undefined ? 'no user' : `static user "${user}"`}; ` +
+              "set test.use({ user: 'new' }) or pass { buyer: await testData.users.create() }");
           }
           const ordered = await Promise.all(lines.map(async line => ({
-            item: 'item' in line ? line.item : await testCatalogItems.create(line.price === undefined ? {} : { price: line.price }),
+            item: 'item' in line ? line.item : await _catalogItems.create(line.price === undefined ? {} : { price: line.price }),
             quantity: line.quantity,
           })));
           return placeOrder(orderingApi.as(owner), owner, ordered);
@@ -304,7 +297,24 @@ export const test = base.extend<
         return placing;
       },
     });
-  },
+  }, { box: true }],
+  _users: [async ({ db }, use) => {
+    const created: TestUser[] = [];
+    try {
+      await use({
+        create: async () => {
+          const user = await createTestUser(db.identity);
+          created.push(user);
+          return user;
+        },
+      });
+    } finally {
+      // Delete every user even when one fails, then report all the failures.
+      const results = await Promise.allSettled(created.map(user => deleteTestUser(db.identity, user)));
+      const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
+      if (errors.length > 0) throw new AggregateError(errors, `testData.users: ${errors.length} test user(s) not deleted`);
+    }
+  }, { box: true }],
 });
 
 export { expect };

@@ -35,8 +35,8 @@ test.describe('Logged-in header as a new user', () => {
 });
 
 test.describe('Switching users', () => {
-  test('Login - logInAs switches the browser to a created user, then a static one', async ({ homePage, testUsers, logInAs }) => {
-    const createdUser = await testUsers.create();
+  test('Login - logInAs switches the browser to a created user, then a static one', async ({ homePage, testData, logInAs }) => {
+    const createdUser = await testData.users.create();
 
     await logInAs(createdUser);
     await homePage.goto();

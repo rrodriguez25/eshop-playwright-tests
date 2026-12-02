@@ -112,7 +112,7 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
   (`CheckoutPage`), Identity's login (`LoginPage`), orders (`OrdersPage`) and the header bar
   component (`HeaderBar`). Those added for tests are mapped only as far as the tests use them.
 - Tests: catalog (UI and API) and basket (UI, 26 of 27 rows; one blocked by a known bug).
-- Test data: static users (`data/users.json`) for logged-in reads; a new user per test (`test.use({ user: 'new' })`, more through `testUsers`)
+- Test data: static users (`data/users.json`) for logged-in reads; a new user per test (`test.use({ user: 'new' })`, more through `testData.users`)
   for tests that change a basket, orders or profile.
 - Skills:
   - `mapping-page-objects`, written from mapping the catalog pages, tested on the cart and
@@ -133,7 +133,7 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
   `pnpm bugs:sync`.
 - API access tokens: the `orderingApi` fixture calls the Ordering API as the logged-in user
   (`.as(user)` for another, `.anonymous()` for none), with tokens from eShop's public
-  Swagger UI client, and `testOrders.place()` seeds orders through the Ordering API.
+  Swagger UI client, and `testData.orders.place()` seeds orders through the Ordering API.
 - Not yet: an API layer for basket. Basket's API is gRPC, which the inventory doesn't list; it
   needs gRPC methods in `supplement.json` and a gRPC client. Its token comes the same way, from
   `basketswaggerui`.

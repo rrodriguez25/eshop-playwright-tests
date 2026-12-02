@@ -1,13 +1,13 @@
 import { expect, test } from '../../fixtures/test';
 
-// Proves the `testOrders` fixture and the user-bound `orderingApi` fixture, not eShop's ordering rows:
+// Proves `testData.orders` and the user-bound `orderingApi` fixture, not eShop's ordering rows:
 // those are claimed by the ordering specs.
 test.describe('Test orders', () => {
   test.describe('for the logged-in new user', () => {
     test.use({ user: 'new' });
 
-    test('Test orders - Placed order is listed for its buyer with its total', async ({ testOrders, orderingApi }) => {
-      const order = await testOrders.place();
+    test('Test orders - Placed order is listed for its buyer with its total', async ({ testData, orderingApi }) => {
+      const order = await testData.orders.place();
 
       const listed = await orderingApi.getOrders();
 
@@ -15,10 +15,10 @@ test.describe('Test orders', () => {
       expect(order.total, '1 × 12.50 + 2 × 7.25').toBe(27);
     });
 
-    test("Test orders - Another buyer's order isn't listed for the logged-in user", async ({ testOrders, orderingApi, testUsers }) => {
-      const buyer = await testUsers.create();
+    test("Test orders - Another buyer's order isn't listed for the logged-in user", async ({ testData, orderingApi }) => {
+      const buyer = await testData.users.create();
 
-      const order = await testOrders.place({ buyer, lines: [{ price: 30, quantity: 3 }] });
+      const order = await testData.orders.place({ buyer, lines: [{ price: 30, quantity: 3 }] });
 
       const buyersOrders = await orderingApi.as(buyer).getOrders();
       const loggedInUsersOrders = await orderingApi.getOrders();
@@ -26,10 +26,10 @@ test.describe('Test orders', () => {
       expect(loggedInUsersOrders).toEqual([]);
     });
 
-    test('Test orders - A line given an existing catalog item uses that item', async ({ testOrders, testCatalogItems }) => {
-      const item = await testCatalogItems.create({ price: 4.5 });
+    test('Test orders - A line given an existing catalog item uses that item', async ({ testData }) => {
+      const item = await testData.catalogItems.create({ price: 4.5 });
 
-      const order = await testOrders.place({ lines: [{ item, quantity: 4 }] });
+      const order = await testData.orders.place({ lines: [{ item, quantity: 4 }] });
 
       expect(order.lines).toEqual([{ item, quantity: 4 }]);
       expect(order.total, '4 × 4.50').toBe(18);
@@ -39,8 +39,8 @@ test.describe('Test orders', () => {
   test.describe('for a static user', () => {
     test.use({ user: 'alice' });
 
-    test('Test orders - A static user is refused as a buyer', async ({ testOrders }) => {
-      await expect(testOrders.place()).rejects.toThrow(/static user "alice"/);
+    test('Test orders - A static user is refused as a buyer', async ({ testData }) => {
+      await expect(testData.orders.place()).rejects.toThrow(/static user "alice"/);
     });
   });
 

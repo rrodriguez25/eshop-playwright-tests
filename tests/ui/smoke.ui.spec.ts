@@ -10,11 +10,13 @@ test.describe('Home page', { tag: '@smoke' }, () => {
 });
 
 test.describe('Item page', { tag: '@smoke' }, () => {
-  test('Catalog - Item page loads for an existing item', claims('CAT-UI-ITEM-OPENS', 'ui'), async ({ itemPage, testCatalogItem }) => {
-    const response = await itemPage.goto({ itemId: testCatalogItem.id });
+  test('Catalog - Item page loads for an existing item', claims('CAT-UI-ITEM-OPENS', 'ui'), async ({ itemPage, testData }) => {
+    const item = await testData.catalogItems.create();
+
+    const response = await itemPage.goto({ itemId: item.id });
 
     expect(response?.ok()).toBe(true);
-    await itemPage.verifyPageIsOpen({ itemId: testCatalogItem.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
   });
 });
 

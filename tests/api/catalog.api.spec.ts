@@ -81,31 +81,38 @@ test.describe('Catalog API', () => {
   });
 
   test.describe('POST, PUT and DELETE /api/catalog/items', () => {
-    test('Catalog - Creating an item returns a positive integer id', claims('CAT-WRITE-CREATE', 'api'), ({ testCatalogItem }) => {
-      expect(testCatalogItem.id).toBeGreaterThan(0);
+    test('Catalog - Creating an item returns a positive integer id', claims('CAT-WRITE-CREATE', 'api'), async ({ testData }) => {
+      const created = await testData.catalogItems.create();
+
+      expect(created.id).toBeGreaterThan(0);
     });
 
-    test('Catalog - Created item can be fetched by id', claims('CAT-WRITE-CREATE', 'api'), async ({ catalogApi, testCatalogItem }) => {
-      const item = await catalogApi.getItem(testCatalogItem.id);
+    test('Catalog - Created item can be fetched by id', claims('CAT-WRITE-CREATE', 'api'), async ({ catalogApi, testData }) => {
+      const created = await testData.catalogItems.create();
 
-      expect(item.name).toBe(testCatalogItem.name);
-      expect(item.price).toBe(testCatalogItem.price);
+      const item = await catalogApi.getItem(created.id);
+
+      expect(item.name).toBe(created.name);
+      expect(item.price).toBe(created.price);
     });
 
-    test('Catalog - Updating an item changes the given field', claims('CAT-WRITE-UPDATE-PRICE', 'api'), async ({ catalogApi, testCatalogItem }) => {
-      await catalogApi.updateItem(testCatalogItem.id, { price: 19.99 });
+    test('Catalog - Updating an item changes the given field', claims('CAT-WRITE-UPDATE-PRICE', 'api'), async ({ catalogApi, testData }) => {
+      const created = await testData.catalogItems.create();
 
-      const updated = await catalogApi.getItem(testCatalogItem.id);
+      await catalogApi.updateItem(created.id, { price: 19.99 });
+
+      const updated = await catalogApi.getItem(created.id);
       expect(updated.price).toBe(19.99);
     });
 
-    test('Catalog - Updating an item keeps fields the patch leaves undefined', async ({ catalogApi, testCatalogItem }) => {
+    test('Catalog - Updating an item keeps fields the patch leaves undefined', async ({ catalogApi, testData }) => {
+      const created = await testData.catalogItems.create();
       const patch = { description: 'explicit-patch-only', price: undefined } as Partial<NewCatalogItem>;
 
-      await catalogApi.updateItem(testCatalogItem.id, patch);
+      await catalogApi.updateItem(created.id, patch);
 
-      const after = await catalogApi.getItem(testCatalogItem.id);
-      expect(Number(after.price)).toBe(testCatalogItem.price);
+      const after = await catalogApi.getItem(created.id);
+      expect(Number(after.price)).toBe(created.price);
     });
 
     test('Catalog - Deleting an item removes it', claims('CAT-WRITE-DELETE', 'api'), async ({ catalogApi }) => {

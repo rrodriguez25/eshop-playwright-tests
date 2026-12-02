@@ -39,7 +39,7 @@ tests/  ──►  helpers/  ──►  pages/   api/   auth/   db/  ──►  
 - `auth/` knows how a user logs in, never where the user came from: it takes URLs and credentials
   as arguments and reads no environment variables. Static users come from `data/users.json`;
   users a test creates come from `helpers/setup/`. Specs never import `auth/`; they log in through
-  `test.use({ user: '<key>' | 'new' })` or the `testUsers` fixture.
+  `test.use({ user: '<key>' | 'new' })` or `testData.users`.
 
 ### Before the suite
 
@@ -322,7 +322,7 @@ export class CheckoutPage extends BasePage {
 - Only static users' sessions are saved per worker. A new user exists for one test, so they are
   logged in for that test only.
 - A test that needs the logged-in user's details asks for `loggedInUser`; it is the same user,
-  static or new. A test with more than one user gets the others from `testUsers.create()`, which
+  static or new. A test with more than one user gets the others from `testData.users.create()`, which
   makes one (not logged in, deleted after the test) in any project, with no browser.
   `logInAs(user)` replaces the browser's session with a fresh login; it takes a created user, a
   static key (`'bob'`) or `loggedInUser`, so a UI test can switch users and back.
@@ -333,7 +333,7 @@ export class CheckoutPage extends BasePage {
   eShop's Identity registers for each protected API, which needs no secret
   (`config/token-clients.ts` names them). Why: the web app's own client needs a secret from
   eShop's configuration, which the suite never copies.
-- Orders a test needs to start with come from `testOrders.place()`, for a buyer the test owns. eShop
+- Orders a test needs to start with come from `testData.orders.place()`, for a buyer the test owns. eShop
   can't delete orders, so they stay under the deleted buyer; never place one for a static user.
 - A test that must not be logged in leaves `user` unset. In a `describe` that sets it, give those
   tests a `describe` of their own.
@@ -428,21 +428,31 @@ export class CheckoutPage extends BasePage {
     fixture joins its group.
   - Fixtures split by type once `fixtures/test.ts` gets long: `fixtures/page-fixtures.ts` (page
     objects), `api-fixtures.ts` (API services), `db-fixtures.ts`, `user-fixtures.ts` (who is
-    logged in, built on `db-fixtures`) and `data-fixtures.ts` (test data with teardown, such as
-    `testCatalogItem`). `fixtures/test.ts` combines them with `mergeTests` and stays the only file
+    logged in, built on `db-fixtures`) and `data-fixtures.ts` (`testData` and its members). `fixtures/test.ts` combines them with `mergeTests` and stays the only file
     specs import. Repeated fixture shapes get a factory in `fixtures/factory.ts` (`pageFixture`,
     `apiServiceFixture`).
 - A fixture's name says what kind it is, so a test's parameter list reads at a glance:
   - page object: `<screen>Page` (`cartPage`);
   - API service: `<api>Api` (`catalogApi`, `orderingApi`);
-  - test data the test owns, cleaned up where eShop allows: `test<Thing>` (`testCatalogItem`, `testCatalogItems`,
-    `testOrders`, `testUsers`);
+  - test data the test owns, cleaned up where eShop allows: a member of `testData`
+    (`testData.catalogItems`, `testData.orders`, `testData.users`), never a fixture of its own;
   - who is logged in: the `user` option, `loggedInUser`, `logInAs`;
   - infrastructure: a plain noun (`db`, `identity`);
   - internal to other fixtures: `_<name>`, registered with `box: true` (`_newUser`); specs never
     ask for one.
   Only what needs setup, teardown, or state per test or per worker is a fixture; a plain lookup
   is a helper function.
+- `testData` groups internal fixtures, one per kind of data (`_catalogItems`, `_orders`,
+  `_users`), so Playwright still cleans each up in dependency order and reports each failure
+  under its member. A test that asks for `testData` sets every member up, so a member:
+  - creates nothing until it's called: it hands the test a factory (`create()`, `place()`), never
+    a ready-made record;
+  - never depends on the browser (`page`, `context`); browser setup is a `helpers/ui` helper;
+  - gets anything expensive to open, such as a connection, from a worker-scoped fixture that
+    connects on first use, like `db`.
+
+  Why: one name lists all the data a test can own, and setting it up costs nothing until a
+  member is used.
 - Named exports only. Exception: a reporter's class is its file's default export, because
   Playwright loads reporters that way.
 - TypeScript is `strict` with `noUncheckedIndexedAccess`. Avoid `!` and `as`; prefer a check that
