@@ -1,5 +1,6 @@
-import { claims, expect, test } from '../../fixtures/test';
+import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { onlyOrderNumber } from '../../helpers/api/ordering';
+import { expectToStay } from '../../helpers/retry-helper';
 import type { Address } from '../../helpers/setup/test-users';
 import { addItemToBag } from '../../helpers/ui/basket';
 import { ADDRESS_FIELDS, CheckoutPage, type AddressField, type ShippingAddress } from '../../pages/checkout-page';
@@ -167,6 +168,24 @@ test.describe('Placing an order', () => {
     expect({ street: order.street, city: order.city, state: order.state, zipCode: order.zipcode, country: order.country })
       .toEqual({ street: entered.address, city: entered.city, state: entered.state, zipCode: entered.zipCode, country: entered.country });
   });
+
+  test('Ordering - Clicking Place order twice creates one order', claims('ORD-WRITE-PLACE-ORDER-ONCE', 'ui'), async ({ itemPage, checkoutPage, ordersPage, orderingApi, testData }) => {
+    const item = await testData.catalogItems.create();
+    await addItemToBag(itemPage, item);
+    await checkoutPage.goto();
+    await checkoutPage.verifyPageIsOpen();
+
+    await checkoutPage.placeOrderButton.dblclick();
+
+    await ordersPage.verifyPageIsOpen();
+    // Precondition: the order was placed, so a count of 0 can't pass for the bug below.
+    await expect.poll(async () => (await orderingApi.getOrders()).length, { message: 'an order should be placed' }).toBeGreaterThan(0);
+    // Double-clicking Place order creates two orders
+    await knownBug('issue-2026-12-01-55068', async () => {
+      // When it does, the second order appears about 2 s after the orders page opens; 5 s covers it.
+      await expectToStay(async () => (await orderingApi.getOrders()).length, 1, { forMs: 5_000, message: "the user's number of orders" });
+    });
+  });
 });
 
 test.describe('Orders page with orders', () => {
@@ -244,6 +263,69 @@ test.describe('Orders page with orders', () => {
 
     await ordersPage.verifyPageIsOpen();
     await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Cancelled');
+  });
+});
+
+test.describe('Order status over time', () => {
+  // A user of its own, so the orders seeded are the user's only ones.
+  test.use({ user: 'new' });
+  // eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
+  // then each stock-confirmed, stock-rejected and paid step takes 10 s on Ordering's one event
+  // queue (`src/Ordering.API/Application/Commands/Set…OrderStatusCommandHandler.cs:22`), shared by
+  // every order in the pipeline. These tests' orders take 6 steps; run three times at once
+  // (`--repeat-each=3`), the last can wait 90 s + 18 × 10 s = 270 s. Other tests' orders stay out
+  // of the queue: they are cancelled while still submitted, when their user is cleaned up.
+  test.describe.configure({ timeout: 360_000 });
+  const STATUS_CHANGE_TIMEOUT = 300_000;
+
+  test('Ordering - Order for items in stock becomes Paid by itself', claims('ORD-FX-STATUS-TO-PAID', 'ui'), async ({ ordersPage, testData }) => {
+    const placed = await testData.orders.place();
+
+    // Reloaded each time, so the test doesn't depend on the page refreshing itself.
+    await expect(async () => {
+      await ordersPage.goto();
+      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Paid', { timeout: 1_000 });
+    }).toPass({ timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] });
+  });
+
+  test("Ordering - Open orders page shows an order's new status without a reload", claims('ORD-FX-ORDERS-PAGE-REFRESH', 'ui'), async ({ ordersPage, testData }) => {
+    const placed = await testData.orders.place();
+    await ordersPage.goto();
+    await ordersPage.verifyPageIsOpen();
+    // Precondition: the page was loaded before the status changed.
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Submitted');
+
+    // The first status after Submitted: set once the grace period ends, ahead of the slow steps.
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('AwaitingValidation', { timeout: STATUS_CHANGE_TIMEOUT });
+  });
+
+  test('Ordering - Order for more units than in stock is cancelled', claims('ORD-FX-STOCK-REJECTED', 'ui'), async ({ ordersPage, testData }) => {
+    const item = await testData.catalogItems.create({ availableStock: 1 });
+    const placed = await testData.orders.place({ lines: [{ item, quantity: 2 }] });
+
+    // Reloaded each time, so the test doesn't depend on the page refreshing itself.
+    await expect(async () => {
+      await ordersPage.goto();
+      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Cancelled', { timeout: 1_000 });
+    }).toPass({ timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] });
+  });
+
+  test('Ordering - Open orders page shows Cancelled without a reload when stock is short', claims('ORD-FX-STOCK-REJECTED-REFRESH', 'ui'), async ({ ordersPage, orderingApi, testData }) => {
+    const item = await testData.catalogItems.create({ availableStock: 1 });
+    const placed = await testData.orders.place({ lines: [{ item, quantity: 2 }] });
+    await ordersPage.goto();
+    await ordersPage.verifyPageIsOpen();
+    // Precondition: the page was loaded before the status changed.
+    await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Submitted');
+
+    // Wait for eShop to cancel the order, read through the API, so the page has only the push left.
+    await expect.poll(async () => (await orderingApi.getOrder(placed.orderNumber)).status, { timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] })
+      .toBe('Cancelled');
+    // Open orders page doesn't show Cancelled when stock is short
+    await knownBug('issue-2026-12-02-11995', async () => {
+      // The web app pushes a status change to an open page as it happens; 10 s leaves room for it.
+      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText('Cancelled', { timeout: 10_000 });
+    });
   });
 });
 

@@ -48,5 +48,15 @@
     "expected": "Clicking Place order twice in quick succession creates one order (the checkout form makes a RequestId for idempotency)",
     "actual": "Two orders are created: the browser aborts the first enhanced-form post, but the server still processes it; the second order appears about 2 s after the orders page opens",
     "source": "src/WebApp/Components/Pages/Checkout/Checkout.razor:94; src/WebApp/Services/BasketState.cs:80-83"
+  },
+  "issue-2026-12-02-11995": {
+    "title": "Open orders page doesn't show Cancelled when stock is short",
+    "priority": "low",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "An open orders page shows Cancelled without a reload when an order is cancelled for lack of stock, as it does for every other status change",
+    "actual": "The order is cancelled in orderingdb, but the open page keeps showing AwaitingValidation until reloaded: no OrderStatusChangedToCancelled integration event is published",
+    "source": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:155-168 (no AddDomainEvent, unlike lines 103-152)"
   }
 }
