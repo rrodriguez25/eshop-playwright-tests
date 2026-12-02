@@ -62,6 +62,13 @@ const AUTHORIZATION_CODE_FIELD = 'code';
  */
 const INVALID_CREDENTIALS_MESSAGE = 'Invalid username or password';
 
+/**
+ * Options for each login's request context. The storage is set empty on purpose: a context made
+ * inside a test otherwise starts from the test's `storageState`, which for a static user holds
+ * their Identity cookie, and Identity then skips the login form.
+ */
+const FRESH_CONTEXT = { ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } };
+
 type LoginForm = { url: string; returnUrl: string; antiforgeryToken: string };
 type SignInForm = { action: string; fields: Record<string, string> };
 
@@ -80,7 +87,7 @@ export class IdentityClient {
   async logIn(credentials: Credentials): Promise<SessionState> {
     const { username } = credentials;
     return test.step(`Log in as ${username} over HTTP`, async () => {
-      const context = await this.request.newContext({ ignoreHTTPSErrors: true });
+      const context = await this.request.newContext(FRESH_CONTEXT);
       try {
         const loginForm = await this.openLoginForm(context, username, new URL(WEB_LOGIN_PATH, this.webBaseUrl).toString());
         const signInForm = await this.submitCredentials(context, loginForm, credentials);
@@ -99,7 +106,7 @@ export class IdentityClient {
   async requestAccessToken(credentials: Credentials, client: TokenClient): Promise<string> {
     const { username } = credentials;
     return test.step(`Get a '${client.scope}' access token for ${username}`, async () => {
-      const context = await this.request.newContext({ ignoreHTTPSErrors: true });
+      const context = await this.request.newContext(FRESH_CONTEXT);
       try {
         const state = randomUUID();
         const authorizeUrl = new URL(AUTHORIZE_PATH, client.authority);
