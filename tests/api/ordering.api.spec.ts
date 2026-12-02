@@ -1,11 +1,27 @@
 import { randomUUID } from 'node:crypto';
-import { claims, expect, test } from '../../fixtures/test';
+import { claims, expect, knownBug, test } from '../../fixtures/test';
+import { ORDER_STATUS, type CreateOrderRequest } from '../../api/ordering-api-service';
 import { orderRequest } from '../../helpers/api/ordering';
 
 /** What eShop reads an empty `x-requestid` as: the empty GUID (`Guid.Empty`). */
 const EMPTY_REQUEST_ID = '00000000-0000-0000-0000-000000000000';
 /** An order number no order has: eShop's ids are ints counting up from 1. */
 const NO_SUCH_ORDER = 2_147_483_647;
+
+/**
+ * For tests that rely on `OrderingApiService` accepting a refusal's undocumented 500. Shown in the
+ * report, so the tests to tighten are easy to find once the bug is fixed.
+ */
+const AWAITING_REFUSAL_FIX = {
+  annotation: {
+    type: 'pending-bug-fix',
+    description: 'issue-2026-12-02-49503: once eShop refuses with a documented status, assert that status here ' +
+      'and remove UNDOCUMENTED_REFUSAL_STATUS from api/ordering-api-service.ts',
+  },
+};
+
+/** Two lines whose total (27.00) no single line can make. */
+const TWO_LINES = [{ price: 12.5, quantity: 1 }, { price: 7.25, quantity: 2 }];
 
 test.describe('Ordering API, no token', () => {
   // A body eShop never reads: the token is checked first.
@@ -57,6 +73,20 @@ test.describe('Ordering API, reads', () => {
   test('Ordering - GET /api/orders/{orderId} returns 404 for an order that does not exist', claims('ORD-READ-DETAIL-NOT-FOUND', 'api'), async ({ orderingApi }) => {
     expect(await orderingApi.getOrderStatus(NO_SUCH_ORDER)).toBe(404);
   });
+
+  test('Ordering - PUT /api/orders/cancel refuses an order that does not exist', claims('ORD-VAL-CANCEL-NOT-FOUND', 'api', AWAITING_REFUSAL_FIX), async ({ orderingApi }) => {
+    const status = await orderingApi.cancelOrderStatus(NO_SUCH_ORDER);
+
+    // Any error status until issue-2026-12-02-49503 is fixed; then the documented one.
+    expect(status).toBeGreaterThanOrEqual(400);
+  });
+
+  test('Ordering - PUT /api/orders/ship refuses an order that does not exist', claims('ORD-VAL-SHIP-NOT-FOUND', 'api', AWAITING_REFUSAL_FIX), async ({ orderingApi }) => {
+    const status = await orderingApi.shipOrderStatus(NO_SUCH_ORDER);
+
+    // Any error status until issue-2026-12-02-49503 is fixed; then the documented one.
+    expect(status).toBeGreaterThanOrEqual(400);
+  });
 });
 
 test.describe('Ordering API, a buyer of its own', () => {
@@ -88,7 +118,7 @@ test.describe('Ordering API, a buyer of its own', () => {
 
     expect(status).toBe(400);
     // Read within eShop's one-minute grace period, before the order moves on by itself.
-    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe('Submitted');
+    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.submitted);
   });
 
   test('Ordering - PUT /api/orders/ship with an empty request id returns 400 and leaves the order Submitted', claims('ORD-VAL-SHIP-EMPTY-REQUEST-ID', 'api'), async ({ orderingApi, testData }) => {
@@ -100,6 +130,239 @@ test.describe('Ordering API, a buyer of its own', () => {
 
     expect(status).toBe(400);
     // Read within eShop's one-minute grace period, before the order moves on by itself.
-    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe('Submitted');
+    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.submitted);
   });
+});
+
+test.describe('Ordering API, one order', () => {
+  // Every test reads its order within eShop's one-minute grace period, before it moves on by itself.
+
+  test('Ordering - POST /api/orders creates an order that starts Submitted', claims('ORD-WRITE-PLACE-ORDER-SUBMITTED', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+
+    const placed = await testData.orders.place({ buyer });
+
+    expect((await orderingApi.as(buyer).getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.submitted);
+  });
+
+  test("Ordering - GET /api/orders lists each order's number, date, status and total", claims('ORD-READ-ORDERS-ROW', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placedAt = Date.now();
+    const placed = await testData.orders.place({ buyer, lines: TWO_LINES });
+
+    const orders = await orderingApi.as(buyer).getOrders();
+
+    expect(orders).toEqual([{ orderNumber: placed.orderNumber, date: expect.any(String), status: ORDER_STATUS.submitted, total: 27 }]);
+    // The server's clock is this machine's; a minute either way allows for the call itself.
+    expect(Math.abs(Date.parse(orders[0]?.date ?? '') - placedAt), 'order date should be when it was placed').toBeLessThan(60_000);
+  });
+
+  test("Ordering - GET /api/orders lists only the caller's orders", claims('ORD-READ-ORDERS-OWN', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const other = await testData.users.create();
+    const own = await testData.orders.place({ buyer });
+    await testData.orders.place({ buyer: other });
+
+    const orders = await orderingApi.as(buyer).getOrders();
+
+    expect(orders.map(order => order.orderNumber)).toEqual([own.orderNumber]);
+  });
+
+  test("Ordering - GET /api/orders/{orderId} shows the order's status, address, lines and total", claims('ORD-READ-DETAIL', 'api'), async ({ orderingApi, testData }) => {
+    // An address only this buyer has, so the order's can only have come from this request.
+    const buyer = await testData.users.create({ street: '742 Evergreen Terrace', city: 'Springfield', state: 'OR', zipCode: '97403', country: 'United States' });
+    const placed = await testData.orders.place({ buyer, lines: TWO_LINES });
+
+    const order = await orderingApi.as(buyer).getOrder(placed.orderNumber);
+
+    expect(order).toMatchObject({
+      orderNumber: placed.orderNumber,
+      status: ORDER_STATUS.submitted,
+      street: buyer.street, city: buyer.city, state: buyer.state, zipcode: buyer.zipCode, country: buyer.country,
+      total: 27,
+    });
+    expect(order.orderItems ?? []).toEqual(expect.arrayContaining(placed.lines.map(({ item, quantity }) =>
+      expect.objectContaining({ productName: item.name, units: quantity, unitPrice: item.price }))));
+    expect(order.orderItems).toHaveLength(placed.lines.length);
+  });
+
+  test('Ordering - POST /api/orders/draft prices one line per product and creates no order', claims('ORD-READ-DRAFT-TOTAL', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const first = await testData.catalogItems.create({ price: 12.5 });
+    const second = await testData.catalogItems.create({ price: 7.25 });
+    const { items } = orderRequest(buyer, [{ item: first, quantity: 1 }, { item: second, quantity: 2 }]);
+    const asBuyer = orderingApi.as(buyer);
+
+    const draft = await asBuyer.createDraft({ buyerId: buyer.id, items });
+
+    expect(draft.total, '1 × 12.50 + 2 × 7.25').toBe(27);
+    expect(draft.orderItems?.map(line => ({ productId: line.productId, units: line.units })))
+      .toEqual(expect.arrayContaining([{ productId: first.id, units: 1 }, { productId: second.id, units: 2 }]));
+    expect(draft.orderItems).toHaveLength(2);
+    expect(await asBuyer.getOrders(), 'a draft should create no order').toEqual([]);
+  });
+
+  test('Ordering - POST /api/orders/draft merges a product posted twice into one line', claims('ORD-READ-DRAFT-SAME-PRODUCT', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const item = await testData.catalogItems.create({ price: 4.5 });
+    const { items } = orderRequest(buyer, [{ item, quantity: 1 }, { item, quantity: 2 }]);
+
+    const draft = await orderingApi.as(buyer).createDraft({ buyerId: buyer.id, items });
+
+    expect(draft.orderItems?.map(line => ({ productId: line.productId, units: line.units }))).toEqual([{ productId: item.id, units: 3 }]);
+  });
+
+  test('Ordering - POST /api/orders merges a product posted twice into one line', claims('ORD-WRITE-CREATE-SAME-PRODUCT', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const item = await testData.catalogItems.create({ price: 4.5 });
+
+    const placed = await testData.orders.place({ buyer, lines: [{ item, quantity: 1 }, { item, quantity: 2 }] });
+
+    const order = await orderingApi.as(buyer).getOrder(placed.orderNumber);
+    expect(order.orderItems?.map(line => ({ productName: line.productName, units: line.units }))).toEqual([{ productName: item.name, units: 3 }]);
+  });
+
+  test('Ordering - POST /api/orders twice with one request id creates one order', claims('ORD-WRITE-CREATE-DUPLICATE-REQUEST', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const item = await testData.catalogItems.create();
+    const order = orderRequest(buyer, [{ item, quantity: 1 }]);
+    const requestId = randomUUID();
+    const asBuyer = orderingApi.as(buyer);
+
+    await asBuyer.createOrder(order, requestId);
+    await asBuyer.createOrder(order, requestId);
+
+    // The order is saved before the call returns, so the count is final.
+    expect(await asBuyer.getOrders()).toHaveLength(1);
+  });
+
+  test('Ordering - PUT /api/orders/cancel cancels a Submitted order', claims('ORD-WRITE-CANCEL', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placed = await testData.orders.place({ buyer });
+    const asBuyer = orderingApi.as(buyer);
+
+    await asBuyer.cancelOrder(placed.orderNumber);
+
+    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.cancelled);
+  });
+
+  test('Ordering - PUT /api/orders/cancel on a Cancelled order leaves it Cancelled', claims('ORD-WRITE-CANCEL-AGAIN', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placed = await testData.orders.place({ buyer });
+    const asBuyer = orderingApi.as(buyer);
+    await asBuyer.cancelOrder(placed.orderNumber);
+
+    // The row is about the order's status, whatever the second call answers.
+    await asBuyer.cancelOrderStatus(placed.orderNumber);
+
+    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.cancelled);
+  });
+
+  test('Ordering - PUT /api/orders/ship refuses a Submitted order, which stays Submitted', claims('ORD-VAL-SHIP-NOT-PAID', 'api', AWAITING_REFUSAL_FIX), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placed = await testData.orders.place({ buyer });
+    const asBuyer = orderingApi.as(buyer);
+
+    const status = await asBuyer.shipOrderStatus(placed.orderNumber);
+
+    // Any error status until issue-2026-12-02-49503 is fixed; then the documented one.
+    expect(status).toBeGreaterThanOrEqual(400);
+    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.submitted);
+  });
+
+  test('Ordering - PUT /api/orders/ship refuses a Cancelled order, which stays Cancelled', claims('ORD-VAL-SHIP-CANCELLED', 'api', AWAITING_REFUSAL_FIX), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placed = await testData.orders.place({ buyer });
+    const asBuyer = orderingApi.as(buyer);
+    await asBuyer.cancelOrder(placed.orderNumber);
+
+    const status = await asBuyer.shipOrderStatus(placed.orderNumber);
+
+    // Any error status until issue-2026-12-02-49503 is fixed; then the documented one.
+    expect(status).toBeGreaterThanOrEqual(400);
+    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.cancelled);
+  });
+});
+
+/** A change to a valid order that makes the Ordering API refuse it, and what it is called in titles. */
+type InvalidOrder = { what: string; change: (order: CreateOrderRequest) => CreateOrderRequest };
+
+/**
+ * Invalid orders grouped by the row they break: `claims()` takes literal row ids, so each row gets
+ * a loop of its own over its group.
+ */
+const INVALID: Record<'noItems' | 'address' | 'cardNumber' | 'expired' | 'securityNumber' | 'units', InvalidOrder[]> = {
+  noItems: [{ what: 'no items', change: order => ({ ...order, items: [] }) }],
+  address: [
+    { what: 'an empty street', change: order => ({ ...order, street: '' }) },
+    { what: 'an empty city', change: order => ({ ...order, city: '' }) },
+    { what: 'an empty state', change: order => ({ ...order, state: '' }) },
+    { what: 'an empty country', change: order => ({ ...order, country: '' }) },
+    { what: 'an empty zip code', change: order => ({ ...order, zipCode: '' }) },
+  ],
+  cardNumber: [
+    { what: 'an 11-digit card number', change: order => ({ ...order, cardNumber: '1'.repeat(11) }) },
+    { what: 'a 20-digit card number', change: order => ({ ...order, cardNumber: '1'.repeat(20) }) },
+  ],
+  expired: [{ what: 'an expired card', change: order => ({ ...order, cardExpiration: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() }) }],
+  securityNumber: [
+    { what: 'a 2-character security number', change: order => ({ ...order, cardSecurityNumber: '12' }) },
+    { what: 'a 4-character security number', change: order => ({ ...order, cardSecurityNumber: '1234' }) },
+  ],
+  units: [
+    { what: 'an item of 0 units', change: order => ({ ...order, items: (order.items ?? []).map(line => ({ ...line, quantity: 0 })) }) },
+    { what: 'an item of -1 units', change: order => ({ ...order, items: (order.items ?? []).map(line => ({ ...line, quantity: -1 })) }) },
+  ],
+};
+
+/** The body every invalid-order test shares: post the order changed by `change` as a new buyer. */
+function refusedOrderTest(change: InvalidOrder['change']) {
+  return async ({ orderingApi, testData }: Pick<Parameters<Parameters<typeof test>[2]>[0], 'orderingApi' | 'testData'>) => {
+    const buyer = await testData.users.create();
+    const item = await testData.catalogItems.create();
+    const asBuyer = orderingApi.as(buyer);
+
+    const status = await asBuyer.createOrderStatus(change(orderRequest(buyer, [{ item, quantity: 1 }])), randomUUID());
+
+    expect(await asBuyer.getOrders(), 'no order should be created').toEqual([]);
+    // POST /api/orders answers 200 to an invalid order it refuses
+    await knownBug('issue-2026-12-02-05007', async () => {
+      expect(status).toBe(400);
+    });
+  };
+}
+
+test.describe('Ordering API, invalid orders', () => {
+  for (const { what, change } of INVALID.noItems) {
+    test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-NO-ITEMS', 'api'), async ({ orderingApi, testData }) => refusedOrderTest(change)({ orderingApi, testData }));
+  }
+  for (const { what, change } of INVALID.address) {
+    test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-ADDRESS-REQUIRED', 'api'), async ({ orderingApi, testData }) => refusedOrderTest(change)({ orderingApi, testData }));
+  }
+  for (const { what, change } of INVALID.cardNumber) {
+    test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-CARD-NUMBER-LENGTH', 'api'), async ({ orderingApi, testData }) => refusedOrderTest(change)({ orderingApi, testData }));
+  }
+  for (const { what, change } of INVALID.expired) {
+    test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-CARD-EXPIRED', 'api'), async ({ orderingApi, testData }) => refusedOrderTest(change)({ orderingApi, testData }));
+  }
+  for (const { what, change } of INVALID.securityNumber) {
+    test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-SECURITY-NUMBER-LENGTH', 'api'), async ({ orderingApi, testData }) => refusedOrderTest(change)({ orderingApi, testData }));
+  }
+  for (const { what, change } of INVALID.units) {
+    test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-ZERO-UNITS', 'api'), async ({ orderingApi, testData }) => refusedOrderTest(change)({ orderingApi, testData }));
+  }
+
+  // The other side of the card number's 12-to-19-digit boundary.
+  for (const digits of [12, 19]) {
+    test(`Ordering - POST /api/orders with a ${digits}-digit card number creates the order`, claims('ORD-VAL-CREATE-CARD-NUMBER-LENGTH', 'api'), async ({ orderingApi, testData }) => {
+      const buyer = await testData.users.create();
+      const item = await testData.catalogItems.create();
+      const asBuyer = orderingApi.as(buyer);
+
+      const status = await asBuyer.createOrderStatus({ ...orderRequest(buyer, [{ item, quantity: 1 }]), cardNumber: '4'.repeat(digits) }, randomUUID());
+
+      expect(status).toBe(200);
+      expect(await asBuyer.getOrders()).toHaveLength(1);
+    });
+  }
 });

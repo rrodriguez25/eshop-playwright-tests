@@ -58,5 +58,25 @@
     "expected": "An open orders page shows Cancelled without a reload when an order is cancelled for lack of stock, as it does for every other status change",
     "actual": "The order is cancelled in orderingdb, but the open page keeps showing AwaitingValidation until reloaded: no OrderStatusChangedToCancelled integration event is published",
     "source": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:155-168 (no AddDomainEvent, unlike lines 103-152)"
+  },
+  "issue-2026-12-02-49503": {
+    "title": "Ordering API refuses a cancel or ship with an undocumented 500",
+    "priority": "low",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "A refused PUT /api/orders/cancel or /ship (unknown order, or one past cancelling or not yet paid) is answered with a status the OpenAPI document lists (it lists 200, 400, 401, 403)",
+    "actual": "500 problem details 'Cancel order failed to process.' / 'Ship order failed to process.'",
+    "source": "src/Ordering.API/Apis/OrdersApi.cs:43-46,72-75"
+  },
+  "issue-2026-12-02-05007": {
+    "title": "POST /api/orders answers 200 to an invalid order it refuses",
+    "priority": "medium",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "An order the validator or the domain refuses (no items, empty address field, card number not 12-19 digits, expired card, security number not 3 characters, 0 or fewer units) is answered 400, as the OpenAPI document says",
+    "actual": "200 with no body; no order is created, so the caller can't tell the order failed",
+    "source": "src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:333-336; src/Ordering.API/Apis/OrdersApi.cs:157-166"
   }
 }

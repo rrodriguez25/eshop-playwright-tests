@@ -12,6 +12,16 @@ export type CardType = components['schemas']['CardType'];
 export type OrderDraftRequest = components['schemas']['CreateOrderDraftCommand'];
 export type OrderDraft = components['schemas']['OrderDraftDTO'];
 
+/** An order's status as the API reports it: eShop's `OrderStatus` name. */
+export const ORDER_STATUS = {
+  submitted: 'Submitted',
+  awaitingValidation: 'AwaitingValidation',
+  stockConfirmed: 'StockConfirmed',
+  paid: 'Paid',
+  shipped: 'Shipped',
+  cancelled: 'Cancelled',
+} as const;
+
 /** Returns the access token to send, fetching it on first use. */
 export type TokenProvider = () => Promise<string>;
 
@@ -19,6 +29,15 @@ const API_VERSION = '1.0';
 
 /** Every response is validated against the Ordering API's v1 contract. */
 const contract = new ContractValidator('ordering-v1', orderingV1 as unknown as OpenApiDocument);
+
+/**
+ * Known bug issue-2026-12-02-49503: eShop refuses a cancel or ship (an unknown order, one past
+ * cancelling, one not yet paid) with a 500 its contract doesn't list (`OrdersApi.cs:43-46, 72-75`).
+ * Only `cancelOrderStatus` and `shipOrderStatus` accept it unchecked, so their tests can check what
+ * the refusal leaves behind; `ordering-contract.api.spec.ts` keeps the contract check on it.
+ * Remove this once eShop answers with a documented status.
+ */
+const UNDOCUMENTED_REFUSAL_STATUS = 500;
 
 /**
  * The Ordering API, called as one user: every request carries that user's access token, from the
@@ -132,23 +151,54 @@ export class OrderingApiService {
     return (await this.createDraftResponse(draft)).status();
   }
 
-  /** Status of cancelling an order. `requestId` is sent as given, so a test can send an empty one. */
+  /**
+   * Status of cancelling an order. `requestId` is sent as given, so a test can send an empty one.
+   * A refusal's undocumented 500 is returned, not thrown (see `UNDOCUMENTED_REFUSAL_STATUS`).
+   */
   async cancelOrderStatus(orderNumber: number, requestId: string = randomUUID()): Promise<number> {
     const response = await this.send({ method: 'put', path: '/api/orders/cancel' },
       async () => this.request.put(`${this.baseUrl}/api/orders/cancel`, {
         params: { 'api-version': API_VERSION },
         headers: await this.headers({ 'x-requestid': requestId }),
         data: { orderNumber },
-      }));
+      }), { acceptUndocumentedRefusal: true });
     return response.status();
   }
 
-  /** Status of shipping an order. `requestId` is sent as given, so a test can send an empty one. */
+  /**
+   * Status of shipping an order. `requestId` is sent as given, so a test can send an empty one.
+   * A refusal's undocumented 500 is returned, not thrown (see `UNDOCUMENTED_REFUSAL_STATUS`).
+   */
   async shipOrderStatus(orderNumber: number, requestId: string = randomUUID()): Promise<number> {
     const response = await this.send({ method: 'put', path: '/api/orders/ship' },
       async () => this.request.put(`${this.baseUrl}/api/orders/ship`, {
         params: { 'api-version': API_VERSION },
         headers: await this.headers({ 'x-requestid': requestId }),
+        data: { orderNumber },
+      }), { acceptUndocumentedRefusal: true });
+    return response.status();
+  }
+
+  /**
+   * Status of cancelling an order, with the contract checked on every status: for the contract
+   * spec, which reports issue-2026-12-02-49503 while eShop answers refusals with a 500.
+   */
+  async cancelOrderCheckedStatus(orderNumber: number): Promise<number> {
+    const response = await this.send({ method: 'put', path: '/api/orders/cancel' },
+      async () => this.request.put(`${this.baseUrl}/api/orders/cancel`, {
+        params: { 'api-version': API_VERSION },
+        headers: await this.headers({ 'x-requestid': randomUUID() }),
+        data: { orderNumber },
+      }));
+    return response.status();
+  }
+
+  /** Same as `cancelOrderCheckedStatus`, for shipping. */
+  async shipOrderCheckedStatus(orderNumber: number): Promise<number> {
+    const response = await this.send({ method: 'put', path: '/api/orders/ship' },
+      async () => this.request.put(`${this.baseUrl}/api/orders/ship`, {
+        params: { 'api-version': API_VERSION },
+        headers: await this.headers({ 'x-requestid': randomUUID() }),
         data: { orderNumber },
       }));
     return response.status();
@@ -173,9 +223,18 @@ export class OrderingApiService {
     return this.token ? { Authorization: `Bearer ${await this.token()}`, ...extra } : extra;
   }
 
-  /** Sends a request and validates the response against the contract before anything reads it. */
-  private async send(operation: Operation, request: () => Promise<APIResponse>): Promise<APIResponse> {
+  /**
+   * Sends a request and validates the response against the contract before anything reads it.
+   * `acceptUndocumentedRefusal` skips the check for the one status of a known bug (see
+   * `UNDOCUMENTED_REFUSAL_STATUS`); every other status is still checked.
+   */
+  private async send(
+    operation: Operation,
+    request: () => Promise<APIResponse>,
+    { acceptUndocumentedRefusal = false }: { acceptUndocumentedRefusal?: boolean } = {},
+  ): Promise<APIResponse> {
     const response = await request();
+    if (acceptUndocumentedRefusal && response.status() === UNDOCUMENTED_REFUSAL_STATUS) return response;
     await contract.validate(response, operation);
     return response;
   }
