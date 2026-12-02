@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { env } from '../../config/env';
-import type { Database } from '../../db/database';
+import type { OrderingApiService } from '../../api/ordering-api-service';
+import type { Database, Queryable } from '../../db/database';
 import { deleteIdentityUser, insertIdentityUser, type NewIdentityUser } from '../db/identity';
+import { findSubmittedOrderNumbers } from '../db/ordering';
 import { uniqueName } from './unique';
 
 /** A user created for one test. Logs in with `username` and `password`. */
@@ -70,10 +72,31 @@ export async function createTestUser(db: Database, address: Partial<Address> = {
 
 /**
  * Deletes the user from Identity. What the user made in other services stays: their basket in
- * Redis and any orders in orderingdb, both keyed by `id`.
+ * Redis and any orders in orderingdb, both keyed by `id`. Cancel their orders still "Submitted"
+ * first, with `cancelSubmittedOrders`, while the user can still log in.
  */
 export async function deleteTestUser(db: Database, user: TestUser): Promise<void> {
   await deleteIdentityUser(db, user.id);
+}
+
+/**
+ * Cancels the user's orders still "Submitted", through the Ordering API, so they never enter
+ * eShop's ordering pipeline. `ordering` must be called as the user (`orderingApi.as(user)`); it is
+ * only called when there is an order to cancel. Cancels every one even when one fails, then throws
+ * all the failures.
+ *
+ * Why: eShop's Ordering service handles one event at a time, and its stock-confirmed and paid
+ * handlers each wait 10 s to simulate work (`src/Ordering.API/Application/Commands/
+ * SetStockConfirmedOrderStatusCommandHandler.cs:22`, `SetPaidOrderStatusCommandHandler.cs:22`).
+ * Every order left to run through costs about 20 s of that one queue, so a suite that leaves its
+ * orders behind backs it up, and tests that wait for a status change time out. A cancelled order
+ * is skipped when its grace period ends, and only the web app listens for the cancellation.
+ */
+export async function cancelSubmittedOrders(orderingDb: Queryable, ordering: OrderingApiService, user: TestUser): Promise<void> {
+  const orderNumbers = await findSubmittedOrderNumbers(orderingDb, user.id);
+  const results = await Promise.allSettled(orderNumbers.map(orderNumber => ordering.cancelOrder(orderNumber)));
+  const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
+  if (errors.length > 0) throw new AggregateError(errors, `cancelSubmittedOrders: ${errors.length} order(s) of ${user.username} not cancelled`);
 }
 
 /** A card expiry two years from now, as MM/YY. */
