@@ -101,8 +101,10 @@ written like any other row.
    known-bugs summary or `test-results/known-bugs.json`: it replaces the configured reporters.
 
 8. **When a test fails, decide who is wrong.** Check the test first: the locator, the wait, the
-   data. Then read the row's evidence in eShop's source. Only when the test is right and eShop
-   isn't:
+   data. Then read the row's evidence in eShop's source, and check the requirement itself exists:
+   eShop enforces it somewhere (see `test-scenario-discovery`, step 5), not only a comment or a
+   generic status says so. A row without one is reported for retiring, not logged as a bug. Only
+   when the test is right and eShop isn't:
    - `pnpm bugs:add --title "…" --priority <…> --module <module> --found writing --expected "…"
      --actual "…" --source "<file:line>"`; it prints the id.
    - Wrap only the steps where the bug shows in `knownBug('<id>', …)`, with a one-line comment

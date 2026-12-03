@@ -20,17 +20,6 @@ const AWAITING_REFUSAL_FIX = {
   },
 };
 
-/**
- * For tests that ship an order as its buyer, which only works while customers can ship. eShop seeds
- * no administrator, so once only one can ship these tests need one.
- */
-const AWAITING_SHIP_ROLE = {
-  annotation: {
-    type: 'pending-bug-fix',
-    description: 'issue-2026-12-03-75504: once only an administrator can ship, ship these orders as one',
-  },
-};
-
 /** Two lines whose total (27.00) no single line can make. */
 const TWO_LINES = [{ price: 12.5, quantity: 1 }, { price: 7.25, quantity: 2 }];
 
@@ -346,12 +335,12 @@ test.describe("Ordering API, another buyer's order", () => {
 test.describe('Ordering API, orders eShop moves on', () => {
   // eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
   // then 10 s per stock and payment step on Ordering's one event queue, shared by every order in
-  // the pipeline. This describe's orders take 11 steps (five paid at 2 each, one rejected at 1);
-  // run three times at once (`--repeat-each=3`), the last can wait 90 s + 33 × 10 s = 420 s.
-  test.describe.configure({ timeout: 540_000 });
-  const STATUS_CHANGE_TIMEOUT = 450_000;
+  // the pipeline. This describe's orders take 9 steps (four paid at 2 each, one rejected at 1);
+  // run three times at once (`--repeat-each=3`), the last can wait 90 s + 27 × 10 s = 360 s.
+  test.describe.configure({ timeout: 480_000 });
+  const STATUS_CHANGE_TIMEOUT = 390_000;
 
-  test('Ordering - PUT /api/orders/ship ships a Paid order', claims('ORD-WRITE-SHIP', 'api', AWAITING_SHIP_ROLE), async ({ orderingApi, testData }) => {
+  test('Ordering - PUT /api/orders/ship ships a Paid order', claims('ORD-WRITE-SHIP', 'api'), async ({ orderingApi, testData }) => {
     const buyer = await testData.users.create();
     const placed = await testData.orders.place({ buyer });
     const asBuyer = orderingApi.as(buyer);
@@ -375,7 +364,7 @@ test.describe('Ordering API, orders eShop moves on', () => {
     expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.paid);
   });
 
-  test('Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped', claims('ORD-VAL-CANCEL-SHIPPED', 'api', { annotation: [AWAITING_REFUSAL_FIX.annotation, AWAITING_SHIP_ROLE.annotation] }), async ({ orderingApi, testData }) => {
+  test('Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped', claims('ORD-VAL-CANCEL-SHIPPED', 'api', AWAITING_REFUSAL_FIX), async ({ orderingApi, testData }) => {
     const buyer = await testData.users.create();
     const placed = await testData.orders.place({ buyer });
     const asBuyer = orderingApi.as(buyer);
@@ -387,23 +376,6 @@ test.describe('Ordering API, orders eShop moves on', () => {
     // Any error status until issue-2026-12-02-49503 is fixed; then the documented one.
     expect(status).toBeGreaterThanOrEqual(400);
     expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.shipped);
-  });
-
-  test('Ordering - PUT /api/orders/ship by a customer returns 403 and leaves the order Paid', claims('ORD-AUTHZ-SHIP-ADMIN', 'api'), async ({ orderingApi, testData }) => {
-    const buyer = await testData.users.create();
-    const placed = await testData.orders.place({ buyer });
-    const asBuyer = orderingApi.as(buyer);
-    // Paid, so shipping is refused for who asks, not for the order's status.
-    await waitForOrderStatus(asBuyer, placed.orderNumber, ORDER_STATUS.paid, STATUS_CHANGE_TIMEOUT);
-
-    const status = await asBuyer.shipOrderStatus(placed.orderNumber);
-
-    const order = await asBuyer.getOrder(placed.orderNumber);
-    // PUT /api/orders/ship lets any logged-in customer ship an order
-    await knownBug('issue-2026-12-03-75504', async () => {
-      expect(status).toBe(403);
-      expect(order.status).toBe(ORDER_STATUS.paid);
-    });
   });
 
   test("Ordering - Paying an order lowers each product's available stock by the units ordered", claims('ORD-FX-STOCK-REMOVED', 'api'), async ({ catalogApi, orderingApi, testData }) => {
