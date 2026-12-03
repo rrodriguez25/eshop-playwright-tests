@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { ORDER_STATUS, type CreateOrderRequest } from '../../api/ordering-api-service';
-import { orderRequest } from '../../helpers/api/ordering';
+import { orderRequest, waitForOrderStatus } from '../../helpers/api/ordering';
 
 /** What eShop reads an empty `x-requestid` as: the empty GUID (`Guid.Empty`). */
 const EMPTY_REQUEST_ID = '00000000-0000-0000-0000-000000000000';
@@ -17,6 +17,17 @@ const AWAITING_REFUSAL_FIX = {
     type: 'pending-bug-fix',
     description: 'issue-2026-12-02-49503: once eShop refuses with a documented status, assert that status here ' +
       'and remove UNDOCUMENTED_REFUSAL_STATUS from api/ordering-api-service.ts',
+  },
+};
+
+/**
+ * For tests that ship an order as its buyer, which only works while customers can ship. eShop seeds
+ * no administrator, so once only one can ship these tests need one.
+ */
+const AWAITING_SHIP_ROLE = {
+  annotation: {
+    type: 'pending-bug-fix',
+    description: 'issue-2026-12-03-75504: once only an administrator can ship, ship these orders as one',
   },
 };
 
@@ -329,6 +340,96 @@ test.describe("Ordering API, another buyer's order", () => {
       expect(namedOrders, 'no order for the user the body names').toEqual([]);
       expect(callerOrders, 'one order for the caller').toHaveLength(1);
     });
+  });
+});
+
+test.describe('Ordering API, orders eShop moves on', () => {
+  // eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
+  // then 10 s per stock and payment step on Ordering's one event queue, shared by every order in
+  // the pipeline. This describe's orders take 11 steps (five paid at 2 each, one rejected at 1);
+  // run three times at once (`--repeat-each=3`), the last can wait 90 s + 33 × 10 s = 420 s.
+  test.describe.configure({ timeout: 540_000 });
+  const STATUS_CHANGE_TIMEOUT = 450_000;
+
+  test('Ordering - PUT /api/orders/ship ships a Paid order', claims('ORD-WRITE-SHIP', 'api', AWAITING_SHIP_ROLE), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placed = await testData.orders.place({ buyer });
+    const asBuyer = orderingApi.as(buyer);
+    await waitForOrderStatus(asBuyer, placed.orderNumber, ORDER_STATUS.paid, STATUS_CHANGE_TIMEOUT);
+
+    await asBuyer.shipOrder(placed.orderNumber);
+
+    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.shipped);
+  });
+
+  test('Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid', claims('ORD-VAL-CANCEL-PAID', 'api', AWAITING_REFUSAL_FIX), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placed = await testData.orders.place({ buyer });
+    const asBuyer = orderingApi.as(buyer);
+    await waitForOrderStatus(asBuyer, placed.orderNumber, ORDER_STATUS.paid, STATUS_CHANGE_TIMEOUT);
+
+    const status = await asBuyer.cancelOrderStatus(placed.orderNumber);
+
+    // Any error status until issue-2026-12-02-49503 is fixed; then the documented one.
+    expect(status).toBeGreaterThanOrEqual(400);
+    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.paid);
+  });
+
+  test('Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped', claims('ORD-VAL-CANCEL-SHIPPED', 'api', { annotation: [AWAITING_REFUSAL_FIX.annotation, AWAITING_SHIP_ROLE.annotation] }), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placed = await testData.orders.place({ buyer });
+    const asBuyer = orderingApi.as(buyer);
+    await waitForOrderStatus(asBuyer, placed.orderNumber, ORDER_STATUS.paid, STATUS_CHANGE_TIMEOUT);
+    await asBuyer.shipOrder(placed.orderNumber);
+
+    const status = await asBuyer.cancelOrderStatus(placed.orderNumber);
+
+    // Any error status until issue-2026-12-02-49503 is fixed; then the documented one.
+    expect(status).toBeGreaterThanOrEqual(400);
+    expect((await asBuyer.getOrder(placed.orderNumber)).status).toBe(ORDER_STATUS.shipped);
+  });
+
+  test('Ordering - PUT /api/orders/ship by a customer returns 403 and leaves the order Paid', claims('ORD-AUTHZ-SHIP-ADMIN', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placed = await testData.orders.place({ buyer });
+    const asBuyer = orderingApi.as(buyer);
+    // Paid, so shipping is refused for who asks, not for the order's status.
+    await waitForOrderStatus(asBuyer, placed.orderNumber, ORDER_STATUS.paid, STATUS_CHANGE_TIMEOUT);
+
+    const status = await asBuyer.shipOrderStatus(placed.orderNumber);
+
+    const order = await asBuyer.getOrder(placed.orderNumber);
+    // PUT /api/orders/ship lets any logged-in customer ship an order
+    await knownBug('issue-2026-12-03-75504', async () => {
+      expect(status).toBe(403);
+      expect(order.status).toBe(ORDER_STATUS.paid);
+    });
+  });
+
+  test("Ordering - Paying an order lowers each product's available stock by the units ordered", claims('ORD-FX-STOCK-REMOVED', 'api'), async ({ catalogApi, orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const item = await testData.catalogItems.create({ availableStock: 10 });
+    const placed = await testData.orders.place({ buyer, lines: [{ item, quantity: 2 }] });
+
+    await waitForOrderStatus(orderingApi.as(buyer), placed.orderNumber, ORDER_STATUS.paid, STATUS_CHANGE_TIMEOUT);
+
+    // Catalog lowers the stock when it handles the paid event, shortly after the status changes.
+    await expect.poll(async () => (await catalogApi.getItem(item.id)).availableStock, { message: '10 in stock, 2 ordered', timeout: 30_000 })
+      .toBe(8);
+  });
+
+  test('Ordering - Order cancelled for lack of stock names the products without stock', claims('ORD-FX-STOCK-REJECTED-DESCRIPTION', 'api'), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const inStock = await testData.catalogItems.create({ availableStock: 10 });
+    const short = await testData.catalogItems.create({ availableStock: 1 });
+    const placed = await testData.orders.place({ buyer, lines: [{ item: inStock, quantity: 1 }, { item: short, quantity: 2 }] });
+    const asBuyer = orderingApi.as(buyer);
+
+    await waitForOrderStatus(asBuyer, placed.orderNumber, ORDER_STATUS.cancelled, STATUS_CHANGE_TIMEOUT);
+
+    const { description } = await asBuyer.getOrder(placed.orderNumber);
+    expect(description).toContain(short.name);
+    expect(description, 'only the product without stock').not.toContain(inStock.name);
   });
 });
 

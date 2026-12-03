@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { CreateOrderRequest, OrderingApiService } from '../../api/ordering-api-service';
 import type { TestUser } from '../setup/test-users';
 import type { CreatedCatalogItem } from './catalog';
@@ -79,6 +79,22 @@ export async function placeOrder(
       buyer,
       lines,
     };
+  });
+}
+
+/**
+ * Waits until the order reaches `status`, read through `ordering` (called as the order's buyer),
+ * checking every 5 s. eShop moves an order on by itself, through a one-minute grace period and
+ * then 10-second steps on one queue shared by every order (see `placeOrder`), so `timeout` must
+ * cover the orders ahead of it.
+ */
+export async function waitForOrderStatus(ordering: OrderingApiService, orderNumber: number, status: string, timeout: number): Promise<void> {
+  await test.step(`Wait for order ${orderNumber} to be ${status}`, async () => {
+    await expect.poll(async () => (await ordering.getOrder(orderNumber)).status, {
+      message: `order ${orderNumber} should become ${status}`,
+      timeout,
+      intervals: [5_000],
+    }).toBe(status);
   });
 }
 

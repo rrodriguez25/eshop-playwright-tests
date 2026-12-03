@@ -108,5 +108,15 @@
     "expected": "The order is placed for the logged-in caller, whatever userId the body names",
     "actual": "The order belongs to the user the body names",
     "source": "src/Ordering.API/Apis/OrdersApi.cs:141; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:132,140"
+  },
+  "issue-2026-12-03-75504": {
+    "title": "PUT /api/orders/ship lets any logged-in customer ship an order",
+    "priority": "high",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "Only an administrator can ship; a customer is refused with 403 (documented) and the order stays Paid",
+    "actual": "200, and the order is Shipped",
+    "source": "src/Ordering.API/Program.cs:22; src/Ordering.API/Application/Commands/ShipOrderCommandHandler.cs:17-20"
   }
 }

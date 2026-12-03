@@ -102,6 +102,17 @@ export class OrderingApiService {
     expectStatus(response, 200, `PUT /api/orders/cancel (order ${orderNumber})`);
   }
 
+  /** Ships an order. `requestId` makes the call idempotent: the same id twice ships once. */
+  async shipOrder(orderNumber: number, requestId: string = randomUUID()): Promise<void> {
+    const response = await this.send({ method: 'put', path: '/api/orders/ship' },
+      async () => this.request.put(`${this.baseUrl}/api/orders/ship`, {
+        params: { 'api-version': API_VERSION },
+        headers: await this.headers({ 'x-requestid': requestId }),
+        data: { orderNumber },
+      }));
+    expectStatus(response, 200, `PUT /api/orders/ship (order ${orderNumber})`);
+  }
+
   /** The card types an order can be paid with. */
   async getCardTypes(): Promise<CardType[]> {
     const response = await this.getCardTypesResponse();
