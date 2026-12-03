@@ -93,23 +93,13 @@ export class OrderingApiService {
    * API answers 500 when the command behind it fails (an unknown order, or one past cancelling).
    */
   async cancelOrder(orderNumber: number, requestId: string = randomUUID()): Promise<void> {
-    const response = await this.send({ method: 'put', path: '/api/orders/cancel' },
-      async () => this.request.put(`${this.baseUrl}/api/orders/cancel`, {
-        params: { 'api-version': API_VERSION },
-        headers: await this.headers({ 'x-requestid': requestId }),
-        data: { orderNumber },
-      }));
+    const response = await this.orderActionResponse('cancel', orderNumber, requestId);
     expectStatus(response, 200, `PUT /api/orders/cancel (order ${orderNumber})`);
   }
 
   /** Ships an order. `requestId` makes the call idempotent: the same id twice ships once. */
   async shipOrder(orderNumber: number, requestId: string = randomUUID()): Promise<void> {
-    const response = await this.send({ method: 'put', path: '/api/orders/ship' },
-      async () => this.request.put(`${this.baseUrl}/api/orders/ship`, {
-        params: { 'api-version': API_VERSION },
-        headers: await this.headers({ 'x-requestid': requestId }),
-        data: { orderNumber },
-      }));
+    const response = await this.orderActionResponse('ship', orderNumber, requestId);
     expectStatus(response, 200, `PUT /api/orders/ship (order ${orderNumber})`);
   }
 
@@ -167,13 +157,7 @@ export class OrderingApiService {
    * A refusal's undocumented 500 is returned, not thrown (see `UNDOCUMENTED_REFUSAL_STATUS`).
    */
   async cancelOrderStatus(orderNumber: number, requestId: string = randomUUID()): Promise<number> {
-    const response = await this.send({ method: 'put', path: '/api/orders/cancel' },
-      async () => this.request.put(`${this.baseUrl}/api/orders/cancel`, {
-        params: { 'api-version': API_VERSION },
-        headers: await this.headers({ 'x-requestid': requestId }),
-        data: { orderNumber },
-      }), { acceptUndocumentedRefusal: true });
-    return response.status();
+    return (await this.orderActionResponse('cancel', orderNumber, requestId, { acceptUndocumentedRefusal: true })).status();
   }
 
   /**
@@ -181,13 +165,7 @@ export class OrderingApiService {
    * A refusal's undocumented 500 is returned, not thrown (see `UNDOCUMENTED_REFUSAL_STATUS`).
    */
   async shipOrderStatus(orderNumber: number, requestId: string = randomUUID()): Promise<number> {
-    const response = await this.send({ method: 'put', path: '/api/orders/ship' },
-      async () => this.request.put(`${this.baseUrl}/api/orders/ship`, {
-        params: { 'api-version': API_VERSION },
-        headers: await this.headers({ 'x-requestid': requestId }),
-        data: { orderNumber },
-      }), { acceptUndocumentedRefusal: true });
-    return response.status();
+    return (await this.orderActionResponse('ship', orderNumber, requestId, { acceptUndocumentedRefusal: true })).status();
   }
 
   /**
@@ -195,24 +173,28 @@ export class OrderingApiService {
    * spec, which reports issue-2026-12-02-49503 while eShop answers refusals with a 500.
    */
   async cancelOrderCheckedStatus(orderNumber: number): Promise<number> {
-    const response = await this.send({ method: 'put', path: '/api/orders/cancel' },
-      async () => this.request.put(`${this.baseUrl}/api/orders/cancel`, {
-        params: { 'api-version': API_VERSION },
-        headers: await this.headers({ 'x-requestid': randomUUID() }),
-        data: { orderNumber },
-      }));
-    return response.status();
+    return (await this.orderActionResponse('cancel', orderNumber, randomUUID())).status();
   }
 
   /** Same as `cancelOrderCheckedStatus`, for shipping. */
   async shipOrderCheckedStatus(orderNumber: number): Promise<number> {
-    const response = await this.send({ method: 'put', path: '/api/orders/ship' },
-      async () => this.request.put(`${this.baseUrl}/api/orders/ship`, {
+    return (await this.orderActionResponse('ship', orderNumber, randomUUID())).status();
+  }
+
+  /** `PUT /api/orders/cancel` or `/ship` for one order; see `send` for `acceptUndocumentedRefusal`. */
+  private async orderActionResponse(
+    action: 'cancel' | 'ship',
+    orderNumber: number,
+    requestId: string,
+    options: { acceptUndocumentedRefusal?: boolean } = {},
+  ): Promise<APIResponse> {
+    const path = `/api/orders/${action}` as const;
+    return this.send({ method: 'put', path },
+      async () => this.request.put(`${this.baseUrl}${path}`, {
         params: { 'api-version': API_VERSION },
-        headers: await this.headers({ 'x-requestid': randomUUID() }),
+        headers: await this.headers({ 'x-requestid': requestId }),
         data: { orderNumber },
-      }));
-    return response.status();
+      }), options);
   }
 
   private async getCardTypesResponse(): Promise<APIResponse> {

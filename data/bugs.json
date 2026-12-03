@@ -65,7 +65,7 @@
     "status": "open",
     "module": "ordering",
     "found": "writing",
-    "expected": "A refused PUT /api/orders/cancel or /ship (unknown order, or one past cancelling or not yet paid) is answered with a status the OpenAPI document lists (it lists 200, 400, 401, 403)",
+    "expected": "A refused PUT /api/orders/cancel or /ship (unknown order, or one past cancelling or not yet paid) is answered with a status the OpenAPI document lists (it lists 200, 400, 401, 403), or the document lists the status eShop answers with",
     "actual": "500 problem details 'Cancel order failed to process.' / 'Ship order failed to process.'",
     "source": "src/Ordering.API/Apis/OrdersApi.cs:43-46,72-75"
   },
@@ -77,7 +77,7 @@
     "found": "writing",
     "expected": "An order the validator or the domain refuses (no items, empty address field, card number not 12-19 digits, expired card, security number not 3 characters, 0 or fewer units) is answered 400, as the OpenAPI document says",
     "actual": "200 with no body; no order is created, so the caller can't tell the order failed",
-    "source": "src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:333-336; src/Ordering.API/Apis/OrdersApi.cs:157-166"
+    "source": "src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:99-102; src/Ordering.API/Apis/OrdersApi.cs:157-166"
   },
   "issue-2026-12-03-23858": {
     "title": "GET /api/orders/{orderId} returns any user's order to any logged-in user",
@@ -97,7 +97,7 @@
     "found": "writing",
     "expected": "Another buyer's order is refused and keeps its status, as GET /api/orders returns only the caller's orders",
     "actual": "The order is cancelled",
-    "source": "src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:25; the caller is taken from the token elsewhere: src/Ordering.API/Apis/OrdersApi.cs:93-98 (GET /api/orders)"
+    "source": "src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:21; the caller is taken from the token elsewhere: src/Ordering.API/Apis/OrdersApi.cs:93-98 (GET /api/orders)"
   },
   "issue-2026-12-03-32108": {
     "title": "POST /api/orders places the order for the user named in the body, not the caller",
@@ -107,6 +107,6 @@
     "found": "writing",
     "expected": "The order is placed for the logged-in caller, whatever userId the body names",
     "actual": "The order belongs to the user the body names",
-    "source": "src/Ordering.API/Apis/OrdersApi.cs:141; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:132,140; the caller is taken from the token elsewhere: src/Ordering.API/Apis/OrdersApi.cs:93-98 (GET /api/orders)"
+    "source": "src/Ordering.API/Apis/OrdersApi.cs:141; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:32,40; the caller is taken from the token elsewhere: src/Ordering.API/Apis/OrdersApi.cs:93-98 (GET /api/orders)"
   }
 }

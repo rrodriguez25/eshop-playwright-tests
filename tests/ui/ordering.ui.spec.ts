@@ -282,11 +282,13 @@ test.describe('Order status over time', () => {
   // eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
   // then each stock-confirmed, stock-rejected and paid step takes 10 s on Ordering's one event
   // queue (`src/Ordering.API/Application/Commands/Set…OrderStatusCommandHandler.cs:22`), shared by
-  // every order in the pipeline. These tests' orders take 6 steps; run three times at once
-  // (`--repeat-each=3`), the last can wait 90 s + 18 × 10 s = 270 s. Other tests' orders stay out
-  // of the queue: they are cancelled while still submitted, when their user is cleaned up.
-  test.describe.configure({ timeout: 360_000 });
-  const STATUS_CHANGE_TIMEOUT = 300_000;
+  // every order in the pipeline. Two describes let orders run: this one (6 steps) and "orders eShop
+  // moves on" in `tests/api/ordering.api.spec.ts` (9 steps), which `pnpm test` runs at the same
+  // time. Both run three times at once (`--repeat-each=3`): 45 steps, so the last can wait
+  // 90 s + 45 × 10 s = 540 s. Other tests' orders stay out of the queue: they are cancelled while
+  // still submitted, when their user is cleaned up.
+  test.describe.configure({ timeout: 660_000 });
+  const STATUS_CHANGE_TIMEOUT = 570_000;
 
   test('Ordering - Order for items in stock becomes Paid by itself', claims('ORD-FX-STATUS-TO-PAID', 'ui'), async ({ ordersPage, testData }) => {
     const placed = await testData.orders.place();
