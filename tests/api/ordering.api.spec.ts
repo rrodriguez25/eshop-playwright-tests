@@ -390,6 +390,24 @@ test.describe('Ordering API, orders eShop moves on', () => {
       .toBe(8);
   });
 
+  // eShop's payment is a stub: PaymentProcessor fails every order's payment or none, from its
+  // `PaymentOptions:PaymentSucceeded` setting, and never sees the card
+  // (`src/PaymentProcessor/IntegrationEvents/EventHandling/OrderStatusChangedToStockConfirmedIntegrationEventHandler.cs:21-28`).
+  test.fixme('Ordering - Order whose payment fails is cancelled', claims('ORD-FX-PAYMENT-FAILED', 'api', {
+    annotation: {
+      type: 'fixme',
+      description: 'No way yet to fail one order\'s payment: PaymentSucceeded is a setting for all of eShop, and setting it ' +
+        'to false would fail every other test\'s order. Unskip once a test can fail its own order\'s payment.',
+    },
+  }), async ({ orderingApi, testData }) => {
+    const buyer = await testData.users.create();
+    const placed = await testData.orders.place({ buyer });
+
+    // Payment comes after the stock check; a failed payment cancels the order
+    // (`src/Ordering.API/Application/IntegrationEvents/EventHandling/OrderPaymentFailedIntegrationEventHandler.cs`).
+    await waitForOrderStatus(orderingApi.as(buyer), placed.orderNumber, ORDER_STATUS.cancelled, STATUS_CHANGE_TIMEOUT);
+  });
+
   test('Ordering - Order cancelled for lack of stock names the products without stock', claims('ORD-FX-STOCK-REJECTED-DESCRIPTION', 'api'), async ({ orderingApi, testData }) => {
     const buyer = await testData.users.create();
     const inStock = await testData.catalogItems.create({ availableStock: 10 });
