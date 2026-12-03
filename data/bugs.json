@@ -78,5 +78,35 @@
     "expected": "An order the validator or the domain refuses (no items, empty address field, card number not 12-19 digits, expired card, security number not 3 characters, 0 or fewer units) is answered 400, as the OpenAPI document says",
     "actual": "200 with no body; no order is created, so the caller can't tell the order failed",
     "source": "src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:333-336; src/Ordering.API/Apis/OrdersApi.cs:157-166"
+  },
+  "issue-2026-12-03-23858": {
+    "title": "GET /api/orders/{orderId} returns any user's order to any logged-in user",
+    "priority": "high",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "Another buyer's order is refused (403, documented) or hidden (404)",
+    "actual": "200 with the order, its address and lines",
+    "source": "src/Ordering.API/Apis/OrdersApi.cs:80-91; src/Ordering.API/Application/Queries/OrderQueries.cs:6-10"
+  },
+  "issue-2026-12-03-24653": {
+    "title": "PUT /api/orders/cancel lets any logged-in user cancel another user's order",
+    "priority": "high",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "Another buyer's order is refused and keeps its status",
+    "actual": "The order is cancelled",
+    "source": "src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:25"
+  },
+  "issue-2026-12-03-32108": {
+    "title": "POST /api/orders places the order for the user named in the body, not the caller",
+    "priority": "high",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "The order is placed for the logged-in caller, whatever userId the body names",
+    "actual": "The order belongs to the user the body names",
+    "source": "src/Ordering.API/Apis/OrdersApi.cs:141; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:132,140"
   }
 }

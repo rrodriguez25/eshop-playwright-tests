@@ -284,6 +284,54 @@ test.describe('Ordering API, one order', () => {
   });
 });
 
+test.describe("Ordering API, another buyer's order", () => {
+  // Every test reads its order within eShop's one-minute grace period, before it moves on by itself.
+
+  test("Ordering - GET /api/orders/{orderId} refuses another buyer's order", claims('ORD-AUTHZ-DETAIL-OWN', 'api'), async ({ orderingApi, testData }) => {
+    const owner = await testData.users.create();
+    const other = await testData.users.create();
+    const placed = await testData.orders.place({ buyer: owner });
+
+    const status = await orderingApi.as(other).getOrderStatus(placed.orderNumber);
+
+    // GET /api/orders/{orderId} returns any user's order to any logged-in user
+    await knownBug('issue-2026-12-03-23858', async () => {
+      expect([403, 404], 'forbidden, or hidden as not found').toContain(status);
+    });
+  });
+
+  test("Ordering - PUT /api/orders/cancel by another buyer leaves the order Submitted", claims('ORD-AUTHZ-CANCEL-OWN', 'api'), async ({ orderingApi, testData }) => {
+    const owner = await testData.users.create();
+    const other = await testData.users.create();
+    const placed = await testData.orders.place({ buyer: owner });
+
+    // The row is about the order's status, whatever the call answers.
+    await orderingApi.as(other).cancelOrderStatus(placed.orderNumber);
+
+    const { status } = await orderingApi.as(owner).getOrder(placed.orderNumber);
+    // PUT /api/orders/cancel lets any logged-in user cancel another user's order
+    await knownBug('issue-2026-12-03-24653', async () => {
+      expect(status).toBe(ORDER_STATUS.submitted);
+    });
+  });
+
+  test('Ordering - POST /api/orders naming another user places the order for the caller', claims('ORD-AUTHZ-CREATE-OWN', 'api'), async ({ orderingApi, testData }) => {
+    const caller = await testData.users.create();
+    const named = await testData.users.create();
+    const item = await testData.catalogItems.create();
+
+    await orderingApi.as(caller).createOrder(orderRequest(named, [{ item, quantity: 1 }]), randomUUID());
+
+    const namedOrders = await orderingApi.as(named).getOrders();
+    const callerOrders = await orderingApi.as(caller).getOrders();
+    // POST /api/orders places the order for the user named in the body, not the caller
+    await knownBug('issue-2026-12-03-32108', async () => {
+      expect(namedOrders, 'no order for the user the body names').toEqual([]);
+      expect(callerOrders, 'one order for the caller').toHaveLength(1);
+    });
+  });
+});
+
 /** A change to a valid order that makes the Ordering API refuse it, and what it is called in titles. */
 type InvalidOrder = { what: string; change: (order: CreateOrderRequest) => CreateOrderRequest };
 
