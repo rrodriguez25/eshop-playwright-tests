@@ -11,7 +11,7 @@ import { createCatalogItem, type CreatedCatalogItem } from '../helpers/api/catal
 import { placeOrder, type PlacedOrder } from '../helpers/api/ordering';
 import type { NewCatalogItem } from '../api/catalog-api-service';
 import { staticCredentials, type StaticUserKey } from '../helpers/setup/static-users';
-import { createTestUser, deleteTestUser, type TestUser } from '../helpers/setup/test-users';
+import { cancelSubmittedOrders, createTestUser, deleteTestUser, type Address, type TestUser } from '../helpers/setup/test-users';
 import { CartPage } from '../pages/cart-page';
 import { CheckoutPage } from '../pages/checkout-page';
 import { HomePage } from '../pages/home-page';
@@ -70,7 +70,8 @@ type UserFixtures = {
    * Who the browser is logged in as when the test starts. None by default.
    * - A static user: `test.use({ user: 'alice' })`, for tests that only need someone logged in.
    * - `'new'`: a user created for this test and deleted after it, for tests that change the
-   *   basket, orders or profile. Needs the database settings in `.env`.
+   *   basket, orders or profile. Their orders still "submitted" are cancelled first, including
+   *   ones placed through the web app. Needs the database settings in `.env`.
    */
   user: StaticUserKey | 'new' | undefined;
   /** Username and password of the user `user` logged the browser in as. Throws when no one is. */
@@ -113,17 +114,20 @@ type TestData = {
    *
    * Nothing is deleted after the test: eShop can't delete orders. Every buyer is a user the test
    * owns and deletes, so the orders stay in orderingdb under a deleted user no other test sees.
+   * Before the buyer is deleted, their orders still "submitted" are cancelled, so they never load
+   * eShop's ordering pipeline (see `cancelSubmittedOrders`).
    */
   orders: {
     place(options?: { buyer?: TestUser; lines?: OrderLineSpec[] }): Promise<PlacedOrder>;
   };
   /**
    * More users for this test, in any project: no browser needed. Every user it creates is
-   * deleted after the test. Needs the database settings in `.env`.
+   * deleted after the test, their orders still "submitted" cancelled first. Needs the database
+   * settings in `.env`.
    */
   users: {
-    /** Creates a user, not logged in. */
-    create(): Promise<TestUser>;
+    /** Creates a user, not logged in, with the default profile address or the fields given. */
+    create(address?: Partial<Address>): Promise<TestUser>;
   };
 };
 
@@ -154,6 +158,21 @@ function credentialsFor(who: Credentials | StaticUserKey | undefined, user: Stat
   if (user !== 'new') return staticCredentials(user);
   if (!newUser) throw new Error("user is 'new' but no user was created");
   return newUser;
+}
+
+/**
+ * Cleans up a user the test created: cancels their orders still "submitted" (see
+ * `cancelSubmittedOrders`), then deletes them. Deletes the user even when cancelling fails, then
+ * reports every failure.
+ */
+async function removeTestUser(db: DbClient, ordering: OrderingApiService, identity: IdentityClient, user: TestUser): Promise<void> {
+  // The token is only fetched when there is an order to cancel.
+  const asUser = ordering.withToken(() => identity.requestAccessToken(user, TOKEN_CLIENTS.ordering));
+  const errors: unknown[] = [];
+  // Cancelling logs the user in, so it comes first.
+  await cancelSubmittedOrders(db.ordering, asUser, user).catch((error: unknown) => errors.push(error));
+  await deleteTestUser(db.identity, user).catch((error: unknown) => errors.push(error));
+  if (errors.length > 0) throw new AggregateError(errors, `${user.username} not fully cleaned up`);
 }
 
 export const test = base.extend<
@@ -201,7 +220,7 @@ export const test = base.extend<
   storageState: async ({ user, _sessions, storageState }, use) => {
     await use(user === undefined || user === 'new' ? storageState : await _sessions.sessionFile(user, staticCredentials(user)));
   },
-  _newUser: [async ({ user, db }, use) => {
+  _newUser: [async ({ user, db, _orderingApi, identity }, use) => {
     if (user !== 'new') {
       await use(undefined);
       return;
@@ -210,7 +229,7 @@ export const test = base.extend<
     try {
       await use(newUser);
     } finally {
-      await deleteTestUser(db.identity, newUser);
+      await removeTestUser(db, _orderingApi, identity, newUser);
     }
   }, { box: true }],
   // A new user exists for one test, so there is no saved session to start from: they are logged
@@ -298,19 +317,19 @@ export const test = base.extend<
       },
     });
   }, { box: true }],
-  _users: [async ({ db }, use) => {
+  _users: [async ({ db, _orderingApi, identity }, use) => {
     const created: TestUser[] = [];
     try {
       await use({
-        create: async () => {
-          const user = await createTestUser(db.identity);
+        create: async (address = {}) => {
+          const user = await createTestUser(db.identity, address);
           created.push(user);
           return user;
         },
       });
     } finally {
-      // Delete every user even when one fails, then report all the failures.
-      const results = await Promise.allSettled(created.map(user => deleteTestUser(db.identity, user)));
+      // Clean up every user even when one fails, then report all the failures.
+      const results = await Promise.allSettled(created.map(user => removeTestUser(db, _orderingApi, identity, user)));
       const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
       if (errors.length > 0) throw new AggregateError(errors, `testData.users: ${errors.length} test user(s) not deleted`);
     }

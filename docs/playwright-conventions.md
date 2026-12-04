@@ -127,6 +127,10 @@ Use the first option that works:
 - eShop finishes some work in the background: orders move between services through RabbitMQ, so
   their database rows and statuses appear after the request returns. Poll for those outcomes with
   `expect.poll` or `expect(...).toPass()` and an explicit timeout.
+- One exception to the no-fixed-wait rule: an outcome that must *not* happen is watched for a
+  stated window with `expectToStay()` (`helpers/retry-helper.ts`), and a comment says where the
+  window's length comes from. Never use it to wait for something to happen. Why: a check made at
+  once passes before the effect could appear, so it proves nothing.
 - Assert the outcome a user or caller observes, not intermediate steps.
 - Add a message to an assertion when the failure wouldn't be obvious.
 - Checks reused across specs live in page objects as `verify<Something>()` methods; the spec
@@ -229,20 +233,9 @@ export class CheckoutPage extends BasePage {
 - Types and OpenAPI documents come from `api/generated/`. Never hand-edit generated files; run
   `pnpm generate:api-types`, which saves eShop's OpenAPI documents and generates the types from
   them. Why: hand edits are lost on regeneration and hide contract drift the tests should catch.
-- Every response is validated against the OpenAPI document of the API version called, inside the
-  service and before anything reads it (`ContractValidator` in `api/contract.ts`). A mismatch
-  throws a `ContractError`, so every API call in every test is also a contract check. The one
-  exception is an endpoint outside the API's document, such as the `/health` check .NET Aspire
-  adds to every service; its method says so in its comment.
-- The validator tightens ASP.NET's loose documents: non-nullable properties are required, and
-  numbers must be JSON numbers. Why: eShop's generated schemas mark almost nothing required and
-  allow numeric strings, so validating against them as-is would pass broken responses.
-- One allowance: an error response the contract documents without a body may carry a well-formed
-  `application/problem+json` body (RFC 9457) whose `status` matches. Why: ASP.NET adds that body
-  on its own and its generated documents leave it out; it is a documentation gap, not a bug.
-- Explicit contract specs live next to the API specs as `tests/api/<api>-contract.api.spec.ts`,
-  tagged `@contract` (`pnpm test:contract`). They cover each endpoint's documented success and
-  error responses.
+- Every response is validated against the API's contract inside the service, before anything
+  reads it. The rules, the contract specs and the few exceptions are in
+  [`api-contract-testing.md`](api-contract-testing.md).
 - Required plumbing such as `api-version` is added inside the service, never by the caller.
 - Methods that return data throw on an unexpected status, with method, path and status in the
   message (`GET /api/catalog/items/7 -> 404`).
@@ -335,6 +328,10 @@ export class CheckoutPage extends BasePage {
   eShop's configuration, which the suite never copies.
 - Orders a test needs to start with come from `testData.orders.place()`, for a buyer the test owns. eShop
   can't delete orders, so they stay under the deleted buyer; never place one for a static user.
+- Cleanup also stops background work a test's data would leave queued in eShop, where eShop
+  allows it (a test user's orders that haven't started processing are cancelled). Why: work left
+  on a shared queue delays every test waiting behind it. A test that needs that work to run lets
+  it run, and its timeout covers the work it starts.
 - A test that must not be logged in leaves `user` unset. In a `describe` that sets it, give those
   tests a `describe` of their own.
 - Every user, static or test-owned, logs in with `USER_PASSWORD`. Why: a person can sign in as

@@ -1,4 +1,5 @@
 import { expect, test } from '../../fixtures/test';
+import { cancelSubmittedOrders } from '../../helpers/setup/test-users';
 
 // Proves `testData.orders` and the user-bound `orderingApi` fixture, not eShop's ordering rows:
 // those are claimed by the ordering specs.
@@ -33,6 +34,18 @@ test.describe('Test orders', () => {
 
       expect(order.lines).toEqual([{ item, quantity: 4 }]);
       expect(order.total, '4 × 4.50').toBe(18);
+    });
+
+    // What the test users' teardown runs before deleting a buyer.
+    test('Test orders - Cleaning up a buyer cancels their orders still submitted, and only theirs', async ({ testData, orderingApi, db }) => {
+      const buyer = await testData.users.create();
+      const buyers = await testData.orders.place({ buyer });
+      const loggedInUsers = await testData.orders.place();
+
+      await cancelSubmittedOrders(db.ordering, orderingApi.as(buyer), buyer);
+
+      expect((await orderingApi.as(buyer).getOrder(buyers.orderNumber)).status).toBe('Cancelled');
+      expect((await orderingApi.getOrder(loggedInUsers.orderNumber)).status).toBe('Submitted');
     });
   });
 

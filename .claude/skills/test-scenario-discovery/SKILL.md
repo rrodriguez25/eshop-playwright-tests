@@ -60,6 +60,11 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    requirement, write the row as the **correct** behaviour, and start its `sourceNote` with
    "Suspected eShop bug." followed by the evidence and what was seen. Never run `pnpm bugs:add`
    or edit `data/bugs.json`; the test writer logs it once a test fails.
+   - The requirement must rest on behaviour eShop enforces somewhere: the same check on a
+     sibling call, a validator, a policy, a role. A code comment, a name or a status the API
+     document lists on every endpoint states intent, not a requirement; when that is all there is,
+     leave the row out and list it in the report as a question. Why: a row with no requirement
+     behind it turns working code into a logged bug.
    - Check a suspect live only when it's cheap and needs no shared state: read-only states in
      the Playwright MCP browser; anything that changes data through a throwaway spec
      (`tests/ui/zz-mining-probe.spec.ts`) using `test.use({ user: 'new' })` and the API fixtures, which prints what

@@ -1,8 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { CreateOrderRequest, OrderingApiService } from '../../api/ordering-api-service';
 import type { TestUser } from '../setup/test-users';
 import type { CreatedCatalogItem } from './catalog';
+
+/**
+ * The number of the user's one order, for a test that placed it through the web app, which shows
+ * no order number when placing. Throws unless the user has exactly one order.
+ */
+export async function onlyOrderNumber(ordering: OrderingApiService): Promise<number> {
+  const orders = await ordering.getOrders();
+  const [order] = orders;
+  if (orders.length !== 1 || !order) {
+    throw new Error(`onlyOrderNumber: expected the user to have one order, found ${orders.length}`);
+  }
+  return Number(order.orderNumber);
+}
 
 export interface OrderedLine {
   item: CreatedCatalogItem;
@@ -69,7 +82,30 @@ export async function placeOrder(
   });
 }
 
-function orderRequest(buyer: TestUser, lines: OrderedLine[]): CreateOrderRequest {
+/**
+ * Waits until the order reaches `status`, read through `ordering` (called as the order's buyer),
+ * checking every 5 s. eShop moves an order on by itself, through a one-minute grace period and
+ * then 10-second steps on one queue shared by every order (see `placeOrder`), so `timeout` must
+ * cover the orders ahead of it.
+ */
+export async function waitForOrderStatus(ordering: OrderingApiService, orderNumber: number, status: string, timeout: number): Promise<void> {
+  await test.step(`Wait for order ${orderNumber} to be ${status}`, async () => {
+    await expect.poll(async () => (await ordering.getOrder(orderNumber)).status, {
+      message: `order ${orderNumber} should become ${status}`,
+      timeout,
+      intervals: [5_000],
+    }).toBe(status);
+  });
+}
+
+/** Who an order is for: the user's id, name and shipping address. */
+export type OrderBuyer = Pick<TestUser, 'id' | 'username' | 'street' | 'city' | 'state' | 'zipCode' | 'country'>;
+
+/**
+ * The body of `POST /api/orders` for `buyer`, built as the web app's checkout builds it
+ * (`src/WebApp/Services/BasketState.cs:78-109`): eShop's test card, expiring a year from now.
+ */
+export function orderRequest(buyer: OrderBuyer, lines: OrderedLine[]): CreateOrderRequest {
   const cardExpiration = new Date();
   cardExpiration.setFullYear(cardExpiration.getFullYear() + 1);
   return {

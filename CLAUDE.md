@@ -47,6 +47,9 @@ read it before changing anything.
   generated from eShop, plus a hand-kept supplement), and the code behind the check and report.
   Tests name the rows they check with `claims()` from `fixtures/test`. Rules:
   `docs/scenario-catalog.md`.
+- `tests/api/<api>-contract.api.spec.ts` (`@contract`, `pnpm test:contract`): how every API
+  response is checked against eShop's OpenAPI documents, and the few exceptions. Rules:
+  `docs/api-contract-testing.md`; read it before changing an API service or its contract spec.
 
 ## Conventions
 

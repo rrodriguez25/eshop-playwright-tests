@@ -560,9 +560,9 @@
       "endpoints": ["PUT /api/orders/ship"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. Shipping is what an 'administrator executes' (src/Ordering.API/Application/Commands/ShipOrderCommandHandler.cs:17-20) and OpenAPI documents 403, but the endpoint needs only a logged-in user (src/Ordering.API/Program.cs:22) and checks no role. eShop's seeded users (alice, bob) are both customers. Not checked live (no bearer token).",
-      "status": "active",
-      "lastUpdated": "2026-11-30"
+      "sourceNote": "Retired 2026-12-03: eShop has no roles. identitydb's AspNetRoles and AspNetUserRoles are empty and no code assigns or checks one, so every user is a customer and shipping needs only a login (src/Ordering.API/Program.cs:22). The row rested on a handler comment (src/Ordering.API/Application/Commands/ShipOrderCommandHandler.cs:13-16) and a 403 the OpenAPI document lists on every Ordering endpoint.",
+      "status": "retired",
+      "lastUpdated": "2026-12-03"
     },
     {
       "id": "ORD-AUTHZ-CREATE-OWN",

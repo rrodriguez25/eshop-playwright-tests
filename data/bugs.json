@@ -38,5 +38,75 @@
     "expected": "Pages, the cart included, still load for that user",
     "actual": "Every page, / and /cart included, returns 200 and never renders",
     "source": "src/WebApp/Services/BasketState.cs:138"
+  },
+  "issue-2026-12-01-55068": {
+    "title": "Double-clicking Place order creates two orders",
+    "priority": "medium",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "Clicking Place order twice in quick succession creates one order (the checkout form makes a RequestId for idempotency)",
+    "actual": "Two orders are created: the browser aborts the first enhanced-form post, but the server still processes it; the second order appears about 2 s after the orders page opens",
+    "source": "src/WebApp/Components/Pages/Checkout/Checkout.razor:94; src/WebApp/Services/BasketState.cs:80-83"
+  },
+  "issue-2026-12-02-11995": {
+    "title": "Open orders page doesn't show Cancelled when stock is short",
+    "priority": "low",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "An open orders page shows Cancelled without a reload when an order is cancelled for lack of stock, as it does for every other status change",
+    "actual": "The order is cancelled in orderingdb, but the open page keeps showing AwaitingValidation until reloaded: no OrderStatusChangedToCancelled integration event is published",
+    "source": "src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:155-168 (no AddDomainEvent, unlike lines 103-152)"
+  },
+  "issue-2026-12-02-49503": {
+    "title": "Ordering API refuses a cancel or ship with an undocumented 500",
+    "priority": "low",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "A refused PUT /api/orders/cancel or /ship (unknown order, or one past cancelling or not yet paid) is answered with a status the OpenAPI document lists (it lists 200, 400, 401, 403), or the document lists the status eShop answers with",
+    "actual": "500 problem details 'Cancel order failed to process.' / 'Ship order failed to process.'",
+    "source": "src/Ordering.API/Apis/OrdersApi.cs:43-46,72-75"
+  },
+  "issue-2026-12-02-05007": {
+    "title": "POST /api/orders answers 200 to an invalid order it refuses",
+    "priority": "medium",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "An order the validator or the domain refuses (no items, empty address field, card number not 12-19 digits, expired card, security number not 3 characters, 0 or fewer units) is answered 400, as the OpenAPI document says",
+    "actual": "200 with no body; no order is created, so the caller can't tell the order failed",
+    "source": "src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:99-102; src/Ordering.API/Apis/OrdersApi.cs:157-166"
+  },
+  "issue-2026-12-03-23858": {
+    "title": "GET /api/orders/{orderId} returns any user's order to any logged-in user",
+    "priority": "high",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "Another buyer's order is not returned (refused or not found), as GET /api/orders returns only the caller's orders",
+    "actual": "200 with the order, its address and lines",
+    "source": "src/Ordering.API/Apis/OrdersApi.cs:80-91; src/Ordering.API/Application/Queries/OrderQueries.cs:6-10; the caller is taken from the token elsewhere: src/Ordering.API/Apis/OrdersApi.cs:93-98 (GET /api/orders)"
+  },
+  "issue-2026-12-03-24653": {
+    "title": "PUT /api/orders/cancel lets any logged-in user cancel another user's order",
+    "priority": "high",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "Another buyer's order is refused and keeps its status, as GET /api/orders returns only the caller's orders",
+    "actual": "The order is cancelled",
+    "source": "src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:21; the caller is taken from the token elsewhere: src/Ordering.API/Apis/OrdersApi.cs:93-98 (GET /api/orders)"
+  },
+  "issue-2026-12-03-32108": {
+    "title": "POST /api/orders places the order for the user named in the body, not the caller",
+    "priority": "high",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "The order is placed for the logged-in caller, whatever userId the body names",
+    "actual": "The order belongs to the user the body names",
+    "source": "src/Ordering.API/Apis/OrdersApi.cs:141; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:32,40; the caller is taken from the token elsewhere: src/Ordering.API/Apis/OrdersApi.cs:93-98 (GET /api/orders)"
   }
 }
