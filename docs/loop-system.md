@@ -1,0 +1,173 @@
+# Loop System
+
+How the suite's work is run unattended: bash scripts start headless Claude sessions, one per
+step, each running as a dedicated agent that has one role and only the tools that role needs.
+The scripts handle the control flow: the order of steps, the review rounds, the limits, git, and
+pull requests. The agents do the work the skills describe.
+
+Status: **design, for approval.** Nothing here is built yet. Loop B is documented for later and
+won't be built in the first pass.
+
+## Why scripts, not an orchestrating skill
+
+An earlier plan had a `playwright-suite` skill that would have looped the writer and the reviewer until a batch passed, then pushed it. That is fixed control flow. A
+script runs it the same way every time; a skill would be a model following instructions it can
+drift from. So the scripts orchestrate, and the agents never push or open pull requests.
+
+## Pieces
+
+| Piece | Where | Does |
+| --- | --- | --- |
+| Entry script | `loop/loop.sh` | The one command a person runs: `loop/loop.sh <mode> <module>` |
+| Library | `loop/lib/*.sh` | `preflight.sh` (checks before a run), `run-agent.sh` (one headless call), `git.sh` (worktree, branch, push, pull request), `report.sh` (the run's summary) |
+| Prompts | `loop/prompts/<mode>-<agent>.md` | The task each call gives its agent, with placeholders the script fills (`{{module}}`, `{{findings}}`) |
+| Schemas | `loop/schemas/*.json` | The JSON each agent returns (`--json-schema`), so the script branches on data, not prose |
+| Agents | `.claude/agents/<name>.md` | One per role: which skills it preloads, which tools it has, its model and its turn limit |
+| Run record | `.loop/runs/<date>-<mode>-<module>/` (gitignored) | Every call's prompt, JSON result and session id, the reviewer's findings, the cost per step, `summary.md` |
+
+## Agents
+
+| Agent | Preloads | May | Model |
+| --- | --- | --- | --- |
+| `scenario-miner` | `test-scenario-discovery` | Read the repo and eShop's source, drive the browser (Playwright MCP), edit `test-tooling/scenarios/`, run `pnpm check:scenarios` and `scenarios:report`, commit | Opus |
+| `test-writer` | `test-writer`, `test-data-seeder`, `mapping-page-objects` | Edit `tests/`, `pages/`, `fixtures/`, `helpers/`, `api/`, `data/bugs.json` (through `pnpm bugs:add`); run `pnpm` checks and Playwright; commit | Opus |
+| `test-reviewer` | `test-reviewer` | Read, run `pnpm` checks and Playwright, read git history. No edits, no commits | Opus |
+
+- The seeder and the mapper aren't separate agents. A test's data or page-object needs show up
+  while the test is being written, so the writer handles them in the same session.
+- Every agent is denied `git push`, `gh` and anything that changes a remote, in its definition
+  (`disallowedTools`) and by a `PreToolUse` hook (see [Safety](#safety)).
+- The reviewer starts fresh on every call and never sees the writer's session, so its review
+  isn't anchored on how the change was written.
+
+## Loop A
+
+`loop/loop.sh mine <module>`, `loop/loop.sh harvest <module>` or `loop/loop.sh write <module>`.
+
+Every run starts the same way:
+1. `preflight.sh`: eShop answers on its URLs; `.env` exists; `gh` is logged in; the main checkout
+   is clean and up to date with `origin/main`.
+2. `git.sh` creates a worktree and a branch from `origin/main` for the run
+   (`loop/<mode>-<module>-<date>`), installs dependencies there, and copies the local `.env` into
+   it. The `.env` stays local: it is gitignored and never leaves the machine.
+
+### Mine: discover scenarios
+
+1. `scenario-miner` mines the module from eShop's source and the running app into new catalog
+   rows, starting from what `pnpm scenarios:report <module>` says no row names yet.
+2. The script runs `pnpm check:scenarios` itself. If it reports errors, the miner's session is
+   resumed with them, once.
+3. The script pushes the branch and opens a pull request whose description is the miner's
+   report.
+
+**Merging that pull request approves the rows.** That is the human checkpoint: Write only uses
+rows already on `main`.
+
+### Mine: harvest scenarios
+
+The same steps, but the miner starts from tests that already exist and claim no row. For each
+one, it finds the eShop source the test relies on and writes a row the test proves, then adds
+the matching `claims()` to the test. Harvest is the only mode where the miner may edit a spec,
+and only to add `claims()`.
+
+`test-scenario-discovery` has no harvest procedure yet. It will be added from a real harvest
+run, as every skill is.
+
+### Write: tests for approved rows
+
+```
+scenarios:report ─► writer: next batch ─► reviewer ─┬─ pass ─────────► push batch, open/update PR ─► next batch
+                                       ▲            ├─ changes-needed ─► writer (same session) + findings ─┘ (max 3 rounds)
+                                       │            └─ needs-human ────► stop, summary
+                                       └───────────────────────────────── until no row is missing, or no progress
+```
+
+1. The script reads `pnpm scenarios:report <module>`. If no row is missing, it stops.
+2. `test-writer` writes the next batch of missing rows, following its skill (batches by the data
+   they need), and commits. It returns the batch's rows, the commits and the checks it ran.
+3. `test-reviewer` reviews the batch's commits and runs them. It returns a verdict:
+   - `pass`: the script pushes the branch and opens the module's pull request, or updates it.
+     Then it goes back to step 1.
+   - `changes-needed`: the script resumes the writer's session (`--resume`) with the findings.
+     Then the reviewer runs again, fresh. After 3 rounds without a pass, the run stops for a
+     person.
+   - `needs-human`: the run stops. Examples are a row that seems wrong, or a requirement eShop
+     doesn't enforce.
+4. If a batch claims no new row, the run stops, so it can't loop forever.
+
+The pull request still needs a person's review and merge. The loop never merges.
+
+## The agent call
+
+`run-agent.sh` makes every call the same way:
+
+```bash
+timeout 45m claude -p "$prompt" \
+  --agent "$agent" \
+  --session-id "$session_id" \
+  --output-format json --json-schema "loop/schemas/$schema.json" \
+  --permission-mode dontAsk --permission-prompts none \
+  --max-turns "$max_turns" --max-budget-usd 5 \
+  > "$run_dir/$step.json"
+```
+
+It stores the result, then classifies it:
+
+| Result | Means |
+| --- | --- |
+| Exit code 0, `subtype` is `success`, `structured_output` is present | ok: the script reads the agent's answer from `structured_output` |
+| `subtype` is `error_max_turns` or `error_max_budget_usd`, or the exit code is 124 (the timeout) | Limit hit: stop for a person |
+| `permission_denials` isn't empty | The agent needed a tool it isn't allowed: stop for a person, who decides whether to widen the agent |
+| Any other non-zero exit code or error | Failed: stop, keep the record |
+
+The script never branches on particular exit codes beyond 0 and 124. The key names above come
+from the Agent SDK's documentation; they are checked against the CLI's own output before the
+scripts are written.
+
+## Safety
+
+The scripts run on native Windows (Git Bash). Claude Code has no command sandbox there, so
+these are the controls:
+
+- **Explicit permissions.** `dontAsk` mode: an agent can use only the tools its definition lists,
+  and anything else is refused, not prompted. `bypassPermissions` is never used.
+- **No pushes from agents.** Each agent's `disallowedTools` lists `git push`, `gh` and
+  `git remote`. A `PreToolUse` hook in the project settings also refuses those commands for any
+  session the loop starts. Only `git.sh` pushes.
+- **Limits.** Each call has a turn limit, a cost cap of about $5 and a 45-minute timeout. A Write
+  batch gets at most 3 review rounds. The cost cap is Claude Code's own estimate and can overshoot
+  slightly. The run record lists the cost of each step, so the limits can be tuned.
+- **Isolation.** Each run works in its own worktree and branch from `origin/main`. Nothing it
+  does touches the main checkout or another run.
+- **No `--bare`.** It would skip the hooks, the skills and `CLAUDE.md`.
+
+## Loop B: failure triage (planned)
+
+Not built in the first pass; documented so the first pass doesn't rule it out.
+
+Loop B takes test failures, from a local run or from the CI pipeline that runs the regression
+suite, and decides which kind each one is:
+
+| Finding | Loop B does |
+| --- | --- |
+| **Test issue:** eShop changed, and the test no longer matches it | Updates the test and its catalog row, through the writer and the miner, with a review, as a pull request |
+| **eShop bug** | Confirms it's real (reproduces it, reads eShop's source), registers it in `data/bugs.json` with `pnpm bugs:add`, wraps the step in `knownBug`, and writes the bug up for a person to log in the development team's tracker (Jira or similar) |
+| **Suspected environment issue** | Reports what is probably wrong (eShop not running, a database or broker down, an expired session, a missing `.env` value), checked against the setup documentation (`README.md`, `.env.example`) |
+
+It needs:
+- Access to the test history: past runs' results and which tests failed when, so it can tell a
+  new failure from a flaky or long-standing one.
+- Read access to the CI pipeline: runs, logs and artifacts.
+
+Its agent, its tools and how it reaches CI are decided when it's built.
+
+## Build order
+
+1. Probe the CLI's JSON output (`claude -p "hi" --output-format json`) to confirm the result's
+   key names.
+2. The three agent definitions, the push-blocking hook, and the skills' "only `playwright-suite`
+   pushes" lines rewritten as "the loop script pushes".
+3. `run-agent.sh` and `preflight.sh`, tried on one reviewer call against an existing commit.
+4. Write mode end to end on one module with missing rows.
+5. Mine mode; then Harvest, with its procedure added to `test-scenario-discovery` from that run.
+6. Update [`ai-workflow.md`](ai-workflow.md)'s "Where things stand".
