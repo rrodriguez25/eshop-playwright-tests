@@ -175,7 +175,7 @@
       "endpoints": [],
       "kind": "edge",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. The checkout form makes a RequestId for idempotency (src/WebApp/Components/Pages/Checkout/Checkout.razor:94) and the API ignores a repeated one (src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:275-279), but the form has no field for it, so each post binds an empty id and src/WebApp/Services/BasketState.cs:80-83 makes a new one. Two posts that both pass the empty-bag check (Checkout.razor:122) would make two orders. Not checked live: it is a timing race.",
+      "sourceNote": "Suspected eShop bug. The checkout form makes a RequestId for idempotency (src/WebApp/Components/Pages/Checkout/Checkout.razor:94) and the API ignores a repeated one (src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:41-45), but the form has no field for it, so each post binds an empty id and src/WebApp/Services/BasketState.cs:80-83 makes a new one. Two posts that both pass the empty-bag check (Checkout.razor:122) would make two orders. Not checked live: it is a timing race.",
       "status": "active",
       "lastUpdated": "2026-11-27"
     },
@@ -186,7 +186,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "happy",
       "source": "business-rule",
-      "sourceNote": "Retired 2026-11-30: merged into ORD-WRITE-PLACE-ORDER-SUBMITTED, which now lists POST /api/orders (checkout places the order through that endpoint). src/Ordering.API/Apis/OrdersApi.cs:118-168; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:129-152; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'AddNewOrder' (status only)",
+      "sourceNote": "Retired 2026-11-30: merged into ORD-WRITE-PLACE-ORDER-SUBMITTED, which now lists POST /api/orders (checkout places the order through that endpoint). src/Ordering.API/Apis/OrdersApi.cs:118-168; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:29-52; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'AddNewOrder' (status only)",
       "status": "retired",
       "lastUpdated": "2026-11-30"
     },
@@ -208,7 +208,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "edge",
       "source": "business-rule",
-      "sourceNote": "src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:275-279; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:167-170; eShop test tests/Ordering.UnitTests/Application/IdentifiedCommandHandlerTest.cs 'Handler_sends_no_command_when_order_already_exists'",
+      "sourceNote": "src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:41-45; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:67-70; eShop test tests/Ordering.UnitTests/Application/IdentifiedCommandHandlerTest.cs 'Handler_sends_no_command_when_order_already_exists'",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -307,7 +307,7 @@
       "endpoints": ["PUT /api/orders/cancel"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:25-29; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'CancelNonExistentOrderFails' pins 500, which the OpenAPI document doesn't list (200, 400, 401, 403)",
+      "sourceNote": "src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:21-25; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'CancelNonExistentOrderFails' pins 500, which the OpenAPI document doesn't list (200, 400, 401, 403)",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -318,7 +318,7 @@
       "endpoints": ["PUT /api/orders/ship"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "src/Ordering.API/Application/Commands/ShipOrderCommandHandler.cs:25-29; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'ShipNonExistentOrderFails' pins 500, which the OpenAPI document doesn't list (200, 400, 401, 403)",
+      "sourceNote": "src/Ordering.API/Application/Commands/ShipOrderCommandHandler.cs:21-25; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'ShipNonExistentOrderFails' pins 500, which the OpenAPI document doesn't list (200, 400, 401, 403)",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -362,7 +362,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:14 refuses an order with no items and OpenAPI documents 400, but the validation exception is swallowed (src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:333-336 returns false) and src/Ordering.API/Apis/OrdersApi.cs:157-166 returns 200 whatever the result. eShop's own test 'AddNewOrder' (tests/Ordering.FunctionalTests/OrderingApiTests.cs:136-160) posts an order the validator refuses (no address, expired card, 10-character security number) and expects 200. Not checked live: the Ordering API needs a bearer token, and this suite has no way to get one (api/ordering-api-service.ts).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:16 refuses an order with no items and OpenAPI documents 400, but the validation exception is swallowed (src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:99-102 returns false) and src/Ordering.API/Apis/OrdersApi.cs:157-166 returns 200 whatever the result. eShop's own test 'AddNewOrder' (tests/Ordering.FunctionalTests/OrderingApiTests.cs:136-160) posts an order the validator refuses (no address, expired card, 10-character security number) and expects 200. Not checked live: the Ordering API needs a bearer token, and this suite has no way to get one (api/ordering-api-service.ts).",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -373,7 +373,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:7-11; same swallowed refusal and 200 as ORD-VAL-CREATE-NO-ITEMS (IdentifiedCommandHandler.cs:333-336, OrdersApi.cs:166). Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:6-10; same swallowed refusal and 200 as ORD-VAL-CREATE-NO-ITEMS (IdentifiedCommandHandler.cs:99-102, OrdersApi.cs:166). Not checked live (no bearer token).",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -384,7 +384,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "edge",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug for the refusals. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:12 (Length(12, 19)); refusals come back 200 as in ORD-VAL-CREATE-NO-ITEMS. Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug for the refusals. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:11 (Length(12, 19)); refusals come back 200 as in ORD-VAL-CREATE-NO-ITEMS. Not checked live (no bearer token).",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -395,7 +395,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:14,25-28 (message 'Please specify a valid card expiration date'); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS, and eShop's 'AddNewOrder' test posts a 2023 expiry expecting 200. Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:13,24-27 (message 'Please specify a valid card expiration date'); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS, and eShop's 'AddNewOrder' test posts a 2023 expiry expecting 200. Not checked live (no bearer token).",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -406,7 +406,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:15 (Length(3)); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS. Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:14 (Length(3)); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS. Not checked live (no bearer token).",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -417,7 +417,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "edge",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.Domain/AggregatesModel/OrderAggregate/OrderItem.cs:225-228 throws 'Invalid number of units' (eShop test tests/Ordering.UnitTests/Domain/OrderAggregateTest.cs 'Invalid_number_of_units'); the exception is swallowed by IdentifiedCommandHandler.cs:333-336 and OrdersApi.cs:166 returns 200. Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.Domain/AggregatesModel/OrderAggregate/OrderItem.cs:25-28 throws 'Invalid number of units' (eShop test tests/Ordering.UnitTests/Domain/OrderAggregateTest.cs 'Invalid_number_of_units'); the exception is swallowed by IdentifiedCommandHandler.cs:99-102 and OrdersApi.cs:166 returns 200. Not checked live (no bearer token).",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -549,7 +549,7 @@
       "endpoints": ["PUT /api/orders/cancel"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. The handler is for a 'customer [who] executes cancel order' (src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:17-20) and OpenAPI documents 403, but it loads the order by number alone (line 25) with no buyer check. Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. Where eShop scopes a buyer's data it takes the buyer from the caller's token, never from the request: the order list returns only the caller's orders (src/Ordering.API/Apis/OrdersApi.cs:95; src/Ordering.API/Application/Queries/OrderQueries.cs:40), the web app shows a user only that list (src/WebApp/Services/OrderingService.cs:7-10) and refreshes it only for their own orders' status changes (src/WebApp/Components/Pages/User/OrdersRefreshOnStatusChange.razor:14-18; src/WebApp/Services/OrderStatus/OrderStatusNotificationService.cs:27-34), and the Basket API changes and deletes only the caller's own bag (src/Basket.API/Grpc/BasketService.cs:38,49,61,67). The web app offers no cancel, so no page reaches an order the user can't list. Cancel breaks that rule: it loads the order by number alone (src/Ordering.API/Application/Commands/CancelOrderCommandHandler.cs:21) with no buyer check. Seen in tests/api/ordering.api.spec.ts, logged as issue-2026-12-03-24653.",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -571,7 +571,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. Every read takes the buyer from the caller's token (src/Ordering.API/Apis/OrdersApi.cs:95), but create uses request.UserId from the body (OrdersApi.cs:141; CreateOrderCommandHandler.cs:132,140), so a caller could place an order in another user's name and empty their bag (OrderStartedIntegrationEvent). Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. Every read takes the buyer from the caller's token (src/Ordering.API/Apis/OrdersApi.cs:95), but create uses request.UserId from the body (OrdersApi.cs:141; CreateOrderCommandHandler.cs:32,40), so a caller could place an order in another user's name and empty their bag (OrderStartedIntegrationEvent). Not checked live (no bearer token).",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -582,7 +582,7 @@
       "endpoints": [],
       "kind": "happy",
       "source": "business-rule",
-      "sourceNote": "Grace period 1 minute, checked every 30 s (src/OrderProcessor/appsettings.json, src/OrderProcessor/Services/GracePeriodManagerService.cs:43-62); stock check src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToAwaitingValidationIntegrationEventHandler.cs:15-32; payment src/PaymentProcessor/IntegrationEvents/EventHandling/OrderStatusChangedToStockConfirmedIntegrationEventHandler.cs:21-28 (PaymentSucceeded true); transitions src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:99-128. Seen live 2026-11-27: Submitted until about 61-76 s, AwaitingValidation at 76 s, Paid by 91 s; StockConfirmed passed between two 15 s samples, so the row doesn't promise each step is visible.",
+      "sourceNote": "Grace period 1 minute, checked every 30 s (src/OrderProcessor/appsettings.json, src/OrderProcessor/Services/GracePeriodManagerService.cs:15-62); stock check src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToAwaitingValidationIntegrationEventHandler.cs:15-32; payment src/PaymentProcessor/IntegrationEvents/EventHandling/OrderStatusChangedToStockConfirmedIntegrationEventHandler.cs:21-28 (PaymentSucceeded true); transitions src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:99-128. Seen live 2026-11-27: Submitted until about 61-76 s, AwaitingValidation at 76 s, Paid by 91 s; StockConfirmed passed between two 15 s samples, so the row doesn't promise each step is visible.",
       "status": "active",
       "lastUpdated": "2026-11-27"
     },
@@ -593,7 +593,7 @@
       "endpoints": [],
       "kind": "happy",
       "source": "business-rule",
-      "sourceNote": "src/WebApp/Components/Pages/User/OrdersRefreshOnStatusChange.razor:13-32 refreshes on src/WebApp/Services/OrderStatus/OrderStatusNotificationService.cs notifications, raised by the status integration events subscribed in src/WebApp/Extensions/Extensions.cs:45-50. Seen live 2026-11-27: an open orders page went Submitted, AwaitingValidation, Paid with no reload.",
+      "sourceNote": "src/WebApp/Components/Pages/User/OrdersRefreshOnStatusChange.razor:10-35 refreshes on src/WebApp/Services/OrderStatus/OrderStatusNotificationService.cs notifications, raised by the status integration events subscribed in src/WebApp/Extensions/Extensions.cs:45-50. Seen live 2026-11-27: an open orders page went Submitted, AwaitingValidation, Paid with no reload.",
       "status": "active",
       "lastUpdated": "2026-11-27"
     },
@@ -648,7 +648,7 @@
       "endpoints": ["GET /api/catalog/items/{id}"],
       "kind": "happy",
       "source": "business-rule",
-      "sourceNote": "src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToPaidIntegrationEventHandler.cs:46-54. Seen through the Catalog API, so it names catalog's endpoint (the check warns). Seen live 2026-11-27: a test-owned item went from 10 to 8 after an order of 2 was paid.",
+      "sourceNote": "src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToPaidIntegrationEventHandler.cs:13-18. Seen through the Catalog API, so it names catalog's endpoint (the check warns). Seen live 2026-11-27: a test-owned item went from 10 to 8 after an order of 2 was paid.",
       "status": "active",
       "lastUpdated": "2026-11-27"
     }
