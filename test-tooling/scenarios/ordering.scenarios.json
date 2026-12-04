@@ -362,7 +362,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:16 refuses an order with no items and OpenAPI documents 400, but the validation exception is swallowed (src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:99-102 returns false) and src/Ordering.API/Apis/OrdersApi.cs:157-166 returns 200 whatever the result. eShop's own test 'AddNewOrder' (tests/Ordering.FunctionalTests/OrderingApiTests.cs:136-160) posts an order the validator refuses (no address, expired card, 10-character security number) and expects 200. Not checked live: the Ordering API needs a bearer token, and this suite has no way to get one (api/ordering-api-service.ts).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:16 refuses an order with no items and OpenAPI documents 400, but the validation exception is swallowed (src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:99-102 returns false) and src/Ordering.API/Apis/OrdersApi.cs:157-166 returns 200 whatever the result. eShop's own test 'AddNewOrder' (tests/Ordering.FunctionalTests/OrderingApiTests.cs:136-160) posts an order the validator refuses (no address, expired card, 10-character security number) and expects 200. Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-02-05007.",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -373,7 +373,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:6-10; same swallowed refusal and 200 as ORD-VAL-CREATE-NO-ITEMS (IdentifiedCommandHandler.cs:99-102, OrdersApi.cs:166). Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:6-10; same swallowed refusal and 200 as ORD-VAL-CREATE-NO-ITEMS (IdentifiedCommandHandler.cs:99-102, OrdersApi.cs:166). Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-02-05007.",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -384,7 +384,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "edge",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug for the refusals. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:11 (Length(12, 19)); refusals come back 200 as in ORD-VAL-CREATE-NO-ITEMS. Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug for the refusals. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:11 (Length(12, 19)); refusals come back 200 as in ORD-VAL-CREATE-NO-ITEMS. Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-02-05007.",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -395,7 +395,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:13,24-27 (message 'Please specify a valid card expiration date'); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS, and eShop's 'AddNewOrder' test posts a 2023 expiry expecting 200. Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:13,24-27 (message 'Please specify a valid card expiration date'); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS, and eShop's 'AddNewOrder' test posts a 2023 expiry expecting 200. Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-02-05007.",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -406,7 +406,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:14 (Length(3)); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS. Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:14 (Length(3)); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS. Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-02-05007.",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -417,7 +417,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "edge",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. src/Ordering.Domain/AggregatesModel/OrderAggregate/OrderItem.cs:25-28 throws 'Invalid number of units' (eShop test tests/Ordering.UnitTests/Domain/OrderAggregateTest.cs 'Invalid_number_of_units'); the exception is swallowed by IdentifiedCommandHandler.cs:99-102 and OrdersApi.cs:166 returns 200. Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. src/Ordering.Domain/AggregatesModel/OrderAggregate/OrderItem.cs:25-28 throws 'Invalid number of units' (eShop test tests/Ordering.UnitTests/Domain/OrderAggregateTest.cs 'Invalid_number_of_units'); the exception is swallowed by IdentifiedCommandHandler.cs:99-102 and OrdersApi.cs:166 returns 200. Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-02-05007.",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -538,7 +538,7 @@
       "endpoints": ["GET /api/orders/{orderId}"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. GET /api/orders scopes to the caller (src/Ordering.API/Apis/OrdersApi.cs:95, OrderQueries.cs:40) and OpenAPI documents 403, but GetOrderAsync (OrdersApi.cs:80-91, OrderQueries.cs:6-10) looks the order up by id alone, so any logged-in user would read any order, address included. Not checked live (no bearer token; the web app has no order details page).",
+      "sourceNote": "Suspected eShop bug. GET /api/orders scopes to the caller (src/Ordering.API/Apis/OrdersApi.cs:95, OrderQueries.cs:40), but GetOrderAsync (OrdersApi.cs:80-91, OrderQueries.cs:6-10) looks the order up by id alone, so any logged-in user would read any order, address included. Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-03-23858.",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
@@ -571,7 +571,7 @@
       "endpoints": ["POST /api/orders"],
       "kind": "error",
       "source": "business-rule",
-      "sourceNote": "Suspected eShop bug. Every read takes the buyer from the caller's token (src/Ordering.API/Apis/OrdersApi.cs:95), but create uses request.UserId from the body (OrdersApi.cs:141; CreateOrderCommandHandler.cs:32,40), so a caller could place an order in another user's name and empty their bag (OrderStartedIntegrationEvent). Not checked live (no bearer token).",
+      "sourceNote": "Suspected eShop bug. Every read takes the buyer from the caller's token (src/Ordering.API/Apis/OrdersApi.cs:95), but create uses request.UserId from the body (OrdersApi.cs:141; CreateOrderCommandHandler.cs:32,40), so a caller could place an order in another user's name and empty their bag (OrderStartedIntegrationEvent). Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-03-32108.",
       "status": "active",
       "lastUpdated": "2026-11-30"
     },
