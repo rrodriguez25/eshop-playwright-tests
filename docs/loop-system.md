@@ -95,6 +95,19 @@ scenarios:report ─► writer: next batch ─► reviewer ─┬─ pass ──
      doesn't enforce.
 4. If a batch claims no new row, the run stops, so it can't loop forever.
 
+All the batches of a run go to the same pull request. After each batch that passes, the script
+rewrites the pull request's description as a report of the whole run so far, built from the
+writer's and the reviewer's JSON results:
+- **Added:** each batch, with the rows its tests claim and the tests, page objects, fixtures and
+  helpers it added.
+- **Issues found:** bugs logged in `data/bugs.json`, with their evidence, and rows left blocked
+  by a known bug.
+- **Needs attention:** rows left unclaimed and why, findings the reviewer raised and the writer
+  disputed, rows that look wrong or should be retired, and why the run stopped if it stopped
+  early.
+- **Checks and cost:** the checks run with their counts, the review rounds per batch, and the
+  cost per step.
+
 The pull request still needs a person's review and merge. The loop never merges.
 
 ## The agent call
