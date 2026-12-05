@@ -68,7 +68,7 @@ want, and the `loop-launch` skill writes a script they then run themselves:
    cd "$(git rev-parse --show-toplevel)"
    exec loop/loop.sh write basket \
      --rows BAS-CHECKOUT-* \
-     --max-rounds 3 --budget-usd 5 \
+     --max-rounds 3 --timeout 45 \
      --notes .loop/launch/2026-12-04-a-write-basket.notes.md
    ```
 
@@ -86,8 +86,7 @@ want, and the `loop-launch` skill writes a script they then run themselves:
 | `--rows <ids or patterns>` | every missing row | Write: only these rows. Mine and Harvest: only these screens, endpoints or specs |
 | `--notes <file>` | none | The requester's details, added to every agent's prompt |
 | `--max-rounds <n>` | 3 | Write: review rounds per batch |
-| `--budget-usd <n>` | 5 | Cost cap per agent call |
-| `--timeout <minutes>` | 45 | Time limit per agent call |
+| `--timeout <minutes>` | 45 | Time limit for the whole run. Each agent call gets whatever time the run has left |
 | `--max-batches <n>` | no limit | Write: stop after this many batches that pass |
 
 The launcher uses only these options. Anything they can't express goes in the notes.
@@ -168,21 +167,24 @@ The pull request still needs a person's review and merge. The loop never merges.
 `run-agent.sh` makes every call the same way:
 
 ```bash
-timeout 45m claude -p "$prompt" \
+timeout "${seconds_left}s" claude -p "$prompt" \
   --agent "$agent" \
   --session-id "$session_id" \
   --output-format json --json-schema "loop/schemas/$schema.json" \
   --permission-mode dontAsk --permission-prompts none \
-  --max-turns "$max_turns" --max-budget-usd 5 \
+  --max-turns "$max_turns" \
   > "$run_dir/$step.json"
 ```
+
+`seconds_left` is what remains of the run's time limit (`--timeout`, 45 minutes by default),
+measured from when `loop.sh` started. A call can't start once no time is left.
 
 It stores the result, then classifies it:
 
 | Result | Means |
 | --- | --- |
 | Exit code 0, `subtype` is `success`, `structured_output` is present | ok: the script reads the agent's answer from `structured_output` |
-| `subtype` is `error_max_turns` or `error_max_budget_usd`, or the exit code is 124 (the timeout) | Limit hit: stop for a person |
+| `subtype` is `error_max_turns`, or the exit code is 124 (the run's time ran out) | Limit hit: stop for a person |
 | `permission_denials` isn't empty | The agent needed a tool it isn't allowed: stop for a person, who decides whether to widen the agent |
 | Any other non-zero exit code or error | Failed: stop, keep the record |
 
@@ -200,9 +202,9 @@ these are the controls:
 - **No pushes from agents.** Each agent's `disallowedTools` lists `git push`, `gh` and
   `git remote`. A `PreToolUse` hook in the project settings also refuses those commands for any
   session the loop starts. Only `git.sh` pushes.
-- **Limits.** Each call has a turn limit, a cost cap of about $5 and a 45-minute timeout. A Write
-  batch gets at most 3 review rounds. The cost cap is Claude Code's own estimate and can overshoot
-  slightly. The run record lists the cost of each step, so the limits can be tuned.
+- **Limits.** The whole run has a 45-minute time limit, each call has a turn limit, and a Write
+  batch gets at most 3 review rounds. There is no cost cap for now. The run record lists the cost
+  of each step, so a cap can be added later from real numbers (`--max-budget-usd`).
 - **Isolation.** Each run works in its own worktree and branch from `origin/main`. Nothing it
   does touches the main checkout or another run.
 - **No `--bare`.** It would skip the hooks, the skills and `CLAUDE.md`.
