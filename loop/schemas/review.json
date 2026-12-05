@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "enum": ["pass", "changes-needed", "needs-human"],
+      "description": "pass: no blocker or should-fix finding. changes-needed: at least one. needs-human: the review couldn't be finished; say why in reason."
+    },
+    "reason": { "type": "string", "description": "Why the review couldn't be finished, when status is needs-human." },
+    "summary": { "type": "string", "description": "Two or three sentences: what the batch does and the verdict's main reason." },
+    "findings": {
+      "type": "array",
+      "description": "Most severe first.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": { "enum": ["blocker", "should-fix", "nit"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "summary": { "type": "string", "description": "What's wrong." },
+          "failure_scenario": { "type": "string", "description": "The concrete case where it goes wrong." },
+          "fix": { "type": "string" },
+          "uncertain": { "type": "boolean", "description": "True when not verified." }
+        },
+        "required": ["severity", "file", "summary", "fix"]
+      }
+    },
+    "tests": {
+      "type": "array",
+      "description": "One entry per test in the batch.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "rows": { "type": "array", "items": { "type": "string" }, "description": "Rows its claims() names; empty for a fixture-contract test." },
+          "proves": { "enum": ["yes", "partly", "no", "none"] },
+          "reason": { "type": "string" }
+        },
+        "required": ["name", "rows", "proves", "reason"]
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "command": { "type": "string" },
+          "result": { "type": "string", "description": "Counts: passed, failed, flaky, skipped; or errors." }
+        },
+        "required": ["command", "result"]
+      }
+    }
+  },
+  "required": ["status", "summary", "findings", "tests", "checks"]
+}
