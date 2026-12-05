@@ -131,4 +131,6 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
 - Not yet: an API layer for basket. Basket's API is gRPC, which the inventory doesn't list; it
   needs gRPC methods in `supplement.json` and a gRPC client. Its token comes the same way, from
   `basketswaggerui`.
-- Agents: none yet.
+- Agents: `scenario-miner`, `test-writer` and `test-reviewer` in `.claude/agents/`, with their
+  permissions in `loop/permissions/`, for the loop scripts ([`loop-system.md`](loop-system.md));
+  the scripts themselves are next.

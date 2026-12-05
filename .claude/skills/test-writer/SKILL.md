@@ -9,9 +9,9 @@ description: Use when writing UI or API tests for rows of a module's scenario ca
 
 The writer turns approved catalog rows, or acceptance criteria someone gives, into tests that
 prove them. Each test checks one behaviour, names the catalog row it proves with `claims()`, and
-would fail if eShop broke that behaviour. Coverage comes from those claims. The writer commits and reports; `playwright-suite` runs it with
-`test-reviewer` until a batch passes review, then pushes it to the module's pull request, where a
-person reviews it.
+would fail if eShop broke that behaviour. Coverage comes from those claims. The writer commits
+and reports; the loop's Write mode (`docs/loop-system.md`) runs it with `test-reviewer` until a
+batch passes review, then pushes it to the module's pull request, where a person reviews it.
 
 The rules for every test, page object, fixture and helper are in `docs/playwright-conventions.md`;
 the rules for rows and claims in `docs/scenario-catalog.md`. This skill is the procedure and
@@ -124,8 +124,8 @@ written like any other row.
     helpers they use. A refactor elsewhere, even a good one (reusing a new action in another
     spec), and doc updates beyond what the conventions require go in the report, not the diff.
 
-11. **Commit and report; never push or open a pull request.** That is `playwright-suite`'s job,
-    once `test-reviewer` passes the batch; review findings come back to you to fix. The report
+11. **Commit and report; never push or open a pull request.** The loop script does that once
+    `test-reviewer` passes the batch; review findings come back to you to fix. The report
     has: rows or cases per batch and the tests for them; for acceptance criteria, the cases
     derived and the candidate rows no catalog row states; bugs logged, with their evidence; rows
     left unclaimed and why; what was mapped or added and for which test; data the tests leave
@@ -147,4 +147,4 @@ written like any other row.
 | Running with `--reporter=line` and expecting the known-bugs summary | Run without `--reporter` (step 7) |
 | Only the happy path of an acceptance criterion | Derive error and edge cases too ("Where the cases come from") |
 | Adding rows to a catalog for cases from acceptance criteria | Claim the rows that exist; report the rest as candidate rows |
-| Pushing the branch or opening the pull request | Commit and report; `playwright-suite` pushes after review (step 11) |
+| Pushing the branch or opening the pull request | Commit and report; the loop script pushes after review (step 11) |
