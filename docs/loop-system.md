@@ -21,15 +21,16 @@ drift from. So the scripts orchestrate, and the agents never push or open pull r
 | Launcher skill | `.claude/skills/loop-launch/SKILL.md` | In an interactive session, turns what a person asks for into a launch script (see [Starting a run](#starting-a-run)) |
 | Launch scripts | `.loop/launch/<date>-<loop>-<mode>-<module>.sh` (gitignored) | The executable the launcher writes and the person runs in their own terminal |
 | Entry script | `loop/loop.sh` | What a launch script calls: `loop/loop.sh <mode> <module> [options]` |
+| Config | `loop/config.sh` | Every setting a run can change, with its default and a comment (see [Configuration](#configuration)) |
 | Library | `loop/lib/*.sh` | `preflight.sh` (checks before a run), `run-agent.sh` (one headless call), `git.sh` (worktree, branch, push, pull request), `report.sh` (the run's summary) |
 | Prompts | `loop/prompts/<mode>-<agent>.md` | The task each call gives its agent, with placeholders the script fills (`{{module}}`, `{{findings}}`) |
 | Schemas | `loop/schemas/*.json` | The JSON each agent returns (`--json-schema`), so the script branches on data, not prose |
-| Agents | `.claude/agents/<name>.md` | One per role: which skills it preloads, which tools it has, its model and its turn limit |
+| Agents | `.claude/agents/<name>.md` | One per role: which skills it preloads and which tools it has. Its model and turn limit come from `loop/config.sh` |
 | Run record | `.loop/runs/<date>-<mode>-<module>/` (gitignored) | Every call's prompt, JSON result and session id, the reviewer's findings, the cost per step, `summary.md` |
 
 ## Agents
 
-| Agent | Preloads | May | Model |
+| Agent | Preloads | May | Model (default in `loop/config.sh`) |
 | --- | --- | --- | --- |
 | `scenario-miner` | `test-scenario-discovery` | Read the repo and eShop's source, drive the browser (Playwright MCP), edit `test-tooling/scenarios/`, run `pnpm check:scenarios` and `scenarios:report`, commit | Opus |
 | `test-writer` | `test-writer`, `test-data-seeder`, `mapping-page-objects` | Edit `tests/`, `pages/`, `fixtures/`, `helpers/`, `api/`, `data/bugs.json` (through `pnpm bugs:add`); run `pnpm` checks and Playwright; commit | Opus |
@@ -79,17 +80,51 @@ want, and the `loop-launch` skill writes a script they then run themselves:
    the script. The person can read the script and edit the notes, then run it in their own
    terminal, whenever they choose.
 
+The launcher uses only the options in [Configuration](#configuration). Anything they can't
+express goes in the notes.
+
+## Configuration
+
+Every setting a run can change is in one file, `loop/config.sh`. Each setting has a default and a
+comment saying what it does. The scripts read nothing from anywhere else, and the launcher reads
+this file to know which options exist.
+
+```bash
+# loop/config.sh: every setting a loop run can change. A launch script overrides any of them
+# with loop.sh's options (--timeout 90); the value a run used is saved in its run record.
+
+LOOP_TIMEOUT_MIN=45          # --timeout: time limit for the whole run, in minutes
+LOOP_MAX_ROUNDS=3            # --max-rounds: Write, review rounds per batch before stopping
+LOOP_MAX_BATCHES=0           # --max-batches: Write, batches that pass before stopping; 0 = no limit
+LOOP_REPEAT_EACH=3           # --repeat-each: how many times the reviewer runs each changed spec
+LOOP_BASE_BRANCH=main        # branch each run starts from and opens its pull request against
+
+# Model and turn limit per agent (--model and --max-turns on each call).
+LOOP_MODEL_MINER=opus
+LOOP_MODEL_WRITER=opus
+LOOP_MODEL_REVIEWER=opus
+LOOP_MAX_TURNS_MINER=200
+LOOP_MAX_TURNS_WRITER=300
+LOOP_MAX_TURNS_REVIEWER=150
+
+LOOP_BUDGET_USD=             # cost cap per agent call; empty = no cap
+```
+
+The turn limits above are starting guesses, tuned from the first runs' records.
+
+- **Precedence:** the config's defaults, then the options a launch script passes. There are no
+  environment variables in between, so what a run used is always either the file or the script.
+- **Not configuration:** what an agent may do. Tool lists stay in `.claude/agents/<name>.md`, and
+  the push block stays in the hook, so changing a setting can never loosen safety. Secrets and
+  local paths stay in `.env`.
+
 `loop.sh`'s options:
 
-| Option | Default | Means |
-| --- | --- | --- |
-| `--rows <ids or patterns>` | every missing row | Write: only these rows. Mine and Harvest: only these screens, endpoints or specs |
-| `--notes <file>` | none | The requester's details, added to every agent's prompt |
-| `--max-rounds <n>` | 3 | Write: review rounds per batch |
-| `--timeout <minutes>` | 45 | Time limit for the whole run. Each agent call gets whatever time the run has left |
-| `--max-batches <n>` | no limit | Write: stop after this many batches that pass |
-
-The launcher uses only these options. Anything they can't express goes in the notes.
+| Option | Means |
+| --- | --- |
+| `--rows <ids or patterns>` | Write: only these rows. Mine and Harvest: only these screens, endpoints or specs. Default: every missing row |
+| `--notes <file>` | The requester's details, added to every agent's prompt |
+| `--timeout`, `--max-rounds`, `--max-batches`, `--repeat-each`, `--budget-usd` | Override the setting of the same name in `loop/config.sh` for this run |
 
 ## Loop A
 
@@ -172,9 +207,13 @@ timeout "${seconds_left}s" claude -p "$prompt" \
   --session-id "$session_id" \
   --output-format json --json-schema "loop/schemas/$schema.json" \
   --permission-mode dontAsk --permission-prompts none \
-  --max-turns "$max_turns" \
+  --model "$model" --max-turns "$max_turns" \
+  ${budget_flag} \
   > "$run_dir/$step.json"
 ```
+
+`model` and `max_turns` come from the agent's settings in `loop/config.sh`, and `budget_flag` is
+`--max-budget-usd <n>` only when `LOOP_BUDGET_USD` is set.
 
 `seconds_left` is what remains of the run's time limit (`--timeout`, 45 minutes by default),
 measured from when `loop.sh` started. A call can't start once no time is left.
