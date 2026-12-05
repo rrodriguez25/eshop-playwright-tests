@@ -18,7 +18,9 @@ drift from. So the scripts orchestrate, and the agents never push or open pull r
 
 | Piece | Where | Does |
 | --- | --- | --- |
-| Entry script | `loop/loop.sh` | The one command a person runs: `loop/loop.sh <mode> <module>` |
+| Launcher skill | `.claude/skills/loop-launch/SKILL.md` | In an interactive session, turns what a person asks for into a launch script (see [Starting a run](#starting-a-run)) |
+| Launch scripts | `.loop/launch/<date>-<loop>-<mode>-<module>.sh` (gitignored) | The executable the launcher writes and the person runs in their own terminal |
+| Entry script | `loop/loop.sh` | What a launch script calls: `loop/loop.sh <mode> <module> [options]` |
 | Library | `loop/lib/*.sh` | `preflight.sh` (checks before a run), `run-agent.sh` (one headless call), `git.sh` (worktree, branch, push, pull request), `report.sh` (the run's summary) |
 | Prompts | `loop/prompts/<mode>-<agent>.md` | The task each call gives its agent, with placeholders the script fills (`{{module}}`, `{{findings}}`) |
 | Schemas | `loop/schemas/*.json` | The JSON each agent returns (`--json-schema`), so the script branches on data, not prose |
@@ -40,9 +42,60 @@ drift from. So the scripts orchestrate, and the agents never push or open pull r
 - The reviewer starts fresh on every call and never sees the writer's session, so its review
   isn't anchored on how the change was written.
 
+## Starting a run
+
+A person doesn't type `loop.sh`'s options. They tell an interactive Claude session what they
+want, and the `loop-launch` skill writes a script they then run themselves:
+
+1. **Ask.** "Run Loop A, Write, on basket; only the checkout rows; the coupon dialog is flaky
+   in Firefox, ignore that." The request names the loop, the mode and the module, and may add
+   details: a subset of rows, limits, and notes for the agents.
+2. **Check.** The launcher checks the request against the repo before it writes anything:
+   - the module is in `test-tooling/modules.json`;
+   - the rows named exist, and for Write are approved and still missing a test (`pnpm
+     scenarios:report <module>`);
+   - for Mine, the screens and endpoints no row names yet.
+
+   It asks only when the request is ambiguous or the check fails: an unknown module, rows that
+   are already covered, a mode the loop doesn't have.
+3. **Write.** It writes `.loop/launch/<date>-<loop>-<mode>-<module>.sh` and a notes file beside
+   it, `<same name>.notes.md`. The script is short and readable:
+
+   ```bash
+   #!/usr/bin/env bash
+   # Loop A, Write, basket. Asked for on 2026-12-04: only the checkout rows.
+   set -euo pipefail
+   cd "$(git rev-parse --show-toplevel)"
+   exec loop/loop.sh write basket \
+     --rows BAS-CHECKOUT-* \
+     --max-rounds 3 --budget-usd 5 \
+     --notes .loop/launch/2026-12-04-a-write-basket.notes.md
+   ```
+
+   The notes file holds the person's details and clarifications, in their words. `loop.sh` adds
+   it to every agent's prompt as the requester's instructions for this run. They narrow or
+   explain the task; they never override the skills, the conventions or the safety rules.
+4. **Run.** The launcher prints the command (`bash .loop/launch/….sh`) and stops. It never runs
+   the script. The person can read the script and edit the notes, then run it in their own
+   terminal, whenever they choose.
+
+`loop.sh`'s options:
+
+| Option | Default | Means |
+| --- | --- | --- |
+| `--rows <ids or patterns>` | every missing row | Write: only these rows. Mine and Harvest: only these screens, endpoints or specs |
+| `--notes <file>` | none | The requester's details, added to every agent's prompt |
+| `--max-rounds <n>` | 3 | Write: review rounds per batch |
+| `--budget-usd <n>` | 5 | Cost cap per agent call |
+| `--timeout <minutes>` | 45 | Time limit per agent call |
+| `--max-batches <n>` | no limit | Write: stop after this many batches that pass |
+
+The launcher uses only these options. Anything they can't express goes in the notes.
+
 ## Loop A
 
-`loop/loop.sh mine <module>`, `loop/loop.sh harvest <module>` or `loop/loop.sh write <module>`.
+`loop/loop.sh mine <module>`, `loop/loop.sh harvest <module>` or `loop/loop.sh write <module>`,
+usually started from a launch script.
 
 Every run starts the same way:
 1. `preflight.sh`: eShop answers on its URLs; `.env` exists; `gh` is logged in; the main checkout
@@ -182,5 +235,6 @@ Its agent, its tools and how it reaches CI are decided when it's built.
    pushes" lines rewritten as "the loop script pushes".
 3. `run-agent.sh` and `preflight.sh`, tried on one reviewer call against an existing commit.
 4. Write mode end to end on one module with missing rows.
-5. Mine mode; then Harvest, with its procedure added to `test-scenario-discovery` from that run.
-6. Update [`ai-workflow.md`](ai-workflow.md)'s "Where things stand".
+5. The `loop-launch` skill, written from launching that first Write run by hand.
+6. Mine mode; then Harvest, with its procedure added to `test-scenario-discovery` from that run.
+7. Update [`ai-workflow.md`](ai-workflow.md)'s "Where things stand".
