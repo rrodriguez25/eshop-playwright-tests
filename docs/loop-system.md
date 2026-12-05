@@ -10,9 +10,10 @@ won't be built in the first pass.
 
 ## Why scripts, not an orchestrating skill
 
-An earlier plan had a `playwright-suite` skill that would have looped the writer and the reviewer until a batch passed, then pushed it. That is fixed control flow. A
-script runs it the same way every time; a skill would be a model following instructions it can
-drift from. So the scripts orchestrate, and the agents never push or open pull requests.
+An earlier plan had a `playwright-suite` skill that would have looped the writer and the
+reviewer until a batch passed, then pushed it. That is fixed control flow. A script runs it the
+same way every time; a skill would be a model following instructions it can drift from. So the
+scripts orchestrate, and the agents never push or open pull requests.
 
 ## Pieces
 
@@ -68,7 +69,7 @@ want, and the `loop-launch` skill writes a script they then run themselves:
    set -euo pipefail
    cd "$(git rev-parse --show-toplevel)"
    exec loop/loop.sh write basket \
-     --rows BAS-CHECKOUT-* \
+     --rows 'BAS-CHECKOUT-*' \
      --max-rounds 3 --timeout 45 \
      --notes .loop/launch/2026-12-04-a-write-basket.notes.md
    ```
@@ -132,11 +133,17 @@ The turn limits above are starting guesses, tuned from the first runs' records.
 usually started from a launch script.
 
 Every run starts the same way:
-1. `preflight.sh`: eShop answers on its URLs; `.env` exists; `gh` is logged in; the main checkout
-   is clean and up to date with `origin/main`.
-2. `git.sh` creates a worktree and a branch from `origin/main` for the run
+1. `preflight.sh`: eShop answers on its URLs; `.env` exists; `gh` is logged in; `git fetch`
+   works; no other loop run is in progress (a lock file in `.loop/`). Why one at a time: every run
+   shares one eShop and its single order queue, and the specs' timeouts assume one suite run's
+   load.
+2. `git.sh` creates a worktree and a branch from `origin/$LOOP_BASE_BRANCH` for the run
    (`loop/<mode>-<module>-<date>`), installs dependencies there, and copies the local `.env` into
    it. The `.env` stays local: it is gitignored and never leaves the machine.
+
+A run that stops for any reason (a limit, `needs-human`, a failure) keeps its worktree and run
+record for a person to look at, and pushes nothing it hadn't already pushed. The summary names
+the worktree, and a person removes it when done.
 
 ### Mine: discover scenarios
 
@@ -155,7 +162,8 @@ rows already on `main`.
 The same steps, but the miner starts from tests that already exist and claim no row. For each
 one, it finds the eShop source the test relies on and writes a row the test proves, then adds
 the matching `claims()` to the test. Harvest is the only mode where the miner may edit a spec,
-and only to add `claims()`.
+and only to add `claims()`. Because specs change, the script also runs `pnpm typecheck` with
+`check:scenarios` before it pushes.
 
 `test-scenario-discovery` has no harvest procedure yet. It will be added from a real harvest
 run, as every skill is.
@@ -202,34 +210,45 @@ The pull request still needs a person's review and merge. The loop never merges.
 `run-agent.sh` makes every call the same way:
 
 ```bash
-timeout "${seconds_left}s" claude -p "$prompt" \
+timeout "${seconds_left}s" claude -p \
   --agent "$agent" \
-  --session-id "$session_id" \
-  --output-format json --json-schema "loop/schemas/$schema.json" \
+  "${session_flags[@]}" \
+  --output-format json --json-schema "$(cat "loop/schemas/$schema.json")" \
   --permission-mode dontAsk --permission-prompts none \
   --model "$model" --max-turns "$max_turns" \
-  ${budget_flag} \
+  "${budget_flags[@]}" \
+  -- "$prompt" \
   > "$run_dir/$step.json"
 ```
 
-`model` and `max_turns` come from the agent's settings in `loop/config.sh`, and `budget_flag` is
-`--max-budget-usd <n>` only when `LOOP_BUDGET_USD` is set.
+- `session_flags` is `--session-id <new uuid>` on an agent's first call, and `--resume <that
+  uuid>` when the writer's session continues with the reviewer's findings.
+- `--json-schema` takes the schema itself as JSON, not a file path, so the script reads the file.
+- The prompt goes last, after `--`. Before it, the CLI would read the prompt as one more value of
+  a list option such as `--allowedTools`, and stop.
+- `model` and `max_turns` come from the agent's settings in `loop/config.sh`. `budget_flags` is
+  `--max-budget-usd <n>` only when `LOOP_BUDGET_USD` is set.
+- `seconds_left` is what remains of the run's time limit (`--timeout`, 45 minutes by default),
+  measured from when `loop.sh` started. A call can't start once no time is left.
 
-`seconds_left` is what remains of the run's time limit (`--timeout`, 45 minutes by default),
-measured from when `loop.sh` started. A call can't start once no time is left.
-
-It stores the result, then classifies it:
+It stores the result, then classifies it, in this order:
 
 | Result | Means |
 | --- | --- |
-| Exit code 0, `subtype` is `success`, `structured_output` is present | ok: the script reads the agent's answer from `structured_output` |
-| `subtype` is `error_max_turns`, or the exit code is 124 (the run's time ran out) | Limit hit: stop for a person |
-| `permission_denials` isn't empty | The agent needed a tool it isn't allowed: stop for a person, who decides whether to widen the agent |
-| Any other non-zero exit code or error | Failed: stop, keep the record |
+| Exit code 124 | The run's time ran out: stop for a person |
+| `subtype` is `error_max_turns` (the CLI exits 1 and still writes the JSON) | The call's turn limit was hit: stop for a person |
+| `subtype` is `success`, `is_error` is false, and `structured_output` is present | ok: the script reads the agent's answer from `structured_output`, including a `needs-human` status the agent sets itself |
+| Anything else: another non-zero exit, no JSON, an error `subtype` | Failed: stop, keep the record |
 
-The script never branches on particular exit codes beyond 0 and 124. The key names above come
-from the Agent SDK's documentation; they are checked against the CLI's own output before the
-scripts are written.
+`permission_denials` is saved but isn't relied on. In `dontAsk` mode, a tool the agent doesn't
+have is never offered, so nothing is denied and the list stays empty. An agent that can't do
+something it needs says so in its answer (status `needs-human`, with the reason), and every
+schema has that status.
+
+Checked on Claude Code 2.1.336: the JSON has `type`, `subtype`, `is_error`, `result`,
+`structured_output`, `session_id`, `num_turns`, `total_cost_usd`, `usage` and
+`permission_denials`. A call with `--json-schema` takes a turn more than the same call without
+it, which the turn limits allow for.
 
 ## Safety
 
@@ -244,8 +263,8 @@ these are the controls:
 - **Limits.** The whole run has a 45-minute time limit, each call has a turn limit, and a Write
   batch gets at most 3 review rounds. There is no cost cap for now. The run record lists the cost
   of each step, so a cap can be added later from real numbers (`--max-budget-usd`).
-- **Isolation.** Each run works in its own worktree and branch from `origin/main`. Nothing it
-  does touches the main checkout or another run.
+- **Isolation.** Each run works in its own worktree and branch from the base branch, and only one
+  run is in progress at a time. Nothing it does touches the main checkout.
 - **No `--bare`.** It would skip the hooks, the skills and `CLAUDE.md`.
 
 ## Loop B: failure triage (planned)
@@ -270,12 +289,11 @@ Its agent, its tools and how it reaches CI are decided when it's built.
 
 ## Build order
 
-1. Probe the CLI's JSON output (`claude -p "hi" --output-format json`) to confirm the result's
-   key names.
-2. The three agent definitions, the push-blocking hook, and the skills' "only `playwright-suite`
-   pushes" lines rewritten as "the loop script pushes".
-3. `run-agent.sh` and `preflight.sh`, tried on one reviewer call against an existing commit.
-4. Write mode end to end on one module with missing rows.
-5. The `loop-launch` skill, written from launching that first Write run by hand.
-6. Mine mode; then Harvest, with its procedure added to `test-scenario-discovery` from that run.
-7. Update [`ai-workflow.md`](ai-workflow.md)'s "Where things stand".
+1. `loop/config.sh`, `.loop/` in `.gitignore`, the three agent definitions, the push-blocking
+   hook, and the skills' "only `playwright-suite` pushes" lines rewritten as "the loop script
+   pushes".
+2. `run-agent.sh` and `preflight.sh`, tried on one reviewer call against an existing commit.
+3. Write mode end to end on one module with missing rows.
+4. The `loop-launch` skill, written from launching that first Write run by hand.
+5. Mine mode; then Harvest, with its procedure added to `test-scenario-discovery` from that run.
+6. Update [`ai-workflow.md`](ai-workflow.md)'s "Where things stand".
