@@ -316,10 +316,11 @@ Its agent, its tools and how it reaches CI are decided when it's built.
 2. `run-agent.sh` and `preflight.sh`, tried on one reviewer call against an existing commit.
    A run's worktree has no `.claude/settings.local.json` (it's gitignored), which is where this
    machine enables the Playwright MCP server and adds eShop's source folder. `run-agent.sh` passes
-   both itself (`--mcp-config .mcp.json`, `--add-dir` from `ESHOP_SOURCE_DIR` in `.env`). It also
-   decides whether loop sessions load the user's own settings and plugins
-   (`--setting-sources project`), since a user plugin's instructions could pull an agent off its
-   skill.
+   both itself (`--mcp-config .mcp.json`, `--add-dir` from `ESHOP_SOURCE_DIR` in `.env`). Loop
+   sessions load the project's settings only (`--setting-sources project`): a person's own
+   settings and plugins are for their interactive sessions, and a plugin's instructions could pull
+   an agent off its skill. Checked: with it, no user plugin's skills load and the project's skills
+   still do.
 3. Write mode end to end on one module with missing rows.
 4. The `loop-launch` skill, written from launching that first Write run by hand.
 5. Mine mode; then Harvest, with its procedure added to `test-scenario-discovery` from that run.
