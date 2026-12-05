@@ -26,7 +26,6 @@ one human checkpoint: approving which scenarios get tested.
 | `test-writer` | UI and API scenario tests from approved catalog rows, with `claims()`; logs a bug (`pnpm bugs:add`) only when a correct test fails | Written from writing basket's tests and their review; tested by a fresh agent on four ordering rows |
 | `test-data-seeder` | Test data through fixtures and the API, unique names, cleanup, parallel and lock safety | Written from basket's test data and a baseline run; tested by a fresh agent seeding placed orders |
 | `test-reviewer` | Checks a change against the conventions and the rows it claims; runs the tests (`--repeat-each`, flaky triage, known-bug markers); gives a pass or changes-needed verdict | Written from the basket PR's review; tested by a fresh agent reviewing a baseline batch of ordering tests |
-| `playwright-suite` | Orchestrates a module's test writing: picks the next batch of unclaimed rows, runs `test-writer` (which uses `mapping-page-objects` and `test-data-seeder`), then `test-reviewer`, and sends findings back to the writer until the batch passes review; only then pushes it and opens or updates the module's pull request | Planned, after `test-reviewer` |
 
 Each skill is written from real work, not up front: do the task for real, note where an agent
 stalled, guessed or needed correcting, write the skill to fix exactly that, then check a fresh
@@ -38,11 +37,10 @@ agent gets it right on a second task.
 | --- | --- | --- |
 | Scenario miner | `test-scenario-discovery` | Read eShop's source and the repo; drive the browser (Playwright MCP); write only `test-tooling/scenarios/<module>.scenarios.json` and throwaway probes; commit. Never push or open a pull request |
 | Test writer | `test-writer`, `mapping-page-objects`, `test-data-seeder` | Write in `tests/` and the layers it needs (`pages/`, `fixtures/`, `helpers/`, `api/`); log bugs with `pnpm bugs:add`; run tests; commit. Never push or open a pull request |
-| Data seeder | `test-data-seeder` | Write in `helpers/`, `fixtures/`, `api/` |
 | Reviewer | `test-reviewer` | Read and run tests. No edits. Starts with a fresh context and never sees how the change was written. |
-| `playwright-suite` | `playwright-suite`, which runs the test writer and the reviewer | Works from approved catalog rows a module's tests don't claim yet; one batch at a time, iterating writer and reviewer until the batch passes review. The only agent that pushes and opens or updates the module's pull request |
 
-Agents are built only after the skills they use have been tested.
+Agents are built only after the skills they use have been tested. The loop scripts push and open
+pull requests; no agent does. See [`loop-system.md`](loop-system.md).
 
 ## Flow
 
@@ -53,14 +51,10 @@ discover scenarios ──► human approves the list ──► map pages ──�
 A coordinating session, and later a script, runs the steps in order. The approval step stays
 even when everything else is delegated: which scenarios are worth testing is a judgment call.
 
-The script (planned) runs two loops, each per module:
-- **Loop A, mining:** runs the scenario miner, then pushes its commit and opens the catalog's
-  pull request with the miner's report as the description. That pull request is the approval.
-- **Loop B, writing:** runs `playwright-suite` on approved rows no test claims yet;
-  `playwright-suite` pushes each batch that passes review to the module's tests pull request.
-
-Only Loop A and `playwright-suite` push and open pull requests; the skills they run commit and
-report.
+Scripts (planned) run this unattended, per module. Loop A mines scenarios (Mine, Harvest) or
+writes tests for approved rows (Write); Loop B triages test failures. Each step is a headless
+session. The skills commit and report; only the scripts push and open pull requests. Design:
+[`loop-system.md`](loop-system.md).
 
 The list that gets approved is a module's scenario catalog: approving it means approving its rows.
 Discovery starts from what the catalog doesn't name yet: `pnpm scenarios:report <module>` lists the
@@ -122,7 +116,7 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
     `test-writer` also derives cases from acceptance criteria.
   - `test-reviewer`, written from the basket PR's review; tested on a baseline batch of
     ordering tests with known flaws.
-  - Next: `playwright-suite`, which runs `test-writer` and `test-reviewer` until a batch passes.
+  - Next: the loop scripts and their agents ([`loop-system.md`](loop-system.md)).
   - `test-scenario-discovery`, written from mining the basket module, tested by a fresh agent
     mining ordering, and revised from that run (evidence when eShop's tests pin a buggy status,
     wording refusals, unreachable layers, background-process timing).
