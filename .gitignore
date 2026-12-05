@@ -10,5 +10,8 @@ playwright/.cache/
 .claude/worktrees/
 docs/superpowers/
 
+# Loop runs: launch scripts, run records, the run lock
+.loop/
+
 # Per-worker login sessions
 .auth/
