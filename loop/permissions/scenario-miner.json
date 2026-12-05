@@ -27,8 +27,8 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/loop/hooks/block-remote.mjs\"" }]
+        "matcher": "Bash|PowerShell|Edit|Write|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/loop/hooks/guard.mjs\"" }]
       }
     ]
   }

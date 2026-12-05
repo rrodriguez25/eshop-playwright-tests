@@ -1,0 +1,117 @@
+# loop/lib/run-agent.sh: one headless call to one of the loop's agents
+# (docs/loop-system.md, "The agent call"). Source common.sh and load the config first.
+#
+#   run_agent <agent> <step> <schema> <prompt-file> [session-to-resume]
+#
+# Runs in the current folder (the run's worktree), as <agent>, with the prompt in <prompt-file>
+# after the agent's skill command, and asks for an answer matching loop/schemas/<schema>.json.
+# Saves to $RUN_DIR: <step>.prompt.md, <step>.json (the raw result), <step>.stderr,
+# <step>.answer.json (the agent's answer), and one line in steps.tsv.
+# Sets:
+#   AGENT_STATUS   ok | needs-human | time | turns | failed
+#   AGENT_SESSION  the session id, to resume it later
+#   AGENT_ANSWER   the path of <step>.answer.json
+# Returns 0 when AGENT_STATUS is ok, 1 otherwise.
+
+# The skill each agent's prompt starts with, and its settings in loop/config.sh.
+agent_skill() {
+  case $1 in
+    scenario-miner) echo test-scenario-discovery ;;
+    test-writer) echo test-writer ;;
+    test-reviewer) echo test-reviewer ;;
+    *) return 1 ;;
+  esac
+}
+agent_setting() { # agent_setting <agent> MODEL|MAX_TURNS
+  local role
+  case $1 in
+    scenario-miner) role=MINER ;;
+    test-writer) role=WRITER ;;
+    test-reviewer) role=REVIEWER ;;
+  esac
+  local name="LOOP_${2}_${role}"
+  echo "${!name}"
+}
+# Agents that drive the browser get the Playwright MCP server.
+agent_uses_browser() { [[ $1 == scenario-miner || $1 == test-writer ]]; }
+
+run_agent() {
+  local agent=$1 step=$2 schema=$3 prompt_file=$4 resume=${5:-}
+  AGENT_STATUS=failed
+  AGENT_ANSWER="$RUN_DIR/$step.answer.json"
+
+  local skill
+  if ! skill=$(agent_skill "$agent"); then
+    log "run_agent: unknown agent $agent"
+    return 1
+  fi
+
+  local left
+  left=$(seconds_left)
+  if (( left < 60 )); then
+    AGENT_STATUS=time
+    log "$step: not started, the run's time is up"
+    return 1
+  fi
+
+  AGENT_SESSION=${resume:-$(new_uuid)}
+  local prompt
+  prompt="/$skill $(cat "$prompt_file")"
+  printf '%s\n' "$prompt" > "$RUN_DIR/$step.prompt.md"
+
+  local -a args=(
+    -p
+    --agent "$agent"
+    --settings "loop/permissions/$agent.json"
+    --setting-sources project
+    --output-format json
+    --json-schema "$(cat "$LOOP_HOME/loop/schemas/$schema.json")"
+    --permission-mode dontAsk
+    --permission-prompts none
+    --model "$(agent_setting "$agent" MODEL)"
+    --max-turns "$(agent_setting "$agent" MAX_TURNS)"
+  )
+  if [[ -n $resume ]]; then args+=(--resume "$resume"); else args+=(--session-id "$AGENT_SESSION"); fi
+  local eshop_dir
+  eshop_dir=$(env_value ESHOP_SOURCE_DIR)
+  if [[ -n $eshop_dir ]]; then args+=(--add-dir "$eshop_dir"); fi
+  if agent_uses_browser "$agent"; then args+=(--mcp-config .mcp.json --strict-mcp-config); fi
+  if [[ -n ${LOOP_BUDGET_USD:-} ]]; then args+=(--max-budget-usd "$LOOP_BUDGET_USD"); fi
+
+  # eShop's clone is read-only: its status before the call, to compare after.
+  local eshop_before=""
+  if [[ -n $eshop_dir ]]; then eshop_before=$(git -C "$eshop_dir" status --porcelain --ignored 2>&1); fi
+
+  log "$step: $agent started (session $AGENT_SESSION, ${left}s left in the run)"
+  local started=$SECONDS code=0
+  # The shell goes back to the checkout after every command, so a cd into eShop's clone to read
+  # code can't leave the next command (pnpm) running there.
+  CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1 \
+    timeout "${left}s" claude "${args[@]}" -- "$prompt" \
+    > "$RUN_DIR/$step.json" 2> "$RUN_DIR/$step.stderr" || code=$?
+
+  local subtype is_error answer_status cost turns denied
+  IFS=$'\t' read -r subtype is_error answer_status cost turns denied \
+    < <(node "$LOOP_LIB/json.mjs" result "$RUN_DIR/$step.json" "$AGENT_ANSWER")
+
+  if (( code == 124 )); then
+    AGENT_STATUS=time
+  elif [[ $subtype == error_max_turns ]]; then
+    AGENT_STATUS=turns
+  elif (( code == 0 )) && [[ $subtype == success && $is_error == false && -f $AGENT_ANSWER ]]; then
+    if [[ $answer_status == needs-human ]]; then AGENT_STATUS=needs-human; else AGENT_STATUS=ok; fi
+  else
+    AGENT_STATUS=failed
+  fi
+  if [[ -n $eshop_dir ]] && [[ $(git -C "$eshop_dir" status --porcelain --ignored 2>&1) != "$eshop_before" ]]; then
+    AGENT_STATUS=failed
+    log "$step: eShop's clone ($eshop_dir) changed during the call; it must stay read-only. Compare: git -C \"$eshop_dir\" status --ignored"
+  fi
+
+  local took=$(( SECONDS - started ))
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$step" "$agent" "$AGENT_SESSION" "$AGENT_STATUS" "$answer_status" "$cost" "$turns" "$took" "$denied" \
+    >> "$RUN_DIR/steps.tsv"
+  log "$step: $AGENT_STATUS (answer: $answer_status, \$$cost, $turns turns, ${took}s, $denied refused calls; exit $code)"
+  [[ $AGENT_STATUS == ok ]]
+}
