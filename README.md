@@ -127,7 +127,8 @@ pnpm test:tooling              # the catalog tooling's own tests
 - **Regression** (`.github/workflows/regression.yml`), started by hand from the Actions tab: typechecks
   the suite first, then checks out eShop at the commit pinned in the workflow, starts its AppHost with
   `ESHOP_USE_HTTP_ENDPOINTS=1` (every service on its http port, no certificate), writes `.env`
-  from the running containers and runs the `@smoke` checks. The HTML report and eShop's log are
+  from the running containers and runs the whole suite, or only `@smoke` when started with
+  `scope: smoke`. The HTML report and eShop's log are
   attached to the run. It needs the repository secret `USER_PASSWORD`.
 
 ## Conventions

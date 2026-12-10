@@ -1,11 +1,17 @@
 name: Regression
 
-# Starts eShop in the runner and runs the suite against it. For now it runs the @smoke checks,
-# which prove that every layer is reachable from CI: the web app, Identity (static users log in),
-# the APIs and the databases.
+# Starts eShop in the runner and runs the suite against it: the whole suite, or only the @smoke
+# checks, which prove that every layer is reachable from CI (the web app, Identity, the APIs and
+# the databases). A pull request that changes this workflow runs the whole suite.
 
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Which tests to run
+        type: choice
+        options: [full, smoke]
+        default: full
   pull_request:
     paths:
       - .github/workflows/regression.yml
@@ -93,8 +99,8 @@ jobs:
           USER_PASSWORD: ${{ secrets.USER_PASSWORD }}
         run: bash .github/scripts/write-ci-env.sh
 
-      - name: Smoke checks
-        run: pnpm exec playwright test --grep @smoke
+      - name: Run tests (${{ inputs.scope || 'full' }})
+        run: pnpm exec playwright test ${{ inputs.scope == 'smoke' && '--grep @smoke' || '' }}
 
       - name: HTML report
         if: ${{ !cancelled() && hashFiles('blob-report/*.zip') != '' }}
