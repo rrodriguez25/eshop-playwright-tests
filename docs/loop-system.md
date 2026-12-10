@@ -21,6 +21,7 @@ scripts orchestrate, and the agents never push or open pull requests.
 | --- | --- | --- |
 | Launcher skill | `.claude/skills/loop-launch/SKILL.md` | In an interactive session, turns what a person asks for into a launch script (see [Starting a run](#starting-a-run)) |
 | Launch scripts | `.loop/launch/<date>-<loop>-<mode>-<module>.sh` (gitignored) | The executable the launcher writes and the person runs in their own terminal |
+| Windows wrapper | `loop/launch.cmd` | Runs a launch script with Git Bash from cmd or PowerShell: `loop\launch.cmd .loop\launch\<name>.sh`. It only finds Git's `bash.exe` and hands it the script; the launch script stays the one place a run's settings live (`pnpm test:loop` checks it) |
 | Entry script | `loop/loop.sh` | What a launch script calls: `loop/loop.sh <mode> <module> [options]` |
 | Config | `loop/config.sh` | Every setting a run can change, with its default and a comment (see [Configuration](#configuration)) |
 | Library | `loop/lib/` | `common.sh` (paths, config, logging), `preflight.sh` (checks before a run, and the run lock), `run-agent.sh` (one headless call), `json.mjs` (reads results and fills prompt templates, since Git Bash has no `jq`), `git.sh` (worktree, branch, push, pull request), `report.sh` (the run's summary) |
@@ -96,9 +97,16 @@ want, and the `loop-launch` skill writes a script they then run themselves:
    The notes file holds the person's details and clarifications, in their words. `loop.sh` adds
    it to every agent's prompt as the requester's instructions for this run. They narrow or
    explain the task; they never override the skills, the conventions or the safety rules.
-4. **Run.** The launcher prints the command (`bash .loop/launch/….sh`) and stops. It never runs
-   the script. The person can read the script and edit the notes, then run it in their own
-   terminal, whenever they choose.
+4. **Run.** The launcher prints the command and stops. It never runs the script. The person can
+   read the script and edit the notes, then run it in their own terminal, whenever they choose:
+   - from Git Bash: `bash .loop/launch/….sh`;
+   - from cmd or PowerShell: `loop\launch.cmd .loop\launch\….sh`.
+
+   Why the wrapper, not `bash` from cmd or PowerShell: on Windows with WSL, the `bash` on PATH
+   is WSL's, which would run the loop in Linux with another node, pnpm and claude. The wrapper
+   finds Git's `bash.exe` (from `CLAUDE_CODE_GIT_BASH_PATH`, then from where `git.exe` is
+   installed) and starts the script in its own folder. `.cmd` files are checked out with CRLF
+   line endings (`.gitattributes`), since cmd misreads batch files that have LF only.
 
 The launcher uses only the options in [Configuration](#configuration). Anything they can't
 express goes in the notes.
