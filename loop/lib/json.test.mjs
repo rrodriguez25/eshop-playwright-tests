@@ -58,3 +58,12 @@ test('render: a placeholder left unfilled is an error', () => {
   assert.notEqual(r.code, 0);
   assert.match(r.err, /unfilled placeholders .*\{\{notes\}\}/);
 });
+
+test('get: prints a string as it is, other values as JSON, and nothing when absent', () => {
+  const file = join(dir, 'answer.json');
+  writeFileSync(file, JSON.stringify({ status: 'pass', findings: [{ a: 1 }] }));
+
+  assert.equal(run('get', file, 'status').out, 'pass');
+  assert.equal(run('get', file, 'findings').out, '[{"a":1}]');
+  assert.equal(run('get', file, 'reason').out, '');
+});

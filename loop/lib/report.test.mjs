@@ -1,0 +1,124 @@
+// Checks report.mjs: the batch and findings Markdown in prompts, and the run's report.
+// Run with `pnpm test:loop`.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const script = fileURLToPath(new URL('./report.mjs', import.meta.url));
+
+function run(...args) {
+  const r = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  return { code: r.status, out: r.stdout.trim(), err: r.stderr };
+}
+
+const writer = {
+  status: 'done',
+  summary: 'Two rows about card types.',
+  rows: [
+    { id: 'ORD-READ-CARD-TYPES', result: 'covered', tests: ['Ordering - Card types are Amex, Visa and MasterCard'] },
+    { id: 'ORD-VAL-X', result: 'blocked', tests: ['Ordering - X is refused'] },
+    { id: 'ORD-FX-PAYMENT-FAILED', result: 'set-aside', tests: [], note: "One order's payment can't fail alone." },
+  ],
+  added: [{ file: 'api/ordering-api-service.ts', what: 'getCardTypes()' }],
+  bugs: [{ id: 'issue-2026-12-10-12345', title: 'X is accepted', evidence: 'Expected 400, got 200. Ordering.API/Apis/OrdersApi.cs:120' }],
+  checks: [{ command: 'pnpm typecheck', result: '0 errors' }],
+};
+const review = (status, findings) => ({
+  status,
+  summary: 'Looks right.',
+  findings,
+  tests: [],
+  checks: [{ command: 'pnpm exec playwright test tests/api/ordering.api.spec.ts --repeat-each=3', result: '6 passed' }],
+});
+const finding = { severity: 'should-fix', file: 'tests/api/ordering.api.spec.ts', line: 12, summary: 'Asserts an echoed value.', fix: 'Read it back.' };
+
+function runDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  const put = (name, value) => writeFileSync(join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));
+  put('run-info.tsv', 'run_id\t2026-12-10-1530-write-ordering\nmodule\tordering\nstarted\t2026-12-10 15:30\nrows\t-\n');
+  put('batch-1-write.prompt.md', '…');
+  put('batch-1-write.answer.json', { ...writer, summary: 'First version.' });
+  put('batch-1-review-1.answer.json', review('changes-needed', [finding]));
+  put('batch-1-fix-1.answer.json', { ...writer, disputed: [{ finding: 'Rename the test', why: 'The title follows §9.' }] });
+  put('batch-1-review-2.answer.json', review('pass', [{ ...finding, severity: 'nit', summary: 'A long title.' }]));
+  put('batch-1.outcome', 'passed\n');
+  put('steps.tsv', [
+    'batch-1-write\ttest-writer\ts1\tok\tdone\t1.5\t40\t600\t0',
+    'batch-1-review-1\ttest-reviewer\ts2\tok\tchanges-needed\t0.5\t20\t300\t1',
+  ].join('\n'));
+  return { dir, put };
+}
+
+test('batch: describes each row, what was added, bugs and checks', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'loop-report-')), 'w.json');
+  writeFileSync(file, JSON.stringify(writer));
+
+  const out = run('batch', file).out;
+
+  assert.match(out, /^Two rows about card types\./);
+  assert.match(out, /- ORD-READ-CARD-TYPES: covered, by "Ordering - Card types are Amex, Visa and MasterCard"/);
+  assert.match(out, /- ORD-VAL-X: blocked by a known bug, by "Ordering - X is refused"/);
+  assert.match(out, /- ORD-FX-PAYMENT-FAILED: set aside\. One order's payment can't fail alone\./);
+  assert.match(out, /`api\/ordering-api-service\.ts`: getCardTypes\(\)/);
+  assert.match(out, /issue-2026-12-10-12345: X is accepted/);
+  assert.match(out, /`pnpm typecheck`: 0 errors/);
+});
+
+test('findings: numbered, with severity, place and fix; none says so', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  writeFileSync(join(dir, 'r.json'), JSON.stringify(review('changes-needed', [finding])));
+  writeFileSync(join(dir, 'p.json'), JSON.stringify(review('pass', [])));
+
+  assert.equal(
+    run('findings', join(dir, 'r.json')).out,
+    '1. **should-fix** `tests/api/ordering.api.spec.ts:12`: Asserts an echoed value. Fix: Read it back.',
+  );
+  assert.equal(run('findings', join(dir, 'p.json')).out, '(none)');
+});
+
+test('set-aside: prints the ids of rows set aside', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'loop-report-')), 'w.json');
+  writeFileSync(file, JSON.stringify(writer));
+
+  assert.equal(run('set-aside', file).out, 'ORD-FX-PAYMENT-FAILED');
+});
+
+test("body: uses the writer's last answer and the last review, and lists what needs attention", () => {
+  const { dir, put } = runDir();
+  put('stop.txt', 'Stopped for a person: batch 2 committed nothing and set no row aside.');
+  put('attention.txt', 'After batch-1-write, the worktree had uncommitted changes.\n');
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(body, /^## Loop A, Write: ordering/);
+  assert.match(body, /\*\*Batch 1\*\* \(passed; 2 review rounds\): Two rows about card types\./, "the writer's last answer");
+  assert.doesNotMatch(body, /First version/);
+  assert.match(body, /Bugs logged in `data\/bugs\.json`:\n- issue-2026-12-10-12345/);
+  assert.match(body, /Rows left blocked by a known bug:\n- ORD-VAL-X/);
+  assert.match(body, /ORD-FX-PAYMENT-FAILED was set aside, unclaimed: One order's payment/);
+  assert.match(body, /the writer disputed "Rename the test": The title follows §9\./);
+  assert.match(body, /left by the passing review: \*\*nit\*\*/);
+  assert.match(body, /After batch-1-write, the worktree had uncommitted changes\./);
+  assert.match(body, /The run stopped early: Stopped for a person/);
+  assert.match(body, /Batch 1, the reviewer's checks in its last round:\n- `pnpm exec playwright test/);
+  assert.match(body, /\| batch-1-review-1 \| test-reviewer \| ok \(changes-needed\) \| \$0\.50 \| 20 \| 5 min \|/);
+  assert.match(body, /Total: \$2\.00\./);
+});
+
+test('body: a run that finished has no early-stop note, and one with no batch says nothing was added', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  writeFileSync(join(dir, 'run-info.tsv'), 'run_id\tr\nmodule\tbasket\n');
+  writeFileSync(join(dir, 'stop.txt'), 'Done: no row this run asked for is missing a test.');
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(body, /### Added\n\nNothing yet\./);
+  assert.match(body, /### Needs attention\n\nNothing\./);
+  assert.doesNotMatch(body, /stopped early/);
+});

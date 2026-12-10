@@ -7,6 +7,8 @@
 //   node json.mjs render <template.md> <out.md> KEY=VALUE|KEY=@file ...
 //     Replaces each {{KEY}} in the template; @file inserts the file's text. A placeholder left
 //     unfilled is an error, so a prompt never goes out with a gap in it.
+//   node json.mjs get <file.json> <key>
+//     Prints a top-level value: a string as it is, anything else as JSON, nothing when absent.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const [command, ...args] = process.argv.slice(2);
@@ -46,7 +48,11 @@ if (command === 'result') {
   const left = text.match(/\{\{\w+\}\}/g);
   if (left) throw new Error(`unfilled placeholders in ${template}: ${[...new Set(left)].join(', ')}`);
   writeFileSync(out, text);
+} else if (command === 'get') {
+  const [file, key] = args;
+  const value = JSON.parse(readFileSync(file, 'utf8'))[key];
+  if (value !== undefined && value !== null) console.log(typeof value === 'string' ? value : JSON.stringify(value));
 } else {
-  console.error(`usage: json.mjs result|render ...`);
+  console.error(`usage: json.mjs result|render|get ...`);
   process.exit(2);
 }

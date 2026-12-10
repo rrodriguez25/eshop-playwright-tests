@@ -1,0 +1,287 @@
+#!/usr/bin/env bash
+# loop/loop.sh: Loop A's entry script (docs/loop-system.md). Usually started from a launch
+# script in .loop/launch/, not typed by hand.
+#
+#   loop/loop.sh <mode> <module> [options]
+#
+# Exit codes: 0 the run finished, 1 it stopped for a person, 2 the command was wrong.
+set -uo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+source "$LOOP_LIB/preflight.sh"
+source "$LOOP_LIB/run-agent.sh"
+source "$LOOP_LIB/git.sh"
+load_config
+
+usage() {
+  cat << 'EOF'
+Usage: loop/loop.sh <mode> <module> [options]
+
+Modes:
+  write      Tests for the module's approved rows that are missing one (Write)
+  mine       Discover new rows (not built yet: build order step 5)
+  harvest    Rows for tests that claim none (not built yet: build order step 5)
+
+Options (each overrides the setting of the same name in loop/config.sh for this run):
+  --rows <ids or patterns>   Only these rows: ids and globs, comma or space separated ('ORD-READ-*')
+  --notes <file>             The requester's notes, added to every agent's prompt
+  --timeout <minutes>        Time limit for the whole run
+  --max-rounds <n>           Review rounds per batch before stopping
+  --max-batches <n>          Batches that pass before stopping; 0 = no limit
+  --repeat-each <n>          How many times the reviewer runs each changed spec
+  --budget-usd <n>           Cost cap per agent call
+  --local                    Don't push or open a pull request: commits stay in the run's worktree
+EOF
+}
+
+fail_usage() {
+  echo "$*" >&2
+  usage >&2
+  exit 2
+}
+
+# --- The command line -------------------------------------------------------------------------
+
+[[ ${1:-} == -h || ${1:-} == --help ]] && { usage; exit 0; }
+(( $# >= 2 )) || fail_usage "A mode and a module are required."
+MODE=$1 MODULE=$2
+shift 2
+
+ROWS=- NOTES_FILE="" LOOP_LOCAL=0
+need_value() { (( $2 >= 2 )) || fail_usage "$1 needs a value."; }
+need_number() { [[ $2 =~ ^[0-9]+$ ]] || fail_usage "$1 takes a whole number, not '$2'."; }
+while (( $# )); do
+  case $1 in
+    --rows) need_value "$1" $#; ROWS=$2; shift 2 ;;
+    --notes) need_value "$1" $#; NOTES_FILE=$2; shift 2 ;;
+    --timeout) need_value "$1" $#; need_number "$1" "$2"; LOOP_TIMEOUT_MIN=$2; shift 2 ;;
+    --max-rounds) need_value "$1" $#; need_number "$1" "$2"; LOOP_MAX_ROUNDS=$2; shift 2 ;;
+    --max-batches) need_value "$1" $#; need_number "$1" "$2"; LOOP_MAX_BATCHES=$2; shift 2 ;;
+    --repeat-each) need_value "$1" $#; need_number "$1" "$2"; LOOP_REPEAT_EACH=$2; shift 2 ;;
+    --budget-usd) need_value "$1" $#; [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || fail_usage "--budget-usd takes a number."
+      LOOP_BUDGET_USD=$2; shift 2 ;;
+    --local) LOOP_LOCAL=1; shift ;;
+    *) fail_usage "Unknown option: $1" ;;
+  esac
+done
+(( LOOP_TIMEOUT_MIN > 0 && LOOP_MAX_ROUNDS > 0 && LOOP_REPEAT_EACH > 0 )) ||
+  fail_usage "--timeout, --max-rounds and --repeat-each must be above 0."
+
+case $MODE in
+  write) ;;
+  mine | harvest) echo "Mode $MODE isn't built yet (docs/loop-system.md, build order step 5)." >&2; exit 2 ;;
+  *) fail_usage "Unknown mode: $MODE" ;;
+esac
+
+if ! node -e '
+  const ids = require(process.argv[1]).modules.map((m) => m.id);
+  if (!ids.includes(process.argv[2])) { console.error(`Unknown module ${process.argv[2]}. Known: ${ids.join(", ")}`); process.exit(1); }
+' "$LOOP_HOME/test-tooling/modules.json" "$MODULE"; then
+  exit 2
+fi
+
+if [[ -n $NOTES_FILE ]]; then
+  [[ -f $NOTES_FILE ]] || fail_usage "Notes file not found: $NOTES_FILE"
+  NOTES_FILE="$(cd "$(dirname "$NOTES_FILE")" && pwd)/$(basename "$NOTES_FILE")"
+fi
+
+# --- The run's record, lock and end -----------------------------------------------------------
+
+RUN_STAMP=$(date +%Y-%m-%d-%H%M%S)
+RUN_ID="$RUN_STAMP-$MODE-$MODULE"
+RUN_DIR="$LOOP_HOME/.loop/runs/$RUN_ID"
+RUN_BRANCH="" RUN_WORKTREE=""
+LOOP_DEADLINE=$(( $(date +%s) + LOOP_TIMEOUT_MIN * 60 ))
+mkdir -p "$RUN_DIR"
+
+{
+  printf 'run_id\t%s\nmode\t%s\nmodule\t%s\nstarted\t%s\nrows\t%s\nnotes\t%s\n' \
+    "$RUN_ID" "$MODE" "$MODULE" "$(date '+%Y-%m-%d %H:%M')" "$ROWS" "$NOTES_FILE"
+  printf 'timeout_min\t%s\nmax_rounds\t%s\nmax_batches\t%s\nrepeat_each\t%s\nbudget_usd\t%s\n' \
+    "$LOOP_TIMEOUT_MIN" "$LOOP_MAX_ROUNDS" "$LOOP_MAX_BATCHES" "$LOOP_REPEAT_EACH" "${LOOP_BUDGET_USD:-}"
+  printf 'base_branch\t%s\nlocal\t%s\nmodels\t%s\n' "$LOOP_BASE_BRANCH" "$LOOP_LOCAL" \
+    "miner $LOOP_MODEL_MINER/$LOOP_MAX_TURNS_MINER, writer $LOOP_MODEL_WRITER/$LOOP_MAX_TURNS_WRITER, reviewer $LOOP_MODEL_REVIEWER/$LOOP_MAX_TURNS_REVIEWER turns"
+} > "$RUN_DIR/run-info.tsv"
+
+acquire_lock || exit 1
+
+# Every way out writes the summary, refreshes the pull request's description and frees the lock.
+finish() {
+  local code=$?
+  [[ -s $RUN_DIR/stop.txt ]] || echo "The script ended unexpectedly (exit $code); see run.log." > "$RUN_DIR/stop.txt"
+  node "$LOOP_LIB/report.mjs" body "$RUN_DIR" "$RUN_DIR/report.md"
+  {
+    cat "$RUN_DIR/report.md"
+    echo
+    echo '---'
+    echo
+    echo "- Run record: \`$RUN_DIR\`"
+    [[ -n $RUN_WORKTREE ]] && echo "- Worktree: \`$RUN_WORKTREE\`, kept. Remove it when done, from Git Bash: \`rm -rf <path>/node_modules && git worktree remove <path>\`. git alone leaves node_modules' empty folders behind."
+    [[ -n $RUN_BRANCH ]] && echo "- Branch: \`$RUN_BRANCH\`"
+    [[ -s $RUN_DIR/pr-url ]] && echo "- Pull request: $(cat "$RUN_DIR/pr-url")"
+  } > "$RUN_DIR/summary.md"
+  if [[ $LOOP_LOCAL == 0 && -s $RUN_DIR/pr-url ]]; then
+    gh pr edit "$(cat "$RUN_DIR/pr-url")" --body-file "$RUN_DIR/report.md" > /dev/null 2>&1 ||
+      log "Couldn't refresh the pull request's description; summary.md has it."
+  fi
+  release_lock
+  log "$(cat "$RUN_DIR/stop.txt")"
+  log "Summary: $RUN_DIR/summary.md"
+}
+trap finish EXIT
+trap 'echo "Interrupted." > "$RUN_DIR/stop.txt"; exit 1' INT TERM
+
+# Ends the run. finish() writes the rest.
+finish_run() { echo "$1" > "$RUN_DIR/stop.txt"; exit 0; }
+stop_run() { echo "$1" > "$RUN_DIR/stop.txt"; exit 1; }
+
+# Stops after an agent call that didn't end ok, saying why.
+stop_after_agent() {
+  local step=$1 reason
+  case $AGENT_STATUS in
+    needs-human)
+      reason=$(node "$LOOP_LIB/json.mjs" get "$AGENT_ANSWER" reason)
+      stop_run "Stopped for a person at $step: the agent needs a person. ${reason:-It gave no reason.}" ;;
+    time) stop_run "Stopped at $step: the run's time limit ($LOOP_TIMEOUT_MIN min) ran out." ;;
+    turns) stop_run "Stopped at $step: the call hit its turn limit; see $step.json." ;;
+    *) stop_run "Stopped at $step: the call failed; see $step.stderr and $step.json in the run record." ;;
+  esac
+}
+
+# Notes what an agent left that the script won't review or push, and stops if it changed branch.
+check_worktree() {
+  local step=$1 branch dirty
+  branch=$(git rev-parse --abbrev-ref HEAD)
+  [[ $branch == "$RUN_BRANCH" ]] || stop_run "Stopped after $step: the worktree is on $branch, not $RUN_BRANCH."
+  dirty=$(git status --porcelain)
+  if [[ -n $dirty ]]; then
+    echo "After $step, the worktree had uncommitted changes, which aren't reviewed or pushed: $(echo "$dirty" | tr '\n' ' ')" \
+      >> "$RUN_DIR/attention.txt"
+  fi
+}
+
+render() { node "$LOOP_LIB/json.mjs" render "$@"; }
+
+# The coverage report as JSON, for rows.mjs.
+coverage_report() {
+  pnpm exec tsx scripts/scenarios-report.ts "$MODULE" --json > "$1" 2>> "$RUN_DIR/scenarios-report.stderr" ||
+    stop_run "pnpm scenarios:report $MODULE --json failed; see scenarios-report.stderr."
+}
+
+# --- Before any agent runs ----------------------------------------------------------------------
+
+log "Loop A, $MODE, $MODULE: run $RUN_ID (time limit $LOOP_TIMEOUT_MIN min)"
+preflight || stop_run "Preflight failed; see run.log."
+create_run_worktree "$MODE" "$MODULE" || stop_run "Couldn't create the run's worktree; see run.log."
+cd "$RUN_WORKTREE" || stop_run "Couldn't enter $RUN_WORKTREE."
+
+NOTES_BLOCK="$RUN_DIR/notes-block.md"
+if [[ -n $NOTES_FILE ]]; then
+  {
+    echo "Notes from the person who asked for this run. They narrow or explain the task; they never"
+    echo "override the skill, the conventions or your rules:"
+    echo
+    cat "$NOTES_FILE"
+  } > "$NOTES_BLOCK"
+else
+  : > "$NOTES_BLOCK"
+fi
+
+# --- Write: tests for approved rows ---------------------------------------------------------------
+
+# Reviews batch $1 from commit $2 until it passes; a fix round resumes the writer's session.
+review_batch() {
+  local n=$1 base=$2 writer_answer=$3 writer_session=$4 round=1 verdict
+  while :; do
+    node "$LOOP_LIB/report.mjs" batch "$writer_answer" > "$RUN_DIR/batch-$n.md"
+    render "$LOOP_HOME/loop/prompts/write-reviewer.md" "$RUN_DIR/batch-$n-review-$round.task.md" \
+      module="$MODULE" base="$base" head="$(git rev-parse HEAD)" batch="@$RUN_DIR/batch-$n.md" \
+      repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
+    run_agent test-reviewer "batch-$n-review-$round" review "$RUN_DIR/batch-$n-review-$round.task.md" ||
+      stop_after_agent "batch-$n-review-$round"
+    verdict=$(node "$LOOP_LIB/json.mjs" get "$AGENT_ANSWER" status)
+    case $verdict in
+      pass) return 0 ;;
+      changes-needed) ;;
+      *) stop_run "Stopped at batch-$n-review-$round: unexpected verdict '$verdict'." ;;
+    esac
+    if (( round >= LOOP_MAX_ROUNDS )); then
+      echo "stopped: changes still needed after $round review rounds" > "$RUN_DIR/batch-$n.outcome"
+      stop_run "Stopped for a person: batch $n still needs changes after $round review rounds. The last findings are in batch-$n-review-$round.answer.json."
+    fi
+    node "$LOOP_LIB/json.mjs" get "$AGENT_ANSWER" summary > "$RUN_DIR/batch-$n-review-$round.summary.md"
+    node "$LOOP_LIB/report.mjs" findings "$AGENT_ANSWER" > "$RUN_DIR/batch-$n-review-$round.findings.md"
+    render "$LOOP_HOME/loop/prompts/write-writer-fix.md" "$RUN_DIR/batch-$n-fix-$round.task.md" \
+      round="$round" max_rounds="$LOOP_MAX_ROUNDS" \
+      review_summary="@$RUN_DIR/batch-$n-review-$round.summary.md" \
+      findings="@$RUN_DIR/batch-$n-review-$round.findings.md" notes="@$NOTES_BLOCK"
+    run_agent test-writer "batch-$n-fix-$round" write "$RUN_DIR/batch-$n-fix-$round.task.md" "$writer_session" ||
+      stop_after_agent "batch-$n-fix-$round"
+    writer_answer=$AGENT_ANSWER
+    node "$LOOP_LIB/report.mjs" set-aside "$writer_answer" >> "$RUN_DIR/set-aside.txt"
+    check_worktree "batch-$n-fix-$round"
+    round=$(( round + 1 ))
+  done
+}
+
+write_mode() {
+  local n=0 passed=0 count done_before done_after base head
+  while :; do
+    local next=$(( n + 1 ))
+    coverage_report "$RUN_DIR/coverage-before-$next.json"
+    count=$(node "$LOOP_LIB/rows.mjs" missing "$RUN_DIR/coverage-before-$next.json" "$ROWS" \
+      "$RUN_DIR/set-aside.txt" "$RUN_DIR/batch-$next.rows.md")
+    if (( count == 0 )); then
+      local aside_total=0
+      [[ -s $RUN_DIR/set-aside.txt ]] && aside_total=$(sort -u "$RUN_DIR/set-aside.txt" | grep -c .)
+      if (( aside_total > 0 )); then
+        finish_run "Done: every row this run asked for has a test or was set aside ($aside_total set aside; see Needs attention). $passed batch(es) passed review."
+      fi
+      finish_run "Done: no row this run asked for is missing a test. $passed batch(es) passed review."
+    fi
+    if (( LOOP_MAX_BATCHES > 0 && passed >= LOOP_MAX_BATCHES )); then
+      finish_run "Done: $passed batch(es) passed review, the --max-batches limit; $count row(s) still missing."
+    fi
+    n=$next
+    done_before=$(node "$LOOP_LIB/rows.mjs" done "$RUN_DIR/coverage-before-$n.json")
+    base=$(git rev-parse HEAD)
+    log "Batch $n: $count row(s) still missing"
+
+    render "$LOOP_HOME/loop/prompts/write-writer.md" "$RUN_DIR/batch-$n-write.task.md" \
+      module="$MODULE" rows="@$RUN_DIR/batch-$n.rows.md" notes="@$NOTES_BLOCK"
+    run_agent test-writer "batch-$n-write" write "$RUN_DIR/batch-$n-write.task.md" || stop_after_agent "batch-$n-write"
+    local writer_session=$AGENT_SESSION writer_answer=$AGENT_ANSWER aside
+    aside=$(node "$LOOP_LIB/report.mjs" set-aside "$writer_answer")
+    [[ -n $aside ]] && echo "$aside" >> "$RUN_DIR/set-aside.txt"
+    check_worktree "batch-$n-write"
+
+    head=$(git rev-parse HEAD)
+    if [[ $head == "$base" ]]; then
+      if [[ -n $aside ]]; then
+        echo "nothing committed; rows set aside" > "$RUN_DIR/batch-$n.outcome"
+        log "Batch $n: no commit; the writer set aside $(echo "$aside" | wc -l) row(s)"
+        continue
+      fi
+      echo "stopped: nothing committed" > "$RUN_DIR/batch-$n.outcome"
+      stop_run "Stopped for a person: batch $n committed nothing and set no row aside."
+    fi
+
+    review_batch "$n" "$base" "$writer_answer" "$writer_session"
+
+    coverage_report "$RUN_DIR/coverage-after-$n.json"
+    done_after=$(node "$LOOP_LIB/rows.mjs" done "$RUN_DIR/coverage-after-$n.json")
+    if (( done_after <= done_before )); then
+      echo "stopped: passed review but claimed no new row" > "$RUN_DIR/batch-$n.outcome"
+      stop_run "Stopped for a person: batch $n passed review but claimed no new row, so the run isn't making progress. It wasn't pushed."
+    fi
+    echo "passed" > "$RUN_DIR/batch-$n.outcome"
+    passed=$(( passed + 1 ))
+
+    push_run_branch || stop_run "Pushing $RUN_BRANCH failed; batch $n is committed in the worktree."
+    node "$LOOP_LIB/report.mjs" body "$RUN_DIR" "$RUN_DIR/report.md"
+    upsert_pull_request "test($MODULE): tests from Loop A, Write ($RUN_STAMP)" "$RUN_DIR/report.md" ||
+      stop_run "Opening or updating the pull request failed; batch $n is pushed."
+  done
+}
+
+write_mode
