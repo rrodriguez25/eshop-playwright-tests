@@ -16,7 +16,7 @@ read it before changing anything.
 
 - Node 26 (`.nvmrc`), pnpm (version pinned in `package.json`). Use pnpm, never npm or yarn.
 - `pnpm test`, `pnpm test:ui`, `pnpm test:api`, `pnpm typecheck`, `pnpm report`.
-- Scenario catalog: `pnpm check:scenarios`, `pnpm scenarios:report [module]`,
+- Scenario catalog: `pnpm check:scenarios`, `pnpm scenarios:report [module] [--unclaimed]`,
   `pnpm inventory:generate` (needs `ESHOP_SOURCE_DIR` in `.env`), `pnpm test:tooling`. Scripts in
   `scripts/*.ts` run with `tsx`.
 - Run `pnpm typecheck`, `pnpm check:scenarios` and the affected tests before every commit.

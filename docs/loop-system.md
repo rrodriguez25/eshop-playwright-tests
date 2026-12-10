@@ -162,7 +162,8 @@ The turn limits above are starting guesses, tuned from the first runs' records.
 
 | Option | Means |
 | --- | --- |
-| `--rows <ids or patterns>` | Write: only these rows. Mine and Harvest: only these screens, endpoints or specs. Default: every missing row |
+| `--rows <ids or patterns>` | Write: only these rows (`ORD-READ-*`). Mine: only these inventory screens and endpoints (`webapp:/user/*, POST /Account/Login`). Harvest: only the tests in these spec files (`tests/ui/login*`). Commas separate patterns, and so do spaces, except inside an endpoint id. Default: everything |
+| `--base-branch <branch>` | The branch the run starts from and opens its pull request against (`LOOP_BASE_BRANCH`). To try a loop change from a pushed branch before it's merged |
 | `--notes <file>` | The requester's details, added to every agent's prompt |
 | `--timeout`, `--max-rounds`, `--max-batches`, `--repeat-each`, `--budget-usd` | Override the setting of the same name in `loop/config.sh` for this run |
 | `--local` | Don't push or open a pull request; the commits stay in the run's worktree. For trying the loop out |
@@ -195,25 +196,41 @@ with `core.longpaths`; Git Bash's `rm` deletes them.
 ### Mine: discover scenarios
 
 1. `scenario-miner` mines the module from eShop's source and the running app into new catalog
-   rows, starting from what `pnpm scenarios:report <module>` says no row names yet.
-2. The script runs `pnpm check:scenarios` itself. If it reports errors, the miner's session is
-   resumed with them, once.
-3. The script pushes the branch and opens a pull request whose description is the miner's
-   report.
+   rows and commits them. Its prompt lists the module's inventory screens and endpoints no row
+   names yet (`rows.mjs unnamed`, narrowed by `--rows`). An empty list doesn't end the run: a
+   screen a row already names can still have behaviour no row states.
+2. The script checks the commits itself (`check_mined`): `scope.mjs` (Mine changes only
+   `test-tooling/scenarios/`) and `pnpm check:scenarios` (0 errors). If either fails, the miner's
+   session is resumed with the problems (`mine-miner-fix.md`), once; if they still fail, the run
+   stops for a person and pushes nothing.
+3. The script pushes the branch and opens a pull request whose description is built from the
+   miner's answer (`loop/schemas/mine.json`): rows by kind, suspected eShop defects, tests that
+   already check a new row, gaps, questions, the warnings its rows cause, and the checks and cost.
+
+A miner that commits nothing ends the run with exit 0 and no pull request; its answer says why.
 
 **Merging that pull request approves the rows.** That is the human checkpoint: Write only uses
 rows already on `main`.
 
 ### Mine: harvest scenarios
 
-The same steps, but the miner starts from tests that already exist and claim no row. For each
-one, it finds the eShop source the test relies on and writes a row the test proves, then adds
-the matching `claims()` to the test. Harvest is the only mode where the miner may edit a spec,
-and only to add `claims()`. Because specs change, the script also runs `pnpm typecheck` with
-`check:scenarios` before it pushes.
+The same steps, but the miner starts from tests that already exist and claim no row: `pnpm
+scenarios:report --unclaimed --json`, narrowed by `--rows` to spec files. Every such test is
+offered, whatever its module; the miner leaves unclaimed, with the reason, the ones that belong to
+another module or check the suite's own code. For each one it keeps, it finds the eShop source the
+test relies on, claims the row that states it or writes one, and adds the matching `claims()`
+to the test. A run with no unclaimed test ends at once, with exit 0.
 
-`test-scenario-discovery` has no harvest procedure yet. It will be added from a real harvest
-run, as every skill is.
+Harvest is the only mode where the miner may edit a spec, and only to add `claims()`:
+`scope.mjs` compares each changed spec with its `claims()` calls and their import removed and
+whitespace ignored, and refuses any other difference, a new file under `tests/` (a mining probe
+left behind) and any change outside `tests/` and `test-tooling/scenarios/`. Because specs
+change, the script also runs `pnpm typecheck` with `check:scenarios` before it pushes.
+
+The miner follows `test-scenario-discovery`'s "Harvest" section, written from the first real
+harvest run (on identity): it claims an existing row from any catalog, writes new rows only in the
+run's module, and leaves tests of the suite's own code unclaimed. The prompt asks it to note in
+`leftovers` what the procedure didn't anticipate, so the skill keeps improving from real runs.
 
 ### Write: tests for approved rows
 
@@ -386,5 +403,14 @@ Its agent, its tools and how it reaches CI are decided when it's built.
      gone through the reviewer in a loop run yet; the first module with missing rows will do
      that.
 4. The `loop-launch` skill, written from launching that first Write run by hand.
-5. Mine mode; then Harvest, with its procedure added to `test-scenario-discovery` from that run.
+5. Done: Mine and Harvest modes, `scope.mjs`, `pnpm scenarios:report --unclaimed`, the miner's
+   prompts and schema, and `--base-branch`. Checked two ways:
+   - With a stand-in `claude`: a clean Mine; a Mine with a stray file outside the catalog,
+     caught by `scope.mjs` and fixed when the miner was resumed; a Harvest that changed an
+     assertion and didn't fix it, stopped for a person with nothing pushed; and a Harvest with
+     no unclaimed test.
+   - One real Harvest run on identity, `--local`, from this branch: in 30 turns for $1.04 the
+     miner started identity's catalog with 3 rows, claimed them from 5 tests, and gave a reason
+     for each of the other 26. Its notes became the skill's Harvest section. No real Mine run
+     yet: the first will be on identity's unnamed screens and endpoints.
 6. Update [`ai-workflow.md`](ai-workflow.md)'s "Where things stand".

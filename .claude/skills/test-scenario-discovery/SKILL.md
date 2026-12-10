@@ -12,6 +12,7 @@ about what eShop **should** do, with the evidence behind it. The output is a com
 change and a report; the mining loop (Loop A) opens the pull request from them, and that pull
 request is where a person approves the scenarios. Mining writes no tests and logs no
 bugs: tests confirm behaviour later, and bugs are logged only when a correct test fails.
+Harvest (below) is the same work started from tests that already exist.
 
 The rules for a row (ids, what listing a screen or endpoint promises, kinds, sources) are in
 `docs/scenario-catalog.md`. This skill is the procedure; it doesn't repeat them.
@@ -127,6 +128,37 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
      and the rows behind each warning
    - existing tests that already check a row, for the writer to claim; mining adds no `claims()`
 
+## Harvest: rows from existing tests
+
+Harvest starts from tests that claim no row (`pnpm scenarios:report --unclaimed`) instead of from
+the inventory, and is the one kind of mining that adds `claims()`. The loop offers every unclaimed
+test, whatever its module. Written from the first harvest run, on identity.
+
+1. **Sort each test offered,** reading what its assertions check, not its title:
+   - **The suite's own code** (fixtures, helpers, the contract validator, how users log in,
+     cleanup): leave it unclaimed, even when an assertion repeats a row's behaviour. The tests
+     written for that behaviour claim the row.
+   - **A row in any catalog already states it:** claim that row, whatever its module.
+   - **It needs a new row:** write it only in the run's module, following steps 2, 3 and 5 to 7
+     (requirement evidence, business terms, the module's own screen for behaviour in the header).
+     A test that needs a row in another module stays unclaimed; name the module, so its own
+     harvest picks it up.
+   - **It asserts nothing eShop requires:** leave it unclaimed and say what it does check.
+2. **An assertion made through the suite's own client** (an error the identity client throws)
+   checks eShop when only eShop's response decides it: read the client to confirm, and say so in
+   the row's `sourceNote`.
+3. **A test wrapped in `knownBug`** claims the row for the correct behaviour, never for the bug;
+   the row's `sourceNote` names the bug's id.
+4. **Add the claims with the Edit tool:** `claims('<ROW-ID>', '<layer>')` after the title, the
+   layer from the spec's folder, and `claims` in the import from `fixtures/test`. Change nothing
+   else in the spec; the loop refuses any other difference. `sed` through Bash is refused in a
+   loop run.
+5. **Check:** `pnpm typecheck`, `pnpm check:scenarios` (0 errors) and `pnpm scenarios:report
+   <module>`. There's no need to run the specs: `claims()` only adds a tag.
+6. **Report** each test offered once: claimed (with its rows) or unclaimed (with why), plus the
+   usual report from step 9. A row harvested from a test owes every layer it lists, so a row with
+   a screen and an endpoint whose test is an API test leaves a UI test missing; say so.
+
 ## Common mistakes
 
 | Mistake | Instead |
@@ -141,5 +173,6 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
 | A UI row and an API row saying the same thing | One row listing both, when the page shows the endpoint's result unchanged (step 6) |
 | A `behaviour` that starts "GET /api/orders returns…" | Business terms: "A user's order list contains only the orders they placed." (step 6) |
 | Changing a static user's bag to check something | A throwaway probe with `user: 'new'` (step 5) |
-| Adding `claims()` to tests | Report them; claiming is the test writer's job |
+| Adding `claims()` to tests while mining | Report them; claiming is the test writer's job, or a harvest's (see Harvest) |
+| Harvest: claiming a row for a test of the suite's own code | Leave it unclaimed; the tests written for the behaviour claim it |
 | Pushing the branch or opening the pull request | Commit and report; the mining loop opens it (step 9) |
