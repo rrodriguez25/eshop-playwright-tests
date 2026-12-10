@@ -373,7 +373,17 @@ Its agent, its tools and how it reaches CI are decided when it's built.
    (`--setting-sources project`): a person's own settings and plugins are for their interactive
    sessions, and a plugin's instructions could pull an agent off its skill. With it, no user
    plugin's skills load and the project's skills still do.
-3. Write mode end to end on one module with missing rows.
+3. Done: `loop.sh` with Write mode, `git.sh`, `rows.mjs`, `report.mjs`, the writer's prompts and
+   schema. Checked two ways:
+   - Every path through the loop, with a stand-in `claude` on PATH and everything else real
+     (preflight against eShop, the worktree, the coverage reports): a pass after a fix round
+     that resumes the writer's session, the round limit, `needs-human`, a batch with no commit,
+     and a batch that only sets a row aside.
+   - One real run, `--local`, on ordering's one missing row, `ORD-FX-PAYMENT-FAILED`: the writer
+     set it aside in 8 turns for $0.41, because one order's payment can't fail alone (it's one
+     system-wide setting of eShop's PaymentProcessor), and the run finished. No real batch has
+     gone through the reviewer in a loop run yet; the first module with missing rows will do
+     that.
 4. The `loop-launch` skill, written from launching that first Write run by hand.
 5. Mine mode; then Harvest, with its procedure added to `test-scenario-discovery` from that run.
 6. Update [`ai-workflow.md`](ai-workflow.md)'s "Where things stand".
