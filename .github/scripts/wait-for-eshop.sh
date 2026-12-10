@@ -4,14 +4,25 @@
 # The ports are each service's http launch profile in eShop's source.
 set -uo pipefail
 
-TIMEOUT_SECONDS=${TIMEOUT_SECONDS:-900}
+TIMEOUT_SECONDS=${TIMEOUT_SECONDS:-300}
 LOG=eshop.log
 PID=$(cat eshop.pid)
 
+# eshop.log holds only the Aspire CLI's banner: the services' own output is in Aspire's logs
+# (uploaded by the workflow) and the containers' in Docker, so a failure prints both.
 fail() {
   echo "::error::$1"
   echo "--- last 200 lines of $LOG ---"
   tail -n 200 "$LOG"
+  echo "--- containers ---"
+  docker ps -a --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+  local container
+  for container in $(docker ps -a --format '{{.Names}}'); do
+    echo "--- last 50 lines of container $container ---"
+    docker logs --tail 50 "$container" 2>&1
+  done
+  echo "--- Aspire's logs (also in the eshop-log artifact) ---"
+  find ~/.aspire/logs -type f -print -exec tail -n 100 {} \; 2> /dev/null
   exit 1
 }
 

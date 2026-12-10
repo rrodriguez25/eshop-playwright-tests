@@ -111,5 +111,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: eshop-log
-          path: eshop.log
+          path: |
+            eshop.log
+            ~/.aspire/logs/
           retention-days: 14
