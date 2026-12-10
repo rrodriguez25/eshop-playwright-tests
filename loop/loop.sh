@@ -116,7 +116,7 @@ finish() {
     echo '---'
     echo
     echo "- Run record: \`$RUN_DIR\`"
-    [[ -n $RUN_WORKTREE ]] && echo "- Worktree: \`$RUN_WORKTREE\`, kept. Remove it when done with \`git -c core.longpaths=true worktree remove <path>\`: node_modules' paths are too long for Windows' default limit."
+    [[ -n $RUN_WORKTREE ]] && echo "- Worktree: \`$RUN_WORKTREE\`, kept. Remove it when done, from Git Bash: \`rm -rf <path>/node_modules && git worktree remove <path>\`. git alone leaves node_modules' empty folders behind."
     [[ -n $RUN_BRANCH ]] && echo "- Branch: \`$RUN_BRANCH\`"
     [[ -s $RUN_DIR/pr-url ]] && echo "- Pull request: $(cat "$RUN_DIR/pr-url")"
   } > "$RUN_DIR/summary.md"

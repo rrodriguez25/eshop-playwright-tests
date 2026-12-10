@@ -187,9 +187,10 @@ second, so runs started one after another never share a record or a branch.
 
 A run that stops for any reason (a limit, `needs-human`, a failure) keeps its worktree and run
 record for a person to look at, and pushes nothing it hadn't already pushed. The summary names
-the worktree, and a person removes it when done, with `git -c core.longpaths=true worktree
-remove <path>`: its `node_modules` has paths longer than Windows allows by default, and without
-the option git unregisters the worktree but leaves part of the folder behind.
+the worktree, and a person removes it when done, from Git Bash: `rm -rf <path>/node_modules &&
+git worktree remove <path>`. Why: `node_modules` has paths longer than Windows allows by default,
+and `git worktree remove` alone unregisters the worktree but leaves its folders behind, even
+with `core.longpaths`; Git Bash's `rm` deletes them.
 
 ### Mine: discover scenarios
 
