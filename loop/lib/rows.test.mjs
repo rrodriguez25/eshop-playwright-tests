@@ -67,6 +67,51 @@ test('done: counts covered and blocked obligations', () => {
   assert.equal(run('done', report).out, '2');
 });
 
+test('unnamed: lists screens then endpoints no row names, narrowed by patterns', () => {
+  const file = join(dir, 'unnamed.json');
+  writeFileSync(file, JSON.stringify({
+    rows: [],
+    unnamedScreens: ['identity:/account/login', 'webapp:/user/login'],
+    unnamedEndpoints: ['GET /Account/Login', 'POST /Account/Login'],
+  }));
+
+  assert.equal(run('unnamed', file, '-', out).out, '4');
+  assert.equal(readFileSync(out, 'utf8'), [
+    '- screen identity:/account/login',
+    '- screen webapp:/user/login',
+    '- endpoint GET /Account/Login',
+    '- endpoint POST /Account/Login',
+    '',
+  ].join('\n'));
+  assert.equal(run('unnamed', file, 'webapp:*, POST /Account/Login', out).out, '2');
+});
+
+test('unclaimed: lists tests by spec file, marking skipped ones, narrowed by patterns', () => {
+  const file = join(dir, 'unclaimed.json');
+  writeFileSync(file, JSON.stringify([
+    { file: 'tests/ui/login.ui.spec.ts', line: 7, title: 'Login - A', layer: 'ui', skipped: false },
+    { file: 'tests/api/identity.api.spec.ts', line: 6, title: 'Identity - B', layer: 'api', skipped: true },
+  ]));
+
+  assert.equal(run('unclaimed', file, '-', out).out, '2');
+  assert.equal(readFileSync(out, 'utf8'), [
+    '- tests/ui/login.ui.spec.ts:7 (ui): Login - A',
+    '- tests/api/identity.api.spec.ts:6 (api, skipped): Identity - B',
+    '',
+  ].join('\n'));
+  assert.equal(run('unclaimed', file, 'tests/api/*', out).out, '1');
+});
+
+test('unclaimed: anything but a list of tests is an error, not an empty list', () => {
+  const file = join(dir, 'overview.json');
+  writeFileSync(file, JSON.stringify([{ module: { id: 'catalog' }, rows: [] }]));
+
+  const r = run('unclaimed', file, '-', out);
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /isn't scenarios:report --unclaimed --json/);
+});
+
 test('a file that is not one module report is an error', () => {
   const bad = join(dir, 'bad.json');
   writeFileSync(bad, '[]');

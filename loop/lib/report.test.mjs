@@ -122,3 +122,43 @@ test('body: a run that finished has no early-stop note, and one with no batch sa
   assert.match(body, /### Needs attention\n\nNothing\./);
   assert.doesNotMatch(body, /stopped early/);
 });
+
+test("body, Harvest: rows by kind, claims, tests left unclaimed and the run's checks, from the fix round's answer", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  const put = (name, value) => writeFileSync(join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));
+  put('run-info.tsv', 'run_id\tr1\nmode\tharvest\nmodule\tidentity\nstarted\t2026-12-10 12:00\nrows\t-\n');
+  put('harvest.answer.json', { status: 'done', summary: 'First try.', rows: [], checks: [] });
+  put('harvest-fix.answer.json', {
+    status: 'done',
+    summary: 'Rows for the login tests.',
+    rows: [
+      { id: 'IDN-READ-SIGN-IN', kind: 'happy', behaviour: 'A visitor sees Sign in.' },
+      { id: 'IDN-VAL-UNKNOWN-USER', kind: 'error', behaviour: 'An unknown user is refused.', suspected: true },
+    ],
+    kinds: [{ kind: 'regression', covers: 'None: no fixed Identity bug.' }],
+    suspected: [{ row: 'IDN-VAL-UNKNOWN-USER', evidence: 'AccountController.cs:80', seen: 'a 200' }],
+    claimed: [{ test: 'tests/ui/login.ui.spec.ts:62 Login - Header shows Sign in', rows: ['IDN-READ-SIGN-IN'] }],
+    not_claimed: [{ test: 'tests/ui/login.ui.spec.ts:38 Login - logInAs switches', why: "Checks the suite's own login fixture." }],
+    gaps: ['The logout screen has no observable state.'],
+    checks: [{ command: 'pnpm typecheck', result: '0 errors' }],
+  });
+  put('checks.txt', 'Only the files harvest may change were changed.\n`pnpm typecheck`: 0 errors\n');
+  put('stop.txt', 'Done: the rows and claims passed the run\'s checks and are in the pull request.');
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(body, /^## Loop A, Harvest: identity/);
+  assert.match(body, /Rows for the login tests\./, "the fix round's answer");
+  assert.doesNotMatch(body, /First try/);
+  assert.match(body, /\*\*Merging this pull request approves the rows and the claims\.\*\*/);
+  assert.match(body, /\*\*happy\*\* \(1\)\n\n- IDN-READ-SIGN-IN: A visitor sees Sign in\./);
+  assert.match(body, /- IDN-VAL-UNKNOWN-USER \(suspected eShop bug\): An unknown user is refused\./);
+  assert.match(body, /\*\*regression\*\* \(0\): None: no fixed Identity bug\./);
+  assert.match(body, /### Tests claimed\n\n- tests\/ui\/login\.ui\.spec\.ts:62 Login - Header shows Sign in: IDN-READ-SIGN-IN/);
+  assert.match(body, /Left unclaimed:\n- tests\/ui\/login\.ui\.spec\.ts:38 Login - logInAs switches: Checks the suite's own login fixture\./);
+  assert.match(body, /IDN-VAL-UNKNOWN-USER: AccountController\.cs:80 Seen: a 200/);
+  assert.match(body, /- Gap: The logout screen has no observable state\./);
+  assert.match(body, /The run's own checks before pushing:\n- Only the files harvest may change were changed\./);
+  assert.doesNotMatch(body, /stopped early/);
+});

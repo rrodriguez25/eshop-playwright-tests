@@ -7,7 +7,7 @@ LOOP_TIMEOUT_MIN=45          # --timeout: time limit for the whole run, in minut
 LOOP_MAX_ROUNDS=3            # --max-rounds: Write, review rounds per batch before stopping
 LOOP_MAX_BATCHES=0           # --max-batches: Write, batches that pass before stopping; 0 = no limit
 LOOP_REPEAT_EACH=3           # --repeat-each: how many times the reviewer runs each changed spec
-LOOP_BASE_BRANCH=main        # branch each run starts from and opens its pull request against
+LOOP_BASE_BRANCH=main        # --base-branch: branch each run starts from and opens its pull request against
 
 # Model and turn limit per agent (--model and --max-turns on each call). The turn limits are
 # starting guesses, to be tuned from the first runs' records.

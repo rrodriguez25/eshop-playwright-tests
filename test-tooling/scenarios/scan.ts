@@ -22,6 +22,16 @@ export interface Claim {
   skipped: boolean;
 }
 
+/** A test under tests/ui or tests/api that claims no row: what Harvest starts from. */
+export interface UnclaimedTest {
+  file: string;
+  line: number;
+  title: string;
+  layer: Layer;
+  /** `test.skip` or `test.fixme`, or inside a skipped describe. */
+  skipped: boolean;
+}
+
 const LAYER_FOLDERS: Readonly<Record<Layer, string>> = { ui: 'tests/ui/', api: 'tests/api/' };
 const TEST_VARIANTS = new Set(['fail', 'skip', 'fixme', 'only']);
 const DESCRIBE_VARIANTS = new Set(['serial', 'parallel', 'only', 'skip', 'fixme']);
@@ -137,7 +147,7 @@ function literalIds(node: ts.Expression | undefined): string[] | null {
   return null;
 }
 
-function scanFile(file: string, repoRoot: string, claims: Claim[], problems: Problem[]): void {
+function scanFile(file: string, repoRoot: string, claims: Claim[], problems: Problem[], unclaimed: UnclaimedTest[]): void {
   const relativeFile = repoRelative(file, repoRoot);
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   const folderLayer = layerOfSpec(relativeFile);
@@ -197,8 +207,18 @@ function scanFile(file: string, repoRoot: string, claims: Claim[], problems: Pro
       const variant = testVariant(node);
       if (variant !== null && title !== null && isFunction(last)) {
         const fullTitle = [...context.describes, title].join(' › ');
-        for (const argument of node.arguments.slice(1, -1)) {
+        const middle = node.arguments.slice(1, -1);
+        for (const argument of middle) {
           if (isClaimsCall(argument)) readClaim(argument, node, fullTitle, variant, last, context);
+        }
+        if (folderLayer && !middle.some(isClaimsCall)) {
+          unclaimed.push({
+            file: relativeFile,
+            line: lineOf(node),
+            title: fullTitle,
+            layer: folderLayer,
+            skipped: context.skipped || variant === 'skip' || variant === 'fixme',
+          });
         }
       }
       if (isClaimsCall(node) && !handled.has(node)) {
@@ -210,10 +230,17 @@ function scanFile(file: string, repoRoot: string, claims: Claim[], problems: Pro
   visit(source, { describes: [], skipped: false, knownBug: false });
 }
 
-/** Every `claims()` in the specs under `testsDir`, and every way one is written wrong. */
-export function scanSpecs(testsDir: string, repoRoot: string): { claims: Claim[]; problems: Problem[] } {
+/**
+ * Every `claims()` in the specs under `testsDir`, every way one is written wrong, and the tests
+ * under tests/ui and tests/api that claim nothing.
+ */
+export function scanSpecs(
+  testsDir: string,
+  repoRoot: string,
+): { claims: Claim[]; problems: Problem[]; unclaimed: UnclaimedTest[] } {
   const claims: Claim[] = [];
   const problems: Problem[] = [];
-  for (const file of specFiles(testsDir).sort()) scanFile(file, repoRoot, claims, problems);
-  return { claims, problems };
+  const unclaimed: UnclaimedTest[] = [];
+  for (const file of specFiles(testsDir).sort()) scanFile(file, repoRoot, claims, problems, unclaimed);
+  return { claims, problems, unclaimed };
 }

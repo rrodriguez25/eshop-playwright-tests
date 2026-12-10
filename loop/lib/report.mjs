@@ -6,9 +6,10 @@
 //   node report.mjs body <run-dir> <out.md>          The run's report: the pull request's description and summary.md.
 //
 // `body` reads what loop.sh leaves in the run's folder: run-info.tsv (key, value), steps.tsv (one
-// line per agent call, from run-agent.sh), batch-<n>-write / -fix-<r> / -review-<r>.answer.json,
-// batch-<n>.outcome (pass, or why the batch stopped), attention.txt (the script's own notes)
-// and stop.txt (why the run stopped).
+// line per agent call, from run-agent.sh), attention.txt (the script's own notes) and stop.txt
+// (why the run stopped). Write: batch-<n>-write / -fix-<r> / -review-<r>.answer.json and
+// batch-<n>.outcome (pass, or why the batch stopped). Mine and Harvest: <mode>.answer.json,
+// <mode>-fix.answer.json after a fix round, and checks.txt (the script's checks).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -75,6 +76,7 @@ function batchNumbers(dir) {
 
 function body(dir) {
   const info = Object.fromEntries(readLines(join(dir, 'run-info.tsv')).map((l) => l.split('\t')));
+  if (info.mode === 'mine' || info.mode === 'harvest') return mineBody(dir, info);
   const batches = batchNumbers(dir).map((n) => ({ n, ...batchFiles(dir, n) }));
   const stop = readLines(join(dir, 'stop.txt')).join(' ') || 'still running';
   const out = [];
@@ -126,17 +128,78 @@ function body(dir) {
     const last = b.reviews.at(-1);
     if (last?.checks?.length) out.push(`Batch ${b.n}, the reviewer's checks in its last round:`, list(checkLines(last.checks)), '');
   }
+  out.push(...costTable(dir));
+  return `${out.join('\n').trimEnd()}\n`;
+}
+
+// One line per agent call from steps.tsv, and the total.
+function costTable(dir) {
   const steps = readLines(join(dir, 'steps.tsv')).map((l) => l.split('\t'));
-  if (steps.length) {
-    out.push('| Step | Agent | Result | Cost | Turns | Time |', '| --- | --- | --- | --- | --- | --- |');
-    let total = 0;
-    for (const [step, agent, , status, answer, cost, turns, took] of steps) {
-      total += Number(cost) || 0;
-      const result = answer && answer !== '-' ? `${status} (${answer})` : status;
-      out.push(`| ${step} | ${agent} | ${result} | $${(Number(cost) || 0).toFixed(2)} | ${turns} | ${Math.round(Number(took) / 60)} min |`);
-    }
-    out.push('', `Total: $${total.toFixed(2)}.`);
+  if (!steps.length) return [];
+  const out = ['| Step | Agent | Result | Cost | Turns | Time |', '| --- | --- | --- | --- | --- | --- |'];
+  let total = 0;
+  for (const [step, agent, , status, answer, cost, turns, took] of steps) {
+    total += Number(cost) || 0;
+    const result = answer && answer !== '-' ? `${status} (${answer})` : status;
+    out.push(`| ${step} | ${agent} | ${result} | $${(Number(cost) || 0).toFixed(2)} | ${turns} | ${Math.round(Number(took) / 60)} min |`);
   }
+  out.push('', `Total: $${total.toFixed(2)}.`);
+  return out;
+}
+
+// Mine and Harvest: one miner answer (the fix round's, when there was one) and the script's checks.
+function mineBody(dir, info) {
+  const mode = info.mode === 'harvest' ? 'Harvest' : 'Mine';
+  const files = readdirSync(dir);
+  const answerFile = [`${info.mode}-fix.answer.json`, `${info.mode}.answer.json`].find((f) => files.includes(f));
+  const a = answerFile ? readJson(join(dir, answerFile)) : undefined;
+  const stop = readLines(join(dir, 'stop.txt')).join(' ') || 'still running';
+  const out = [`## Loop A, ${mode}: ${info.module ?? '?'}`, ''];
+  out.push(`Run \`${info.run_id ?? '?'}\`, started ${info.started ?? '?'}. ${stop}`);
+  if (info.rows && info.rows !== '-') out.push('', `Asked for: \`${info.rows}\``);
+  if (info.notes) out.push('', `The requester's notes for this run are in \`${info.notes}\` on the machine that ran it.`);
+  if (a) {
+    out.push('', a.summary);
+    out.push('', `**Merging this pull request approves the rows${mode === 'Harvest' ? ' and the claims' : ''}.** Write mode only uses rows on main.`);
+  }
+
+  out.push('', '### Rows added', '');
+  const rows = a?.rows ?? [];
+  if (!rows.length) out.push('None.');
+  for (const kind of ['happy', 'error', 'edge', 'regression']) {
+    const ofKind = rows.filter((r) => r.kind === kind);
+    const covers = (a?.kinds ?? []).find((k) => k.kind === kind)?.covers;
+    if (!ofKind.length && !covers) continue;
+    out.push(`**${kind}** (${ofKind.length})${covers ? `: ${covers}` : ''}`, '');
+    if (ofKind.length) out.push(list(ofKind.map((r) => `${r.id}${r.suspected ? ' (suspected eShop bug)' : ''}: ${r.behaviour}`)), '');
+  }
+
+  if (mode === 'Harvest') {
+    out.push('### Tests claimed', '');
+    out.push(a?.claimed?.length ? list(a.claimed.map((c) => `${c.test}: ${c.rows.join(', ')}`)) : 'None.', '');
+    if (a?.not_claimed?.length) out.push('Left unclaimed:', list(a.not_claimed.map((c) => `${c.test}: ${c.why}`)), '');
+  }
+
+  out.push('### Suspected eShop defects', '');
+  out.push(a?.suspected?.length ? list(a.suspected.map((s) => `${s.row}: ${s.evidence}${s.seen ? ` Seen: ${s.seen}` : ''}`)) : 'None.', '');
+
+  out.push('### Needs attention', '');
+  const attention = [
+    ...(a?.claimable ?? []).map((c) => `Already checks a new row, for the test writer to claim: ${c.test} (${c.rows.join(', ')})`),
+    ...(a?.gaps ?? []).map((g) => `Gap: ${g}`),
+    ...(a?.questions ?? []).map((q) => `Question: ${q}`),
+    ...(a?.warnings ?? []).map((w) => `Warning: ${w.warning}. ${w.why}`),
+    ...(a?.leftovers ?? []),
+    ...readLines(join(dir, 'attention.txt')),
+  ];
+  if (!/^Done/.test(stop)) attention.push(`The run stopped early: ${stop}`);
+  out.push(attention.length ? list(attention) : 'Nothing.', '');
+
+  out.push('### Checks and cost', '');
+  const scriptChecks = readLines(join(dir, 'checks.txt'));
+  if (scriptChecks.length) out.push("The run's own checks before pushing:", list(scriptChecks), '');
+  if (a?.checks?.length) out.push("The miner's checks:", list(checkLines(a.checks)), '');
+  out.push(...costTable(dir));
   return `${out.join('\n').trimEnd()}\n`;
 }
 

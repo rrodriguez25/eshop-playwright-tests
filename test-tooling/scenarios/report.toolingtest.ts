@@ -49,7 +49,7 @@ function result(): CheckResult {
     claim('CAT-READ-LIST', 'api'),
     claim('CAT-VAL-NAME', 'api', { knownBug: true }),
   ];
-  return { problems: [], obligations: computeObligations(catalogs, claims), catalogs, modules: MODULES, inventory: INVENTORY, claims };
+  return { problems: [], obligations: computeObligations(catalogs, claims), catalogs, modules: MODULES, inventory: INVENTORY, claims, unclaimed: [] };
 }
 
 test('Scenario report - Module report summarises owed, covered, blocked and missing per layer', () => {
