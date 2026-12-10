@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(test-reviewer)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm check:scenarios)",
+      "Bash(pnpm scenarios:report *)",
+      "Bash(pnpm test:tooling)",
+      "Bash(pnpm test)",
+      "Bash(pnpm exec playwright test *)"
+    ],
+    "deny": [
+      "Edit",
+      "Write",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git remote *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git reset *)",
+      "Bash(git rebase *)",
+      "Bash(gh *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/loop/hooks/block-remote.mjs\"" }]
+      }
+    ]
+  }
+}

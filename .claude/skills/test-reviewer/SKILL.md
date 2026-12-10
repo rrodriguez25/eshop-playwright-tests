@@ -10,8 +10,8 @@ description: Use when reviewing a change to this suite's tests, page objects, fi
 The reviewer decides whether a change is ready for a person to review: each test proves what it
 claims, follows the conventions, and is stable in parallel. It starts with a fresh context and
 never sees how the change was written, so its read isn't anchored on the writer's. It reads and
-runs; it never edits, commits, pushes or comments. `playwright-suite` sends its findings back to
-`test-writer` until the verdict is pass.
+runs; it never edits, commits, pushes or comments. The loop's Write mode (`docs/loop-system.md`)
+sends its findings back to `test-writer` until the verdict is pass.
 
 The rules it checks against are in `docs/playwright-conventions.md` and
 `docs/scenario-catalog.md`. This skill is the procedure and doesn't repeat them.
