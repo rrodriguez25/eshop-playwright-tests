@@ -1,0 +1,76 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "enum": ["done", "needs-human"],
+      "description": "done: the batch is committed (or every row taken was set aside). needs-human: you couldn't go on; say why in reason."
+    },
+    "reason": { "type": "string", "description": "Why you couldn't go on, when status is needs-human." },
+    "summary": { "type": "string", "description": "Two or three sentences: which rows the batch covers and how." },
+    "rows": {
+      "type": "array",
+      "description": "Every row you took into this batch, set aside or not.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "result": {
+            "enum": ["covered", "blocked", "set-aside"],
+            "description": "covered: a passing test claims it. blocked: its test is wrapped in knownBug. set-aside: left unclaimed; say why in note."
+          },
+          "tests": { "type": "array", "items": { "type": "string" }, "description": "Titles of the tests that claim it." },
+          "note": { "type": "string", "description": "For set-aside, why: a layer the suite can't reach, or no requirement eShop enforces (then say it should be retired)." }
+        },
+        "required": ["id", "result", "tests"]
+      }
+    },
+    "added": {
+      "type": "array",
+      "description": "Page objects, components, fixtures, helpers and API service methods added or changed, and for which test.",
+      "items": {
+        "type": "object",
+        "properties": { "file": { "type": "string" }, "what": { "type": "string" } },
+        "required": ["file", "what"]
+      }
+    },
+    "bugs": {
+      "type": "array",
+      "description": "Bugs logged with pnpm bugs:add in this batch.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "evidence": { "type": "string", "description": "Expected, actual, and the eShop file:line." }
+        },
+        "required": ["id", "title", "evidence"]
+      }
+    },
+    "disputed": {
+      "type": "array",
+      "description": "When fixing review findings: the findings you didn't apply, and why they're wrong.",
+      "items": {
+        "type": "object",
+        "properties": { "finding": { "type": "string" }, "why": { "type": "string" } },
+        "required": ["finding", "why"]
+      }
+    },
+    "leftovers": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Data the tests leave behind, and anything else a person should know: rows noticed outside the batch, refactors worth doing, doc updates."
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "command": { "type": "string" },
+          "result": { "type": "string", "description": "Counts: passed, failed, flaky, skipped; or errors." }
+        },
+        "required": ["command", "result"]
+      }
+    }
+  },
+  "required": ["status", "summary", "rows", "added", "bugs", "checks"]
+}

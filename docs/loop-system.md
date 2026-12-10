@@ -5,7 +5,8 @@ step, each running as a dedicated agent that has one role and only the tools tha
 The scripts handle the control flow: the order of steps, the review rounds, the limits, git, and
 pull requests. The agents do the work the skills describe.
 
-Status: **design, for approval.** Nothing here is built yet. Loop B is documented for later and
+Status: Loop A's Write mode is built (see [Build order](#build-order)); Mine, Harvest and the
+launcher are next. Loop B is documented for later and
 won't be built in the first pass.
 
 ## Why scripts, not an orchestrating skill
@@ -24,13 +25,13 @@ scripts orchestrate, and the agents never push or open pull requests.
 | Windows wrapper | `loop/launch.cmd` | What every launch `.cmd` calls, and usable by hand: `loop\launch.cmd .loop\launch\<name>.sh`. It only finds Git's `bash.exe` and hands it the script; the launch script stays the one place a run's settings live (`pnpm test:loop` checks it) |
 | Entry script | `loop/loop.sh` | What a launch script calls: `loop/loop.sh <mode> <module> [options]` |
 | Config | `loop/config.sh` | Every setting a run can change, with its default and a comment (see [Configuration](#configuration)) |
-| Library | `loop/lib/` | `common.sh` (paths, config, logging), `preflight.sh` (checks before a run, and the run lock), `run-agent.sh` (one headless call), `json.mjs` (reads results and fills prompt templates, since Git Bash has no `jq`), `git.sh` (worktree, branch, push, pull request), `report.sh` (the run's summary) |
+| Library | `loop/lib/` | `common.sh` (paths, config, logging), `preflight.sh` (checks before a run, and the run lock), `run-agent.sh` (one headless call), `json.mjs` (reads results, reads a value from an answer, and fills prompt templates, since Git Bash has no `jq`), `rows.mjs` (the rows Write still owes, and its progress count, from `scenarios:report --json`), `git.sh` (worktree, branch, push, pull request), `report.mjs` (the batch and findings text in prompts, and the run's report: the pull request's description and `summary.md`). Each `.mjs` has a test `pnpm test:loop` runs |
 | Prompts | `loop/prompts/<mode>-<agent>.md` | The task each call gives its agent, with placeholders the script fills (`{{module}}`, `{{findings}}`) |
 | Schemas | `loop/schemas/*.json` | The JSON each agent returns (`--json-schema`), so the script branches on data, not prose |
 | Agents | `.claude/agents/<name>.md` | One per role: its instructions and the tools it has. Its model and turn limit come from `loop/config.sh` |
 | Permissions | `loop/permissions/<agent>.json` | Each agent's command and path rules and the push-blocking hook, passed to its calls with `--settings` |
 | Hook | `loop/hooks/guard.mjs` | In loop sessions, refuses `git push`, `git remote` and `gh`, a package manager run outside the run's checkout, and file edits outside it (`pnpm test:loop` checks it) |
-| Run record | `.loop/runs/<date>-<mode>-<module>/` (gitignored) | Every call's prompt, JSON result and session id, the reviewer's findings, the cost per step, `summary.md` |
+| Run record | `.loop/runs/<run id>/` (gitignored) | `run-info.tsv` (the settings the run used), `run.log`, every call's task, prompt, JSON result and answer, `steps.tsv` (status, cost, turns and time per call), the coverage report before and after each batch, `stop.txt` (why it ended), `summary.md` |
 
 ## Agents
 
@@ -164,6 +165,7 @@ The turn limits above are starting guesses, tuned from the first runs' records.
 | `--rows <ids or patterns>` | Write: only these rows. Mine and Harvest: only these screens, endpoints or specs. Default: every missing row |
 | `--notes <file>` | The requester's details, added to every agent's prompt |
 | `--timeout`, `--max-rounds`, `--max-batches`, `--repeat-each`, `--budget-usd` | Override the setting of the same name in `loop/config.sh` for this run |
+| `--local` | Don't push or open a pull request; the commits stay in the run's worktree. For trying the loop out |
 
 ## Loop A
 
@@ -175,13 +177,19 @@ Every run starts the same way:
    works; no other loop run is in progress (a lock file in `.loop/`). Why one at a time: every run
    shares one eShop and its single order queue, and the specs' timeouts assume one suite run's
    load.
-2. `git.sh` creates a worktree and a branch from `origin/$LOOP_BASE_BRANCH` for the run
-   (`loop/<mode>-<module>-<date>`), installs dependencies there, and copies the local `.env` into
-   it. The `.env` stays local: it is gitignored and never leaves the machine.
+2. `git.sh` creates a worktree, `.loop/worktrees/<run id>`, and a branch,
+   `loop/<mode>-<module>-<date>-<time>`, from `origin/$LOOP_BASE_BRANCH`. It installs dependencies
+   there and copies the local `.env` into it. The `.env` stays local: it is gitignored and never
+   leaves the machine.
+
+A run's id is `<date>-<time>-<mode>-<module>` (`2026-12-10-153012-write-ordering`), to the
+second, so runs started one after another never share a record or a branch.
 
 A run that stops for any reason (a limit, `needs-human`, a failure) keeps its worktree and run
 record for a person to look at, and pushes nothing it hadn't already pushed. The summary names
-the worktree, and a person removes it when done.
+the worktree, and a person removes it when done, with `git -c core.longpaths=true worktree
+remove <path>`: its `node_modules` has paths longer than Windows allows by default, and without
+the option git unregisters the worktree but leaves part of the folder behind.
 
 ### Mine: discover scenarios
 
@@ -215,9 +223,15 @@ scenarios:report ─► writer: next batch ─► reviewer ─┬─ pass ──
                                        └───────────────────────────────── until no row is missing, or no progress
 ```
 
-1. The script reads `pnpm scenarios:report <module>`. If no row is missing, it stops.
-2. `test-writer` writes the next batch of missing rows, following its skill (batches by the data
-   they need), and commits. It returns the batch's rows, the commits and the checks it ran.
+1. The script reads `pnpm scenarios:report <module> --json` and lists the rows that still owe a
+   test (`rows.mjs`), narrowed by `--rows` and without the rows set aside earlier in the run. If
+   none is left, the run is done.
+2. `test-writer` gets that list, takes one batch from it, following its skill (batches by the
+   data they need, about ten tests or fewer), commits and stops. It answers with every row it
+   took and its result: `covered`, `blocked` (wrapped in `knownBug`) or `set-aside` (left
+   unclaimed, with the reason: a layer the suite can't reach, or no requirement eShop enforces).
+   Rows set aside are never offered again in the run and are listed under **Needs attention**. A
+   batch that only set rows aside, with no commit, goes straight back to step 1.
 3. `test-reviewer` reviews the batch's commits and runs them. It returns a verdict:
    - `pass`: the script pushes the branch and opens the module's pull request, or updates it.
      Then it goes back to step 1.
@@ -226,7 +240,16 @@ scenarios:report ─► writer: next batch ─► reviewer ─┬─ pass ──
      person.
    - `needs-human`: the run stops. Examples are a row that seems wrong, or a requirement eShop
      doesn't enforce.
-4. If a batch claims no new row, the run stops, so it can't loop forever.
+4. The run stops for a person, and pushes nothing more, when a batch commits nothing and sets no
+   row aside, or passes review without raising the module's covered and blocked count: it isn't
+   making progress, so it can't loop forever.
+
+After every agent call the script checks the worktree is still on the run's branch, and notes
+uncommitted changes under **Needs attention**: they aren't reviewed or pushed.
+
+Exit codes: 0 the run finished (no row left, or `--max-batches` reached), 1 it stopped for a
+person, 2 the command was wrong. `--local` runs everything but the push and the pull request, for
+trying the loop out: the commits stay in the run's worktree.
 
 All the batches of a run go to the same pull request. After each batch that passes, the script
 rewrites the pull request's description as a report of the whole run so far, built from the

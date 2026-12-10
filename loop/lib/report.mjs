@@ -1,0 +1,155 @@
+// Turns the agents' JSON answers into Markdown for the loop's Write mode (docs/loop-system.md).
+//
+//   node report.mjs batch <writer-answer.json>      What the writer says a batch does, for the reviewer's prompt.
+//   node report.mjs findings <review-answer.json>   The reviewer's findings, for the writer's fix prompt.
+//   node report.mjs set-aside <writer-answer.json>  The ids of rows the writer set aside, one per line.
+//   node report.mjs body <run-dir> <out.md>          The run's report: the pull request's description and summary.md.
+//
+// `body` reads what loop.sh leaves in the run's folder: run-info.tsv (key, value), steps.tsv (one
+// line per agent call, from run-agent.sh), batch-<n>-write / -fix-<r> / -review-<r>.answer.json,
+// batch-<n>.outcome (pass, or why the batch stopped), attention.txt (the script's own notes)
+// and stop.txt (why the run stopped).
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const [command, ...args] = process.argv.slice(2);
+
+const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const readLines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => l.trim()) : []);
+const list = (items) => items.map((i) => `- ${i}`).join('\n');
+const quoted = (titles) => titles.map((t) => `"${t}"`).join(', ');
+
+function rowLine(row) {
+  if (row.result === 'set-aside') return `${row.id}: set aside. ${row.note ?? ''}`.trim();
+  const how = row.result === 'blocked' ? 'blocked by a known bug' : 'covered';
+  return `${row.id}: ${how}, by ${quoted(row.tests) || 'no test named'}`;
+}
+
+function checkLines(checks) {
+  return (checks ?? []).map((c) => `\`${c.command}\`: ${c.result}`);
+}
+
+function batchMarkdown(answer) {
+  const parts = [answer.summary, '', 'Rows:', list((answer.rows ?? []).map(rowLine))];
+  if (answer.added?.length) parts.push('', 'Added or changed:', list(answer.added.map((a) => `\`${a.file}\`: ${a.what}`)));
+  if (answer.bugs?.length) parts.push('', 'Bugs logged:', list(answer.bugs.map((b) => `${b.id}: ${b.title}. ${b.evidence}`)));
+  if (answer.disputed?.length) parts.push('', 'Findings disputed:', list(answer.disputed.map((d) => `${d.finding}: ${d.why}`)));
+  if (answer.checks?.length) parts.push('', "The writer's checks:", list(checkLines(answer.checks)));
+  return parts.join('\n');
+}
+
+function findingLine(f) {
+  const where = f.line ? `${f.file}:${f.line}` : f.file;
+  const scenario = f.failure_scenario ? ` When: ${f.failure_scenario}` : '';
+  const unsure = f.uncertain ? ' (not verified)' : '';
+  return `**${f.severity}**${unsure} \`${where}\`: ${f.summary}${scenario} Fix: ${f.fix}`;
+}
+
+function findingsMarkdown(review) {
+  const findings = review.findings ?? [];
+  return findings.length ? findings.map((f, i) => `${i + 1}. ${findingLine(f)}`).join('\n') : '(none)';
+}
+
+// The run's files for batch n: the writer's last answer, the reviewer's answers in order.
+function batchFiles(dir, n) {
+  const files = readdirSync(dir);
+  const round = (name, kind) => Number(name.match(new RegExp(`^batch-${n}-${kind}-(\\d+)\\.answer\\.json$`))?.[1] ?? NaN);
+  const fixes = files.filter((f) => !Number.isNaN(round(f, 'fix'))).sort((a, b) => round(a, 'fix') - round(b, 'fix'));
+  const reviews = files.filter((f) => !Number.isNaN(round(f, 'review'))).sort((a, b) => round(a, 'review') - round(b, 'review'));
+  const first = `batch-${n}-write.answer.json`;
+  const writer = fixes.at(-1) ?? (files.includes(first) ? first : undefined);
+  return {
+    writer: writer ? readJson(join(dir, writer)) : undefined,
+    writerAnswers: [first, ...fixes].filter((f) => files.includes(f)).map((f) => readJson(join(dir, f))),
+    reviews: reviews.map((f) => readJson(join(dir, f))),
+    outcome: readLines(join(dir, `batch-${n}.outcome`))[0] ?? 'not finished',
+  };
+}
+
+function batchNumbers(dir) {
+  const numbers = readdirSync(dir)
+    .map((f) => Number(f.match(/^batch-(\d+)-write\.prompt\.md$/)?.[1] ?? NaN))
+    .filter((n) => !Number.isNaN(n));
+  return [...new Set(numbers)].sort((a, b) => a - b);
+}
+
+function body(dir) {
+  const info = Object.fromEntries(readLines(join(dir, 'run-info.tsv')).map((l) => l.split('\t')));
+  const batches = batchNumbers(dir).map((n) => ({ n, ...batchFiles(dir, n) }));
+  const stop = readLines(join(dir, 'stop.txt')).join(' ') || 'still running';
+  const out = [];
+
+  out.push(`## Loop A, Write: ${info.module ?? '?'}`, '');
+  out.push(`Run \`${info.run_id ?? '?'}\`, started ${info.started ?? '?'}. ${stop}`);
+  if (info.rows && info.rows !== '-') out.push('', `Rows asked for: \`${info.rows}\``);
+  if (info.notes) out.push('', `The requester's notes for this run are in \`${info.notes}\` on the machine that ran it.`);
+
+  out.push('', '### Added', '');
+  const added = batches.filter((b) => b.writer);
+  if (added.length === 0) out.push('Nothing yet.');
+  for (const b of added) {
+    const rounds = b.reviews.length;
+    out.push(`**Batch ${b.n}** (${b.outcome}; ${rounds} review round${rounds === 1 ? '' : 's'}): ${b.writer.summary}`, '');
+    out.push(list((b.writer.rows ?? []).filter((r) => r.result !== 'set-aside').map(rowLine)) || '- No row claimed.');
+    if (b.writer.added?.length) out.push('', list(b.writer.added.map((a) => `\`${a.file}\`: ${a.what}`)));
+    out.push('');
+  }
+
+  out.push('### Issues found', '');
+  const bugs = added.flatMap((b) => b.writer.bugs ?? []);
+  const blocked = added.flatMap((b) => (b.writer.rows ?? []).filter((r) => r.result === 'blocked'));
+  if (bugs.length) out.push('Bugs logged in `data/bugs.json`:', list(bugs.map((x) => `${x.id}: ${x.title}. ${x.evidence}`)), '');
+  if (blocked.length) out.push('Rows left blocked by a known bug:', list(blocked.map((r) => r.id)), '');
+  if (!bugs.length && !blocked.length) out.push('None.', '');
+
+  out.push('### Needs attention', '');
+  const attention = [];
+  for (const b of added) {
+    for (const r of (b.writer.rows ?? []).filter((x) => x.result === 'set-aside')) {
+      attention.push(`${r.id} was set aside, unclaimed: ${r.note ?? 'no reason given'}`);
+    }
+    for (const d of b.writerAnswers.flatMap((a) => a.disputed ?? [])) {
+      attention.push(`Batch ${b.n}: the writer disputed "${d.finding}": ${d.why}`);
+    }
+    const last = b.reviews.at(-1);
+    if (last?.status === 'pass') {
+      for (const f of last.findings ?? []) attention.push(`Batch ${b.n}, left by the passing review: ${findingLine(f)}`);
+    }
+    for (const l of b.writer.leftovers ?? []) attention.push(`Batch ${b.n}: ${l}`);
+  }
+  attention.push(...readLines(join(dir, 'attention.txt')));
+  if (stop && !/^Done/.test(stop)) attention.push(`The run stopped early: ${stop}`);
+  out.push(attention.length ? list(attention) : 'Nothing.', '');
+
+  out.push('### Checks and cost', '');
+  for (const b of added) {
+    const last = b.reviews.at(-1);
+    if (last?.checks?.length) out.push(`Batch ${b.n}, the reviewer's checks in its last round:`, list(checkLines(last.checks)), '');
+  }
+  const steps = readLines(join(dir, 'steps.tsv')).map((l) => l.split('\t'));
+  if (steps.length) {
+    out.push('| Step | Agent | Result | Cost | Turns | Time |', '| --- | --- | --- | --- | --- | --- |');
+    let total = 0;
+    for (const [step, agent, , status, answer, cost, turns, took] of steps) {
+      total += Number(cost) || 0;
+      const result = answer && answer !== '-' ? `${status} (${answer})` : status;
+      out.push(`| ${step} | ${agent} | ${result} | $${(Number(cost) || 0).toFixed(2)} | ${turns} | ${Math.round(Number(took) / 60)} min |`);
+    }
+    out.push('', `Total: $${total.toFixed(2)}.`);
+  }
+  return `${out.join('\n').trimEnd()}\n`;
+}
+
+if (command === 'batch') {
+  console.log(batchMarkdown(readJson(args[0])));
+} else if (command === 'findings') {
+  console.log(findingsMarkdown(readJson(args[0])));
+} else if (command === 'set-aside') {
+  const rows = readJson(args[0]).rows ?? [];
+  for (const r of rows.filter((x) => x.result === 'set-aside')) console.log(r.id);
+} else if (command === 'body') {
+  writeFileSync(args[1], body(args[0]));
+} else {
+  console.error('usage: report.mjs batch|findings|set-aside|body ...');
+  process.exit(2);
+}
