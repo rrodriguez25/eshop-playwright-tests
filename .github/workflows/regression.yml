@@ -1,0 +1,94 @@
+name: Regression
+
+# Starts eShop in the runner and runs the suite against it. For now it runs the @smoke checks,
+# which prove that every layer is reachable from CI: the web app, Identity (static users log in),
+# the APIs and the databases.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/regression.yml
+      - .github/scripts/**
+
+concurrency:
+  group: regression-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The eShop commit the suite is tested against. Move it on purpose, with the suite updated to
+  # match, never to a branch.
+  ESHOP_REF: ab10e4c68fd26369578ebfb3fd1ccf3b867d0444
+  # eShop's own switch for CI (src/eShop.AppHost/AppHost.cs): every service serves its http
+  # launch profile, so no development certificate is needed.
+  ESHOP_USE_HTTP_ENDPOINTS: 1
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out eShop
+        uses: actions/checkout@v4
+        with:
+          repository: dotnet/eShop
+          ref: ${{ env.ESHOP_REF }}
+          path: eshop
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: eshop/global.json
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ env.ESHOP_REF }}
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+
+      # Built once up front: the AppHost starts every service with dotnet run, and building them
+      # all at once from there is slower and can collide on shared projects.
+      - name: Build eShop
+        run: dotnet build eshop/eShop.Web.slnf
+
+      - name: Start eShop
+        run: |
+          nohup dotnet run --no-build --project eshop/src/eShop.AppHost/eShop.AppHost.csproj > eshop.log 2>&1 &
+          echo $! > eshop.pid
+
+      - name: Wait for eShop
+        run: bash .github/scripts/wait-for-eshop.sh
+
+      - name: Write .env
+        env:
+          USER_PASSWORD: ${{ secrets.USER_PASSWORD }}
+        run: bash .github/scripts/write-ci-env.sh
+
+      - name: Smoke checks
+        run: pnpm exec playwright test --grep @smoke
+
+      - name: HTML report
+        if: ${{ !cancelled() }}
+        run: pnpm exec playwright merge-reports --reporter html ./blob-report
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: eshop-log
+          path: eshop.log
+          retention-days: 14

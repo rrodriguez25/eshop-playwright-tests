@@ -120,6 +120,16 @@ pnpm inventory:generate        # rebuild the screen and endpoint lists from eSho
 pnpm test:tooling              # the catalog tooling's own tests
 ```
 
+### CI
+
+- **CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request: typecheck,
+  the tooling and loop tests, and `check:scenarios`. It needs no eShop.
+- **Regression** (`.github/workflows/regression.yml`), started by hand from the Actions tab: checks
+  out eShop at the commit pinned in the workflow, starts its AppHost with
+  `ESHOP_USE_HTTP_ENDPOINTS=1` (every service on its http port, no certificate), writes `.env`
+  from the running containers and runs the `@smoke` checks. The HTML report and eShop's log are
+  attached to the run. It needs the repository secret `USER_PASSWORD`.
+
 ## Conventions
 
 [`docs/playwright-conventions.md`](docs/playwright-conventions.md) defines how tests are written
