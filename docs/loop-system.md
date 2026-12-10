@@ -23,12 +23,12 @@ scripts orchestrate, and the agents never push or open pull requests.
 | Launch scripts | `.loop/launch/<date>-<loop>-<mode>-<module>.sh` (gitignored) | The executable the launcher writes and the person runs in their own terminal |
 | Entry script | `loop/loop.sh` | What a launch script calls: `loop/loop.sh <mode> <module> [options]` |
 | Config | `loop/config.sh` | Every setting a run can change, with its default and a comment (see [Configuration](#configuration)) |
-| Library | `loop/lib/*.sh` | `preflight.sh` (checks before a run), `run-agent.sh` (one headless call), `git.sh` (worktree, branch, push, pull request), `report.sh` (the run's summary) |
+| Library | `loop/lib/` | `common.sh` (paths, config, logging), `preflight.sh` (checks before a run, and the run lock), `run-agent.sh` (one headless call), `json.mjs` (reads results and fills prompt templates, since Git Bash has no `jq`), `git.sh` (worktree, branch, push, pull request), `report.sh` (the run's summary) |
 | Prompts | `loop/prompts/<mode>-<agent>.md` | The task each call gives its agent, with placeholders the script fills (`{{module}}`, `{{findings}}`) |
 | Schemas | `loop/schemas/*.json` | The JSON each agent returns (`--json-schema`), so the script branches on data, not prose |
 | Agents | `.claude/agents/<name>.md` | One per role: its instructions and the tools it has. Its model and turn limit come from `loop/config.sh` |
 | Permissions | `loop/permissions/<agent>.json` | Each agent's command and path rules and the push-blocking hook, passed to its calls with `--settings` |
-| Hook | `loop/hooks/block-remote.mjs` | Refuses `git push`, `git remote` and `gh` in loop sessions (`pnpm test:loop` checks it) |
+| Hook | `loop/hooks/guard.mjs` | In loop sessions, refuses `git push`, `git remote` and `gh`, a package manager run outside the run's checkout, and file edits outside it (`pnpm test:loop` checks it) |
 | Run record | `.loop/runs/<date>-<mode>-<module>/` (gitignored) | Every call's prompt, JSON result and session id, the reviewer's findings, the cost per step, `summary.md` |
 
 ## Agents
@@ -45,13 +45,17 @@ How an agent is put together, checked with headless calls on Claude Code 2.1.336
   (`/test-reviewer …`), which loads the whole skill. The `skills:` field of an agent file doesn't
   load anything when a session runs as that agent (`--agent`); it only works for subagents. The
   writer loads the seeder and mapper skills with the Skill tool when its procedure reaches them.
-- **Its tools are in the agent file, by name only** (`tools: Read, Grep, Glob, Bash, Skill`). A
-  rule with a pattern doesn't belong there: in `tools` it isn't recognised, and in
-  `disallowedTools` it takes the whole tool away (`Bash(git push *)` removes Bash).
+- **Its tools are in the agent file, by name only** (`tools: Read, Grep, Glob, Bash, Skill,
+  StructuredOutput`). `StructuredOutput` must be listed: `--json-schema` delivers the answer
+  through that tool, and an agent without it silently answers in prose instead. A rule with a
+  pattern doesn't belong there: in `tools` it isn't recognised, and in `disallowedTools` it takes
+  the whole tool away (`Bash(git push *)` removes Bash).
 - **Its command and path rules are in `loop/permissions/<agent>.json`,** a settings file each call
   passes with `--settings`: which `pnpm` and `git` commands it may run, which folders it may edit
   (`Edit(tests/**)` covers Write too), and the deny list. In `dontAsk` mode, anything not allowed
-  is refused. Read-only commands (`git log`, `git diff`, `git status`) need no rule.
+  is refused. Read-only commands (`git log`, `git diff`, `git status`) need no rule, but a
+  redirect to a file (`> /tmp/run.txt`) counts as a write and is refused outside the agent's
+  folders; the agent files say so.
 - The seeder and the mapper aren't separate agents. A test's data or page-object needs show up
   while the test is being written, so the writer handles them in the same session.
 - Every agent is denied `git push`, `gh` and anything that changes a remote, by its permissions
@@ -276,9 +280,15 @@ these are the controls:
   and only the commands and folders its permissions file allows; anything else is refused, not
   prompted. `bypassPermissions` is never used.
 - **No pushes from agents.** Each permissions file denies `git push`, `git remote` and `gh`, and
-  registers `loop/hooks/block-remote.mjs`, which refuses them in any form (`git -C dir push`,
+  registers `loop/hooks/guard.mjs`, which refuses them in any form (`git -C dir push`,
   `… && gh pr create`). Both apply only to the sessions the loop starts, so interactive sessions
   are unaffected. Only `git.sh` pushes.
+- **eShop's clone stays read-only.** Agents read it (it's added with `--add-dir`) but the guard
+  refuses any file edit outside the run's checkout, and any package manager run outside it or
+  with `cd`, `--dir` or `-C`. `run-agent.sh` also sets `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1`,
+  so the shell goes back to the checkout after every command. Why: without it, an agent that ran
+  `cd` into eShop to read code stayed there, and its next `pnpm typecheck` installed packages in
+  eShop's clone (found in the step 2 trial; the clone was restored).
 - **Limits.** The whole run has a 45-minute time limit, each call has a turn limit, and a Write
   batch gets at most 3 review rounds. There is no cost cap for now. The run record lists the cost
   of each step, so a cap can be added later from real numbers (`--max-budget-usd`).
@@ -313,14 +323,15 @@ Its agent, its tools and how it reaches CI are decided when it's built.
    rewritten as "the loop script pushes". Each agent was checked with a headless call: its skill
    loads, its browser tools are there or not as intended, writes inside its folders work and
    outside them are refused, and `git push` is refused.
-2. `run-agent.sh` and `preflight.sh`, tried on one reviewer call against an existing commit.
-   A run's worktree has no `.claude/settings.local.json` (it's gitignored), which is where this
-   machine enables the Playwright MCP server and adds eShop's source folder. `run-agent.sh` passes
-   both itself (`--mcp-config .mcp.json`, `--add-dir` from `ESHOP_SOURCE_DIR` in `.env`). Loop
-   sessions load the project's settings only (`--setting-sources project`): a person's own
-   settings and plugins are for their interactive sessions, and a plugin's instructions could pull
-   an agent off its skill. Checked: with it, no user plugin's skills load and the project's skills
-   still do.
+2. Done: `common.sh`, `run-agent.sh`, `preflight.sh`, `json.mjs` (with its test), the review
+   schema and the reviewer's prompt template, tried on a real reviewer call against an existing
+   commit. A run's worktree has no `.claude/settings.local.json` (it's gitignored), which is where
+   this machine enables the Playwright MCP server and adds eShop's source folder, so
+   `run-agent.sh` passes both itself (`--mcp-config .mcp.json`, `--add-dir` from
+   `ESHOP_SOURCE_DIR` in `.env`). Loop sessions load the project's settings only
+   (`--setting-sources project`): a person's own settings and plugins are for their interactive
+   sessions, and a plugin's instructions could pull an agent off its skill. With it, no user
+   plugin's skills load and the project's skills still do.
 3. Write mode end to end on one module with missing rows.
 4. The `loop-launch` skill, written from launching that first Write run by hand.
 5. Mine mode; then Harvest, with its procedure added to `test-scenario-discovery` from that run.
