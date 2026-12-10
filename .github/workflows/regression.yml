@@ -29,6 +29,16 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # First, so a suite that doesn't compile fails here, before eShop is built and started.
+      - name: Typecheck
+        run: pnpm typecheck
 
       - name: Check out eShop
         uses: actions/checkout@v7
@@ -45,13 +55,6 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ env.ESHOP_REF }}
-
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
 
       # The browser is cached per Playwright version, so it downloads again only after an
       # upgrade. The system libraries it needs come from apt and aren't cached, so a cache hit
