@@ -1,10 +1,10 @@
-import { expect, test } from '../../fixtures/test';
+import { claims, expect, test } from '../../fixtures/test';
 import { staticCredentials, staticUser } from '../../helpers/setup/static-users';
 
 test.describe('Logged-in header as alice', () => {
   test.use({ user: 'alice' });
 
-  test('Login - Account menu shows alice when logged in as alice', async ({ homePage }) => {
+  test('Login - Account menu shows alice when logged in as alice', claims('IDN-UI-HEADER-USER-NAME', 'ui'), async ({ homePage }) => {
     await homePage.goto();
 
     await homePage.verifyPageIsOpen();
@@ -15,7 +15,7 @@ test.describe('Logged-in header as alice', () => {
 test.describe('Logged-in header as bob', () => {
   test.use({ user: 'bob' });
 
-  test('Login - Account menu shows bob when logged in as bob', async ({ homePage }) => {
+  test('Login - Account menu shows bob when logged in as bob', claims('IDN-UI-HEADER-USER-NAME', 'ui'), async ({ homePage }) => {
     await homePage.goto();
 
     await homePage.verifyPageIsOpen();
@@ -26,7 +26,7 @@ test.describe('Logged-in header as bob', () => {
 test.describe('Logged-in header as a new user', () => {
   test.use({ user: 'new' });
 
-  test('Login - Account menu shows a new user when logged in as them', async ({ homePage, loggedInUser }) => {
+  test('Login - Account menu shows a new user when logged in as them', claims('IDN-UI-HEADER-USER-NAME', 'ui'), async ({ homePage, loggedInUser }) => {
     await homePage.goto();
 
     await homePage.verifyPageIsOpen();
@@ -59,7 +59,7 @@ test.describe('Per-worker login', () => {
 });
 
 test.describe('Header without a user', () => {
-  test('Login - Header shows Sign in when no one is logged in', async ({ homePage }) => {
+  test('Login - Header shows Sign in when no one is logged in', claims('IDN-UI-HEADER-SIGN-IN', 'ui'), async ({ homePage }) => {
     await homePage.goto();
 
     await homePage.verifyPageIsOpen();
