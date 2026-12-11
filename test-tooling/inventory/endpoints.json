@@ -14,6 +14,16 @@
       "source": "api/generated/catalog.v1.openapi.json"
     },
     {
+      "id": "DELETE /api/webhooks/{id}",
+      "method": "DELETE",
+      "path": "/api/webhooks/{id}",
+      "module": "webhooks",
+      "versions": [
+        "1.0"
+      ],
+      "source": "api/generated/webhooks.v1.openapi.json"
+    },
+    {
       "id": "GET /",
       "method": "GET",
       "path": "/",
@@ -283,6 +293,26 @@
       "source": "api/generated/ordering.v1.openapi.json"
     },
     {
+      "id": "GET /api/webhooks",
+      "method": "GET",
+      "path": "/api/webhooks",
+      "module": "webhooks",
+      "versions": [
+        "1.0"
+      ],
+      "source": "api/generated/webhooks.v1.openapi.json"
+    },
+    {
+      "id": "GET /api/webhooks/{id}",
+      "method": "GET",
+      "path": "/api/webhooks/{id}",
+      "module": "webhooks",
+      "versions": [
+        "1.0"
+      ],
+      "source": "api/generated/webhooks.v1.openapi.json"
+    },
+    {
       "id": "GET /connect/authorize",
       "method": "GET",
       "path": "/connect/authorize",
@@ -396,6 +426,16 @@
         "1.0"
       ],
       "source": "api/generated/ordering.v1.openapi.json"
+    },
+    {
+      "id": "POST /api/webhooks",
+      "method": "POST",
+      "path": "/api/webhooks",
+      "module": "webhooks",
+      "versions": [
+        "1.0"
+      ],
+      "source": "api/generated/webhooks.v1.openapi.json"
     },
     {
       "id": "POST /connect/token",
