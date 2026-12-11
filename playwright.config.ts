@@ -40,7 +40,7 @@ export default defineConfig({
       name: 'chromium',
       testDir: './tests/ui',
       dependencies: ['preflight'],
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } },
     },
   ],
 });

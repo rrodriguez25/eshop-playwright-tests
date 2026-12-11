@@ -9,7 +9,7 @@
         "--ignore-https-errors",
         "--isolated",
         "--viewport-size",
-        "1280,720",
+        "1920,1080",
         "--output-dir",
         "test-results/playwright-mcp"
       ]
