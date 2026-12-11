@@ -160,6 +160,10 @@ test('Catalog - Item list filters by name prefix', claims('CAT-READ-FILTER-NAME-
   contract test often claim the same one.
 - `claims()` adds a tag per row, so `pnpm exec playwright test --grep @CAT-READ-FILTER-NAME-PREFIX`
   runs every test that claims it, and a `scenario` annotation the HTML report shows.
+- An optional third argument passes other Playwright test details through, merged with the
+  claim's: `claims('ORD-VAL-CANCEL-NOT-FOUND', 'api', AWAITING_REFUSAL_FIX)` adds an annotation
+  saying the test waits on a bug fix (`tests/api/ordering.api.spec.ts`). It doesn't change what
+  the test claims.
 
 ## `pnpm check:scenarios`
 

@@ -2,6 +2,31 @@
 # (docs/loop-system.md, "Loop A" and "Safety"). Agents never push: their hook refuses it. Source
 # common.sh first.
 
+# After an agent step, in the run's worktree: stops the run (stop_run, defined by the caller) if
+# the agent changed branch; moves files it left untracked (a throwaway probe spec it couldn't
+# delete, say) into $RUN_DIR/leftovers/, so the worktree is clean for the next step and nothing it
+# wrote is lost; and notes uncommitted changes, which the script won't review or push.
+check_worktree() {
+  local step=$1 branch dirty file
+  local -a moved=()
+  branch=$(git rev-parse --abbrev-ref HEAD)
+  [[ $branch == "$RUN_BRANCH" ]] || stop_run "Stopped after $step: the worktree is on $branch, not $RUN_BRANCH."
+  while IFS= read -r file; do
+    [[ -n $file ]] || continue
+    mkdir -p "$RUN_DIR/leftovers/$(dirname "$file")" && mv -- "$file" "$RUN_DIR/leftovers/$file" && moved+=("$file")
+  done < <(git ls-files --others --exclude-standard)
+  if (( ${#moved[@]} )); then
+    echo "After $step, the run moved files the agent left untracked into its folder (leftovers/), out of the branch: ${moved[*]}" \
+      >> "$RUN_DIR/attention.txt"
+    log "$step: moved ${#moved[@]} untracked file(s) into leftovers/"
+  fi
+  dirty=$(git status --porcelain)
+  if [[ -n $dirty ]]; then
+    echo "After $step, the worktree had uncommitted changes, which aren't reviewed or pushed: $(echo "$dirty" | tr '\n' ' ')" \
+      >> "$RUN_DIR/attention.txt"
+  fi
+}
+
 # Creates the run's branch and worktree from origin/$LOOP_BASE_BRANCH, copies the local .env
 # into it (it stays on this machine: .env is gitignored) and installs dependencies.
 # Sets RUN_BRANCH and RUN_WORKTREE. Returns 1 on failure.

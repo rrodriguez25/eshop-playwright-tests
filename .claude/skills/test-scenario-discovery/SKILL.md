@@ -69,7 +69,8 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    - Check a suspect live only when it's cheap and needs no shared state: read-only states in
      the Playwright MCP browser; anything that changes data through a throwaway spec
      (`tests/ui/zz-mining-probe.spec.ts`) using `test.use({ user: 'new' })` and the API fixtures, which prints what
-     it sees, asserts nothing, and is deleted after the run. Pages that stream can hang rather
+     it sees, asserts nothing, and is deleted after the run (in a loop run, where `rm` is refused,
+     leave it uncommitted: the run moves it out of the branch). Pages that stream can hang rather
      than fail: give the probe a long timeout and sample the page over time.
    - Flows driven by background processes take minutes. Read their timing first (OrderProcessor's
      grace period and poll interval, in requirement-evidence.md), set the probe's timeout past
@@ -80,6 +81,10 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    - A probe may leave data behind only when a test-owned user owns it (an order placed as
      a new user stays in orderingdb after the user is deleted). Say so in the report.
    - Never change static users (`data/users.json`) or seeded data to reach a state.
+   - Never fail a login with a static user, not even once: Identity locks an account after 5
+     failures, which breaks every test and person using it for 5 minutes. Wrong passwords,
+     lockout and any other refused login are probed with a user the probe creates
+     (`user: 'new'` or `testData.users.create()`), or read from the source.
 
 6. **Write the rows.** One checkable sentence each, in business terms as a user or caller would
    say it, with no HTTP method, path, header or code in it (`docs/scenario-catalog.md`, "A row",
@@ -148,14 +153,22 @@ test, whatever its module. Written from the first harvest run, on identity.
    checks eShop when only eShop's response decides it: read the client to confirm, and say so in
    the row's `sourceNote`.
 3. **A test wrapped in `knownBug`** claims the row for the correct behaviour, never for the bug;
-   the row's `sourceNote` names the bug's id.
-4. **Add the claims with the Edit tool:** `claims('<ROW-ID>', '<layer>')` after the title, the
+   the row's `sourceNote` names the bug's id. When that row is in another module's catalog and
+   its `sourceNote` doesn't name the bug, claim it anyway if the row states what the test checks,
+   and report "<row> should name <bug id> in its sourceNote" for that module's next mining run:
+   a harvest writes only its own module's catalog. If the test checks something narrower or
+   different from the row (a documented error status where the row only says "refused"), leave
+   it unclaimed and report the row the other module would need.
+4. **A test with a third argument to `claims()`** (`claims('ROW', 'api', DETAILS)`) passes extra
+   Playwright test details through, such as an annotation saying the test is waiting on a bug
+   fix. It claims its rows the same way; keep the argument as it is.
+5. **Add the claims with the Edit tool:** `claims('<ROW-ID>', '<layer>')` after the title, the
    layer from the spec's folder, and `claims` in the import from `fixtures/test`. Change nothing
    else in the spec; the loop refuses any other difference. `sed` through Bash is refused in a
    loop run.
-5. **Check:** `pnpm typecheck`, `pnpm check:scenarios` (0 errors) and `pnpm scenarios:report
+6. **Check:** `pnpm typecheck`, `pnpm check:scenarios` (0 errors) and `pnpm scenarios:report
    <module>`. There's no need to run the specs: `claims()` only adds a tag.
-6. **Report** each test offered once: claimed (with its rows) or unclaimed (with why), plus the
+7. **Report** each test offered once: claimed (with its rows) or unclaimed (with why), plus the
    usual report from step 9. A row harvested from a test owes every layer it lists, so a row with
    a screen and an endpoint whose test is an API test leaves a UI test missing; say so.
 

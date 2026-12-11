@@ -106,7 +106,7 @@ mkdir -p "$RUN_DIR"
 
 {
   printf 'run_id\t%s\nmode\t%s\nmodule\t%s\nstarted\t%s\nrows\t%s\nnotes\t%s\n' \
-    "$RUN_ID" "$MODE" "$MODULE" "$(date '+%Y-%m-%d %H:%M')" "$ROWS" "$NOTES_FILE"
+    "$RUN_ID" "$MODE" "$MODULE" "$(date '+%Y-%m-%d %H:%M')" "$ROWS" "${NOTES_FILE#"$LOOP_HOME"/}"
   printf 'timeout_min\t%s\nmax_rounds\t%s\nmax_batches\t%s\nrepeat_each\t%s\nbudget_usd\t%s\n' \
     "$LOOP_TIMEOUT_MIN" "$LOOP_MAX_ROUNDS" "$LOOP_MAX_BATCHES" "$LOOP_REPEAT_EACH" "${LOOP_BUDGET_USD:-}"
   printf 'base_branch\t%s\nlocal\t%s\nmodels\t%s\n' "$LOOP_BASE_BRANCH" "$LOOP_LOCAL" \
@@ -156,18 +156,6 @@ stop_after_agent() {
     turns) stop_run "Stopped at $step: the call hit its turn limit; see $step.json." ;;
     *) stop_run "Stopped at $step: the call failed; see $step.stderr and $step.json in the run record." ;;
   esac
-}
-
-# Notes what an agent left that the script won't review or push, and stops if it changed branch.
-check_worktree() {
-  local step=$1 branch dirty
-  branch=$(git rev-parse --abbrev-ref HEAD)
-  [[ $branch == "$RUN_BRANCH" ]] || stop_run "Stopped after $step: the worktree is on $branch, not $RUN_BRANCH."
-  dirty=$(git status --porcelain)
-  if [[ -n $dirty ]]; then
-    echo "After $step, the worktree had uncommitted changes, which aren't reviewed or pushed: $(echo "$dirty" | tr '\n' ' ')" \
-      >> "$RUN_DIR/attention.txt"
-  fi
 }
 
 render() { node "$LOOP_LIB/json.mjs" render "$@"; }
