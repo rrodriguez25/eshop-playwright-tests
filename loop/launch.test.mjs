@@ -13,15 +13,20 @@ const launcher = fileURLToPath(new URL('./launch.cmd', import.meta.url));
 const root = mkdtempSync(join(tmpdir(), 'loop-launch-'));
 
 // cmd /s /c strips the outer quotes and runs the rest as typed, so paths with spaces stay whole.
+// LOOP_NO_PAUSE skips the wait for a key at the end, unless a test sets it otherwise. `out` is
+// the first line printed (the script's own output, or the launcher's message), `all` everything.
 function launch(scriptArg, env = {}) {
   const line = scriptArg === undefined ? `""${launcher}""` : `""${launcher}" "${scriptArg}""`;
   const r = spawnSync('cmd.exe', ['/d', '/s', '/c', line], {
     cwd: root,
     encoding: 'utf8',
+    input: '',
+    timeout: 30000,
     windowsVerbatimArguments: true,
-    env: { ...process.env, ...env },
+    env: { ...process.env, LOOP_NO_PAUSE: '1', ...env },
   });
-  return { code: r.status, out: r.stdout.trim() };
+  const all = r.stdout.trim();
+  return { code: r.status, out: all.split(/\r?\n/)[0] ?? '', all };
 }
 
 function launchScript(folderName, body) {
@@ -71,4 +76,24 @@ test('a missing script is reported and exits 2', { skip: !windows }, () => {
 
   assert.equal(r.code, 2);
   assert.match(r.out, /Launch script not found/);
+});
+
+test('says how the run ended, then waits for a key unless LOOP_NO_PAUSE is 1', { skip: !windows }, () => {
+  const { file } = launchScript('ending', 'exit 1');
+
+  const waits = launch(file, { LOOP_NO_PAUSE: '' });
+  const skips = launch(file);
+
+  assert.equal(waits.code, 1, 'the exit code survives the pause');
+  assert.match(waits.all, /Loop run stopped for a person, exit code 1/);
+  assert.match(waits.all, /Press any key to close this window\.$/);
+  assert.equal(skips.code, 1);
+  assert.doesNotMatch(skips.all, /Press any key/);
+});
+
+test('an error before the run also waits, so its message can be read', { skip: !windows }, () => {
+  const r = launch(join(root, 'nope.sh'), { LOOP_NO_PAUSE: '' });
+
+  assert.equal(r.code, 2);
+  assert.match(r.all, /Launch script not found[\s\S]*Press any key to close this window\.$/);
 });
