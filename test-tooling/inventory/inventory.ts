@@ -339,15 +339,19 @@ export function mergeSupplement(
     return false;
   };
 
-  for (const { app, route, module, name, source } of entries('screens')) {
+  for (const { app, route, module, name, source, note } of entries('screens')) {
     const label = `screen ${String(app)}:${String(route)}`;
     if (!isScreenApp(app) || typeof route !== 'string' || typeof name !== 'string' || typeof source !== 'string') {
       problems.push({ level: 'error', where, message: `${label} needs app (${SCREEN_APPS.join(' or ')}), route, name and source` });
       continue;
     }
+    if (note !== undefined && typeof note !== 'string') {
+      problems.push({ level: 'error', where, message: `${label}: note must be text` });
+      continue;
+    }
     if (!knownModule(module, label)) continue;
     const normalised = routeToScreenRoute(route);
-    screens.push({ id: `${app}:${normalised}`, app, route: normalised, module, name, source });
+    screens.push({ id: `${app}:${normalised}`, app, route: normalised, module, name, source, ...(note ? { note } : {}) });
   }
   for (const { method, path: endpointPath, module, source } of entries('endpoints')) {
     const label = `endpoint ${String(method)} ${String(endpointPath)}`;

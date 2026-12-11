@@ -48,6 +48,8 @@ export interface ScreenItem {
   source: string;
   /** Why eShop, as set up, never reaches it (from supplement.json). Absent when it's reachable. */
   unreachable?: string;
+  /** What miners and writers must know about it, such as a decision on what is tested (from supplement.json). */
+  note?: string;
 }
 
 export interface EndpointItem {
