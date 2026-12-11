@@ -6,7 +6,7 @@ import { loadCatalogs, catalogReferenceProblems } from './catalog';
 import { readInventory } from '../inventory/inventory';
 import { readModules } from '../modules';
 import { computeObligations, type Obligation } from './obligations';
-import { scanSpecs, type Claim } from './scan';
+import { scanSpecs, type Claim, type UnclaimedTest } from './scan';
 import type { CatalogFile, Inventory, ModuleEntry, Problem } from '../types';
 
 export interface CheckInput {
@@ -26,6 +26,8 @@ export interface CheckResult {
   modules: ModuleEntry[];
   inventory: Inventory;
   claims: Claim[];
+  /** Tests under tests/ui and tests/api that claim no row. */
+  unclaimed: UnclaimedTest[];
 }
 
 function claimProblems(catalogs: CatalogFile[], claims: Claim[]): Problem[] {
@@ -62,7 +64,7 @@ export function runCheck(input: CheckInput): CheckResult {
   const { modules, problems: moduleProblems } = readModules(input.modulesFile);
   const { catalogs, problems: catalogProblems } = loadCatalogs(input.scenariosDir, input.schemaFile, modules);
   const { inventory, problems: inventoryProblems } = readInventory(input.screensFile, input.endpointsFile);
-  const { claims, problems: scanProblems } = scanSpecs(input.testsDir, input.repoRoot);
+  const { claims, problems: scanProblems, unclaimed } = scanSpecs(input.testsDir, input.repoRoot);
   const obligations = computeObligations(catalogs, claims);
   const problems = [
     ...moduleProblems,
@@ -73,5 +75,5 @@ export function runCheck(input: CheckInput): CheckResult {
     ...claimProblems(catalogs, claims),
     ...owesNothingWarnings(catalogs, obligations),
   ];
-  return { problems, obligations, catalogs, modules, inventory, claims };
+  return { problems, obligations, catalogs, modules, inventory, claims, unclaimed };
 }

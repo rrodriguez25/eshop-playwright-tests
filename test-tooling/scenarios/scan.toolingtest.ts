@@ -238,3 +238,23 @@ test('Claims scan - Windows separators are normalised', () => {
   assert.equal(layerOfSpec('tests/api/a.api.spec.ts'), 'api');
   assert.equal(layerOfSpec('tests/db/a.db.spec.ts'), null);
 });
+
+test('Claims scan - Tests under tests/ui and tests/api with no claims are listed as unclaimed', () => {
+  const { unclaimed } = scan({
+    'tests/api/catalog.api.spec.ts': `${HEADER}
+test.describe('Catalog API', () => {
+  test('claims a row', claims('CAT-READ-A', 'api'), async () => {});
+  test('claims nothing', async () => {});
+  test.fixme('skipped, claims nothing', async () => {});
+});
+`,
+    'tests/preflight/auth.preflight.ts': `${HEADER}
+test('not a layer a row can owe', async () => {});
+`,
+  });
+
+  assert.deepEqual(unclaimed, [
+    { file: 'tests/api/catalog.api.spec.ts', line: 5, title: 'Catalog API › claims nothing', layer: 'api', skipped: false },
+    { file: 'tests/api/catalog.api.spec.ts', line: 6, title: 'Catalog API › skipped, claims nothing', layer: 'api', skipped: true },
+  ]);
+});

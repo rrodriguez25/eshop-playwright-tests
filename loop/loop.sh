@@ -19,17 +19,20 @@ Usage: loop/loop.sh <mode> <module> [options]
 
 Modes:
   write      Tests for the module's approved rows that are missing one (Write)
-  mine       Discover new rows (not built yet: build order step 5)
-  harvest    Rows for tests that claim none (not built yet: build order step 5)
+  mine       New rows from eShop's source and the running app (Mine)
+  harvest    Rows and claims() for existing tests that claim no row (Harvest)
 
 Options (each overrides the setting of the same name in loop/config.sh for this run):
-  --rows <ids or patterns>   Only these rows: ids and globs, comma or space separated ('ORD-READ-*')
+  --rows <ids or patterns>   Only these: ids and globs, comma or space separated. Write: row ids
+                             ('ORD-READ-*'). Mine: inventory screens and endpoints
+                             ('webapp:/user/*'). Harvest: spec files ('tests/ui/login*')
   --notes <file>             The requester's notes, added to every agent's prompt
   --timeout <minutes>        Time limit for the whole run
   --max-rounds <n>           Review rounds per batch before stopping
   --max-batches <n>          Batches that pass before stopping; 0 = no limit
   --repeat-each <n>          How many times the reviewer runs each changed spec
   --budget-usd <n>           Cost cap per agent call
+  --base-branch <branch>     Branch the run starts from and opens its pull request against
   --local                    Don't push or open a pull request: commits stay in the run's worktree
 EOF
 }
@@ -60,6 +63,7 @@ while (( $# )); do
     --repeat-each) need_value "$1" $#; need_number "$1" "$2"; LOOP_REPEAT_EACH=$2; shift 2 ;;
     --budget-usd) need_value "$1" $#; [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || fail_usage "--budget-usd takes a number."
       LOOP_BUDGET_USD=$2; shift 2 ;;
+    --base-branch) need_value "$1" $#; LOOP_BASE_BRANCH=$2; shift 2 ;;
     --local) LOOP_LOCAL=1; shift ;;
     *) fail_usage "Unknown option: $1" ;;
   esac
@@ -68,8 +72,7 @@ done
   fail_usage "--timeout, --max-rounds and --repeat-each must be above 0."
 
 case $MODE in
-  write) ;;
-  mine | harvest) echo "Mode $MODE isn't built yet (docs/loop-system.md, build order step 5)." >&2; exit 2 ;;
+  write | mine | harvest) ;;
   *) fail_usage "Unknown mode: $MODE" ;;
 esac
 
@@ -284,4 +287,140 @@ write_mode() {
   done
 }
 
-write_mode
+# --- Mine and Harvest: new rows -------------------------------------------------------------------
+
+# Runs the checks the run makes before pushing a miner's commits from $1 on. Writes what it ran
+# to checks.txt and the problems to $2; returns 1 when there is one.
+check_mined() {
+  local base=$1 problems=$2 out
+  : > "$problems"
+  : > "$RUN_DIR/checks.txt"
+  if out=$(node "$LOOP_LIB/scope.mjs" "$MODE" "$base"); then
+    echo "Only the files $MODE may change were changed." >> "$RUN_DIR/checks.txt"
+  else
+    echo "Files changed outside what $MODE may change:" >> "$RUN_DIR/checks.txt"
+    { echo "Files changed outside what $MODE may change:"; echo "$out" | sed 's/^/- /'; echo; } >> "$problems"
+  fi
+  if out=$(pnpm -s check:scenarios 2>&1); then
+    echo "\`pnpm check:scenarios\`: $(echo "$out" | tail -n 1)" >> "$RUN_DIR/checks.txt"
+  else
+    echo "\`pnpm check:scenarios\`: failed" >> "$RUN_DIR/checks.txt"
+    { echo '`pnpm check:scenarios` failed:'; echo '```'; echo "$out" | head -n 60; echo '```'; echo; } >> "$problems"
+  fi
+  if [[ $MODE == harvest ]]; then
+    if out=$(pnpm -s typecheck 2>&1); then
+      echo "\`pnpm typecheck\`: 0 errors" >> "$RUN_DIR/checks.txt"
+    else
+      echo "\`pnpm typecheck\`: failed" >> "$RUN_DIR/checks.txt"
+      { echo '`pnpm typecheck` failed:'; echo '```'; echo "$out" | head -n 40; echo '```'; echo; } >> "$problems"
+    fi
+  fi
+  [[ ! -s $problems ]]
+}
+
+# Mine: regenerates the inventory from eShop's source before the miner starts, so new pages and
+# endpoints reach it as unnamed items. A change is committed by the script, on its own; what it
+# added, removed or moved goes in inventory.md for the prompt and the pull request. When it can't
+# be regenerated (a new page that belongs to no module, say), mining uses the committed inventory
+# and the run reports why.
+refresh_inventory() {
+  local inv=test-tooling/inventory out
+  cp "$inv/screens.json" "$RUN_DIR/screens-before.json"
+  cp "$inv/endpoints.json" "$RUN_DIR/endpoints-before.json"
+  if ! out=$(pnpm -s inventory:generate 2>&1); then
+    {
+      echo "The inventory couldn't be regenerated, so mining used the one on the base branch. \`pnpm inventory:generate\` said:"
+      echo
+      echo '```'
+      echo "$out" | head -n 30
+      echo '```'
+    } > "$RUN_DIR/inventory.md"
+    echo "The inventory couldn't be regenerated (see Inventory). A new page or endpoint may belong to no module in test-tooling/modules.json." \
+      >> "$RUN_DIR/attention.txt"
+    git checkout -q -- "$inv" 2> /dev/null
+    log "Inventory: couldn't regenerate it; mining uses the committed one"
+    return 0
+  fi
+  {
+    node "$LOOP_LIB/inventory.mjs" diff screen "$RUN_DIR/screens-before.json" "$inv/screens.json"
+    node "$LOOP_LIB/inventory.mjs" diff endpoint "$RUN_DIR/endpoints-before.json" "$inv/endpoints.json"
+  } > "$RUN_DIR/inventory-changes.md"
+  if [[ -z $(git status --porcelain -- "$inv") ]]; then
+    echo "The inventory matched eShop's source: no screen or endpoint added, removed or moved." > "$RUN_DIR/inventory.md"
+    log "Inventory: up to date"
+    return 0
+  fi
+  git add -- "$inv" && git commit -q -m "chore(inventory): regenerate from eShop's source for the $MODULE mining run" ||
+    stop_run "Couldn't commit the regenerated inventory."
+  if [[ -s $RUN_DIR/inventory-changes.md ]]; then
+    { echo "The run regenerated the inventory from eShop's source and committed it on its own:"; echo
+      cat "$RUN_DIR/inventory-changes.md"; } > "$RUN_DIR/inventory.md"
+  else
+    echo "The run regenerated the inventory and committed it on its own: no screen or endpoint was added, removed or moved; only details such as source lines changed." \
+      > "$RUN_DIR/inventory.md"
+  fi
+  log "Inventory: regenerated and committed ($(grep -c . "$RUN_DIR/inventory-changes.md") item(s) added, removed or moved)"
+}
+
+mine_mode() {
+  local count base
+  [[ $MODE == mine ]] && refresh_inventory
+  coverage_report "$RUN_DIR/coverage-before.json"
+  if [[ $MODE == mine ]]; then
+    count=$(node "$LOOP_LIB/rows.mjs" unnamed "$RUN_DIR/coverage-before.json" "$ROWS" "$RUN_DIR/items.md")
+    # An empty list doesn't end a Mine run: a named screen can still have behaviour no row states.
+    [[ $count == 0 ]] && echo "(none: every inventory item the run asked for is named by a row)" > "$RUN_DIR/items.md"
+    log "Mine: $count inventory item(s) no row names yet"
+  else
+    pnpm exec tsx scripts/scenarios-report.ts --unclaimed --json > "$RUN_DIR/unclaimed.json" 2>> "$RUN_DIR/scenarios-report.stderr" ||
+      stop_run "pnpm scenarios:report --unclaimed --json failed; see scenarios-report.stderr."
+    count=$(node "$LOOP_LIB/rows.mjs" unclaimed "$RUN_DIR/unclaimed.json" "$ROWS" "$RUN_DIR/items.md" 2>> "$RUN_DIR/run.log") ||
+      stop_run "Couldn't list the tests that claim no row; see run.log."
+    (( count > 0 )) || finish_run "Done: no test the run asked for is without claims()."
+    log "Harvest: $count test(s) claim no row"
+  fi
+
+  base=$(git rev-parse HEAD)
+  local -a extra=()
+  [[ $MODE == mine ]] && extra=(inventory="@$RUN_DIR/inventory.md")
+  render "$LOOP_HOME/loop/prompts/$MODE-miner.md" "$RUN_DIR/$MODE.task.md" \
+    module="$MODULE" items="@$RUN_DIR/items.md" notes="@$NOTES_BLOCK" "${extra[@]}"
+  run_agent scenario-miner "$MODE" mine "$RUN_DIR/$MODE.task.md" || stop_after_agent "$MODE"
+  local session=$AGENT_SESSION
+  check_worktree "$MODE"
+  if [[ $(git rev-parse HEAD) == "$base" ]]; then
+    # The regenerated inventory is worth a pull request on its own.
+    [[ $(git rev-parse HEAD) != $(git rev-parse "origin/$LOOP_BASE_BRANCH") ]] ||
+      finish_run "Done: the miner committed nothing; its answer says why."
+    log "$MODE: the miner committed nothing; the regenerated inventory goes to a pull request on its own"
+    echo "The miner added no rows; this pull request only updates the inventory." >> "$RUN_DIR/attention.txt"
+    push_run_branch || stop_run "Pushing $RUN_BRANCH failed; the inventory is committed in the worktree."
+    node "$LOOP_LIB/report.mjs" body "$RUN_DIR" "$RUN_DIR/report.md"
+    upsert_pull_request "chore(inventory): regenerate from eShop's source ($RUN_STAMP)" "$RUN_DIR/report.md" ||
+      stop_run "Opening the pull request failed; the branch is pushed."
+    finish_run "Done: the miner committed nothing; the regenerated inventory$( [[ $LOOP_LOCAL == 1 ]] && echo ' is committed (--local: not pushed)' || echo ' is in the pull request')."
+  fi
+
+  if ! check_mined "$base" "$RUN_DIR/problems.md"; then
+    log "$MODE: the run's checks found problems; resuming the miner once"
+    render "$LOOP_HOME/loop/prompts/mine-miner-fix.md" "$RUN_DIR/$MODE-fix.task.md" \
+      problems="@$RUN_DIR/problems.md" notes="@$NOTES_BLOCK"
+    run_agent scenario-miner "$MODE-fix" mine "$RUN_DIR/$MODE-fix.task.md" "$session" || stop_after_agent "$MODE-fix"
+    check_worktree "$MODE-fix"
+    check_mined "$base" "$RUN_DIR/problems.md" ||
+      stop_run "Stopped for a person: the miner's commits still fail the run's checks after one fix round; see problems.md. Nothing was pushed."
+  fi
+
+  push_run_branch || stop_run "Pushing $RUN_BRANCH failed; the rows are committed in the worktree."
+  node "$LOOP_LIB/report.mjs" body "$RUN_DIR" "$RUN_DIR/report.md"
+  local what="rows"
+  [[ $MODE == harvest ]] && what="rows and claims"
+  upsert_pull_request "catalog($MODULE): $what from Loop A, ${MODE^} ($RUN_STAMP)" "$RUN_DIR/report.md" ||
+    stop_run "Opening the pull request failed; the branch is pushed."
+  finish_run "Done: the $what passed the run's checks$( [[ $LOOP_LOCAL == 1 ]] && echo ' (--local: not pushed)' || echo ' and are in the pull request')."
+}
+
+case $MODE in
+  write) write_mode ;;
+  mine | harvest) mine_mode ;;
+esac

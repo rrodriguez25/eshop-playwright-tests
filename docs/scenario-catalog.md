@@ -10,6 +10,7 @@ pnpm check:scenarios               # check catalogs, inventory and claims; fails
 pnpm scenarios:report              # one line per module and layer
 pnpm scenarios:report catalog      # every row, the tests that claim it, what is missing
 pnpm scenarios:report catalog --json
+pnpm scenarios:report --unclaimed  # tests under tests/ui and tests/api that claim no row (Harvest starts here)
 pnpm inventory:generate            # rebuild the screen and endpoint lists from eShop's source
 pnpm test:tooling                  # the tooling's own tests
 ```

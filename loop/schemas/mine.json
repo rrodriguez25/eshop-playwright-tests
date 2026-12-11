@@ -1,0 +1,91 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "enum": ["done", "needs-human"],
+      "description": "done: the rows (and in Harvest the claims) are committed, or there was nothing to add. needs-human: you couldn't go on; say why in reason."
+    },
+    "reason": { "type": "string", "description": "Why you couldn't go on, when status is needs-human." },
+    "summary": { "type": "string", "description": "Two or three sentences: what the module's new rows cover." },
+    "rows": {
+      "type": "array",
+      "description": "Every row this run added to the catalog.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": ["happy", "error", "edge", "regression"] },
+          "behaviour": { "type": "string" },
+          "suspected": { "type": "boolean", "description": "True when its sourceNote starts 'Suspected eShop bug.'" }
+        },
+        "required": ["id", "kind", "behaviour"]
+      }
+    },
+    "kinds": {
+      "type": "array",
+      "description": "Per kind, what its rows cover; a kind with no rows says why (no regression source, say).",
+      "items": {
+        "type": "object",
+        "properties": { "kind": { "type": "string" }, "covers": { "type": "string" } },
+        "required": ["kind", "covers"]
+      }
+    },
+    "suspected": {
+      "type": "array",
+      "description": "Every suspected eShop defect: the row written as the correct behaviour, the evidence and what was seen.",
+      "items": {
+        "type": "object",
+        "properties": { "row": { "type": "string" }, "evidence": { "type": "string" }, "seen": { "type": "string" } },
+        "required": ["row", "evidence"]
+      }
+    },
+    "claimed": {
+      "type": "array",
+      "description": "Harvest: each test you added claims() to, and the rows it now claims.",
+      "items": {
+        "type": "object",
+        "properties": { "test": { "type": "string", "description": "file:line and title" }, "rows": { "type": "array", "items": { "type": "string" } } },
+        "required": ["test", "rows"]
+      }
+    },
+    "not_claimed": {
+      "type": "array",
+      "description": "Harvest: each test offered that you left without claims(), and why (it checks the suite's own code, it belongs to another module, its assertions don't prove any requirement).",
+      "items": {
+        "type": "object",
+        "properties": { "test": { "type": "string" }, "why": { "type": "string" } },
+        "required": ["test", "why"]
+      }
+    },
+    "claimable": {
+      "type": "array",
+      "description": "Mine: existing tests that already check a new row, for the test writer to claim.",
+      "items": {
+        "type": "object",
+        "properties": { "test": { "type": "string" }, "rows": { "type": "array", "items": { "type": "string" } } },
+        "required": ["test", "rows"]
+      }
+    },
+    "gaps": { "type": "array", "items": { "type": "string" }, "description": "Kinds with no source, layers the inventory can't hold, inventory items left unnamed and why." },
+    "questions": { "type": "array", "items": { "type": "string" }, "description": "Behaviours left out because nothing eShop enforces requires them." },
+    "warnings": {
+      "type": "array",
+      "description": "Each check:scenarios warning your rows cause, and why it's right.",
+      "items": {
+        "type": "object",
+        "properties": { "warning": { "type": "string" }, "why": { "type": "string" } },
+        "required": ["warning", "why"]
+      }
+    },
+    "leftovers": { "type": "array", "items": { "type": "string" }, "description": "Data probes left behind (owned by test users), and anything else a person should know." },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "command": { "type": "string" }, "result": { "type": "string" } },
+        "required": ["command", "result"]
+      }
+    }
+  },
+  "required": ["status", "summary", "rows", "checks"]
+}
