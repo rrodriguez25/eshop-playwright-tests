@@ -1,0 +1,40 @@
+{
+  "$schema": "./scenario.schema.json",
+  "module": "identity",
+  "prefix": "IDN",
+  "scenarios": [
+    {
+      "id": "IDN-AUTH-UNKNOWN-USER",
+      "behaviour": "Logging in with a username no account has is refused with 'Invalid username or password'.",
+      "screens": ["identity:/account/login"],
+      "endpoints": ["POST /Account/Login"],
+      "kind": "error",
+      "source": "existing-test",
+      "sourceNote": "tests/api/identity.api.spec.ts 'Identity - Login rejects an unknown user at the credentials step'. Rule in eShop src/Identity.API/Quickstart/Account/AccountController.cs:95-131 (a failed PasswordSignInAsync adds AccountOptions.InvalidCredentialsErrorMessage, AccountOptions.cs:15) and the login form is shown again. The test asserts through the suite's IdentityClient (auth/identity-client.ts credentialsError), whose 'Identity rejected the username or password' error is thrown only when eShop's response contains that message and no sign-in form, so eShop's response alone decides it. The login page shows the controller's result unchanged, so one row owes both layers.",
+      "status": "active",
+      "lastUpdated": "2026-12-10"
+    },
+    {
+      "id": "IDN-UI-HEADER-USER-NAME",
+      "behaviour": "When a user is logged in, the header's account menu shows their username.",
+      "screens": ["webapp:/user/login"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "existing-test",
+      "sourceNote": "tests/ui/login.ui.spec.ts 'Login - Account menu shows alice when logged in as alice', '… bob …', '… a new user …'. eShop src/WebApp/Components/Layout/UserMenu.razor:15 (the logged-in user's name in the account menu). The header shows on every page; listed under /user/login.",
+      "status": "active",
+      "lastUpdated": "2026-12-10"
+    },
+    {
+      "id": "IDN-UI-HEADER-SIGN-IN",
+      "behaviour": "When no one is logged in, the header shows a 'Sign in' link.",
+      "screens": ["webapp:/user/login"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "existing-test",
+      "sourceNote": "tests/ui/login.ui.spec.ts 'Login - Header shows Sign in when no one is logged in'. eShop src/WebApp/Components/Layout/UserMenu.razor:24-25 (NotAuthorized renders the 'Sign in' link to /user/login). The header shows on every page; listed under /user/login.",
+      "status": "active",
+      "lastUpdated": "2026-12-10"
+    }
+  ]
+}
