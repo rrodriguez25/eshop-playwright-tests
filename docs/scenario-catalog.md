@@ -207,8 +207,11 @@ It needs `ESHOP_SOURCE_DIR` in `.env`, the path of your eShop clone. Run it afte
 when a page or endpoint belongs to no module, or to two: add or fix its module's entry in
 `modules.json` and run it again.
 
-It also fails when eShop has a project `services.json` doesn't list, or lists one eShop no longer
-has. Each project there has a status: `inventoried` (its pages or endpoints reach the inventory,
+It also checks `services.json` against eShop's `src/`. A project the file doesn't list is a
+warning: the inventory is still written, so a new service doesn't hold up the rest, and every
+Mine run repeats the warning in its pull request until someone lists the project. A listed
+project eShop no longer has, or a malformed entry, fails generation. Each project there has a
+status: `inventoried` (its pages or endpoints reach the inventory,
 and `how` says from where), `no-surface` (a library or background worker), `out-of-scope` (pages
 or endpoints this suite doesn't cover, and why), or `module-to-add` (business behaviour the suite
 should cover that isn't a module yet). A new eShop service can't go unnoticed: someone decides

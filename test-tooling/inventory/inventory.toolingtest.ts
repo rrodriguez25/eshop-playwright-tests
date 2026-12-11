@@ -220,7 +220,7 @@ test('Inventory - Supplement marks items unreachable, and reports a mark whose i
   ]);
 });
 
-test('Inventory - Every eShop project must be accounted for in services.json', () => {
+test('Inventory - services.json: a new eShop project is a warning, a gone or malformed entry an error', () => {
   const src = makeTempDir();
   for (const project of ['Catalog.API', 'Webhooks.API', 'NewService.API']) writeTempFile(`${project}/x.cs`, '', src);
   const services = writeTempFile('services.json', {
@@ -233,12 +233,15 @@ test('Inventory - Every eShop project must be accounted for in services.json', (
     ],
   });
 
-  const messages = checkServices(src, services).map((p) => p.message);
+  const problems = checkServices(src, services);
 
-  assert.equal(messages.length, 3, messages.join('\n'));
-  assert.match(messages[0] ?? '', /Bad\.API.*needs project, status/);
-  assert.match(messages[1] ?? '', /project NewService\.API the inventory doesn't account for/);
-  assert.match(messages[2] ?? '', /Removed\.API is no longer in eShop's src/);
+  assert.equal(problems.length, 3, problems.map((p) => p.message).join('\n'));
+  assert.equal(problems[0]?.level, 'error');
+  assert.match(problems[0]?.message ?? '', /Bad\.API.*needs project, status/);
+  assert.equal(problems[1]?.level, 'warning', 'a new project mustn\'t hold up the rest of the inventory');
+  assert.match(problems[1]?.message ?? '', /project NewService\.API the inventory doesn't account for/);
+  assert.equal(problems[2]?.level, 'error');
+  assert.match(problems[2]?.message ?? '', /Removed\.API is no longer in eShop's src/);
 });
 
 test('Inventory - Missing inventory file is a problem, not a crash', () => {

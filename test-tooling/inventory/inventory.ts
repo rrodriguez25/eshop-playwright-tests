@@ -254,9 +254,11 @@ export function discoverControllers(
 }
 
 /**
- * Checks `services.json` against eShop's projects: every folder under `projectsDir` must be
+ * Checks `services.json` against eShop's projects: every folder under `projectsDir` should be
  * listed with how its pages and endpoints reach the inventory (or why none do), and every listed
- * project must still exist. A new eShop service then fails generation instead of going unnoticed.
+ * project must still exist. An unlisted project is a warning, so a new eShop service is reported
+ * on every generation without holding up the rest of the inventory; a listed project that's gone,
+ * or a malformed entry, is an error.
  */
 export function checkServices(projectsDir: string, servicesFile: string): Problem[] {
   const where = repoRelative(servicesFile);
@@ -282,10 +284,12 @@ export function checkServices(projectsDir: string, servicesFile: string): Proble
     listed.add(project);
   }
   const projects = readdirSync(projectsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  // A new project is a warning, not an error: the inventory is still written, so mining other
+  // modules isn't held up, and every Mine run repeats the warning until the project is listed.
   for (const project of projects) {
     if (!listed.has(project)) {
       problems.push({
-        level: 'error',
+        level: 'warning',
         where,
         message: `eShop has a project ${project} the inventory doesn't account for: add it with its status and how its pages and endpoints reach the inventory`,
       });

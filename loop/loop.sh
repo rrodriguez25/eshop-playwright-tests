@@ -348,12 +348,20 @@ refresh_inventory() {
     log "Inventory: couldn't regenerate it; mining uses the committed one"
     return 0
   fi
+  # Warnings don't stop the inventory being written (an eShop project services.json doesn't list
+  # yet, say), so they're repeated in every Mine pull request until someone deals with them.
+  echo "$out" | sed -n 's/^WARN *//p' > "$RUN_DIR/inventory-warnings.txt"
+  if [[ -s $RUN_DIR/inventory-warnings.txt ]]; then
+    echo "\`pnpm inventory:generate\` warned (see Inventory): $(grep -c . "$RUN_DIR/inventory-warnings.txt") warning(s) to deal with in test-tooling/." \
+      >> "$RUN_DIR/attention.txt"
+  fi
   {
     node "$LOOP_LIB/inventory.mjs" diff screen "$RUN_DIR/screens-before.json" "$inv/screens.json"
     node "$LOOP_LIB/inventory.mjs" diff endpoint "$RUN_DIR/endpoints-before.json" "$inv/endpoints.json"
   } > "$RUN_DIR/inventory-changes.md"
   if [[ -z $(git status --porcelain -- "$inv") ]]; then
     echo "The inventory matched eShop's source: no screen or endpoint added, removed or moved." > "$RUN_DIR/inventory.md"
+    add_inventory_warnings
     log "Inventory: up to date"
     return 0
   fi
@@ -366,7 +374,15 @@ refresh_inventory() {
     echo "The run regenerated the inventory and committed it on its own: no screen or endpoint was added, removed or moved; only details such as source lines changed." \
       > "$RUN_DIR/inventory.md"
   fi
+  add_inventory_warnings
   log "Inventory: regenerated and committed ($(grep -c . "$RUN_DIR/inventory-changes.md") item(s) added, removed or moved)"
+}
+
+# Adds the generator's warnings, if any, to the Inventory section (inventory.md).
+add_inventory_warnings() {
+  [[ -s $RUN_DIR/inventory-warnings.txt ]] || return 0
+  { echo; echo "\`pnpm inventory:generate\` warned:"; echo
+    sed 's/^/- /' "$RUN_DIR/inventory-warnings.txt"; } >> "$RUN_DIR/inventory.md"
 }
 
 mine_mode() {

@@ -208,7 +208,9 @@ with `core.longpaths`; Git Bash's `rm` deletes them.
    in the pull request's **Inventory** section, so a person reviews the new surface with the rows
    mined for it. When it can't be regenerated (typically a new page or endpoint that belongs to no
    module in `modules.json`), mining uses the committed inventory and the run reports why under
-   **Needs attention**. Endpoints come from the OpenAPI documents saved in `api/generated/`, so a
+   **Needs attention**. The generator's warnings (an eShop project `services.json` doesn't list
+   yet) don't stop it, so they go in the Inventory section and under Needs attention instead, on
+   every Mine run until someone deals with them. Endpoints come from the OpenAPI documents saved in `api/generated/`, so a
    changed API reaches the inventory only once those are refreshed (`pnpm generate:api-types`),
    which Mine doesn't do: it also regenerates the types the suite compiles against.
 2. `scenario-miner` mines the module from eShop's source and the running app into new catalog
