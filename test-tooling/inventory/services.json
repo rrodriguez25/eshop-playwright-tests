@@ -1,0 +1,25 @@
+{
+  "about": "Every project under eShop's src/, and how its pages and endpoints reach the inventory, or why none do. Kept by hand; pnpm inventory:generate fails when eShop has a project this doesn't list, or lists one eShop no longer has. Statuses: inventoried (its pages or endpoints are in the inventory: how says from where), no-surface (a library or background worker with no page or endpoint of its own), out-of-scope (has pages or endpoints this web test suite doesn't cover: how says why), module-to-add (business behaviour the suite should cover, not yet a module).",
+  "services": [
+    { "project": "Basket.API", "status": "inventoried", "how": "gRPC only, no HTTP endpoints; the web app's cart pages are the basket module's screens, and the gRPC service is reached through them" },
+    { "project": "Catalog.API", "status": "inventoried", "how": "Endpoints from its saved OpenAPI documents (api/generated/catalog.v1 and v2)" },
+    { "project": "ClientApp", "status": "out-of-scope", "how": ".NET MAUI mobile app; this suite tests the web app and the HTTP APIs" },
+    { "project": "EventBus", "status": "no-surface", "how": "Integration event library; its effects show through the services that publish and handle events" },
+    { "project": "EventBusRabbitMQ", "status": "no-surface", "how": "RabbitMQ implementation of EventBus" },
+    { "project": "HybridApp", "status": "out-of-scope", "how": ".NET MAUI Blazor hybrid app; this suite tests the web app and the HTTP APIs" },
+    { "project": "Identity.API", "status": "inventoried", "how": "Pages and endpoints from its MVC controllers (default route), plus Duende IdentityServer's protocol endpoints kept by hand in supplement.json" },
+    { "project": "IntegrationEventLogEF", "status": "no-surface", "how": "Outbox library for integration events" },
+    { "project": "OrderProcessor", "status": "no-surface", "how": "Background worker that moves orders past their grace period; its effect shows through Ordering" },
+    { "project": "Ordering.API", "status": "inventoried", "how": "Endpoints from its saved OpenAPI document (api/generated/ordering.v1)" },
+    { "project": "Ordering.Domain", "status": "no-surface", "how": "Ordering's domain model library" },
+    { "project": "Ordering.Infrastructure", "status": "no-surface", "how": "Ordering's data access library" },
+    { "project": "PaymentProcessor", "status": "no-surface", "how": "Background worker that accepts or rejects payments; its effect shows through Ordering" },
+    { "project": "Shared", "status": "no-surface", "how": "Code shared between projects" },
+    { "project": "WebApp", "status": "inventoried", "how": "Screens from its Blazor @page routes; its OIDC callback routes kept by hand in supplement.json" },
+    { "project": "WebAppComponents", "status": "no-surface", "how": "Razor component library the web app's pages use" },
+    { "project": "WebhookClient", "status": "out-of-scope", "how": "eShop's sample partner app that receives webhooks; tests of the webhooks module stand in for a partner with their own receiver" },
+    { "project": "Webhooks.API", "status": "module-to-add", "how": "Partners subscribe to order-paid, order-shipped and price-change notifications (WebhookType.cs); a webhooks module comes with its OpenAPI document" },
+    { "project": "eShop.AppHost", "status": "no-surface", "how": "Aspire host that starts every service" },
+    { "project": "eShop.ServiceDefaults", "status": "no-surface", "how": "Shared service configuration (health checks, OpenAPI, telemetry); the health endpoints it maps belong to each service" }
+  ]
+}

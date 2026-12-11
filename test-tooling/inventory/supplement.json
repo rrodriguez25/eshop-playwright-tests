@@ -1,32 +1,24 @@
 {
-  "about": "Screens and endpoints that no @page route or OpenAPI document lists, kept by hand. Today: Identity.API's MVC account pages, which the web app redirects to for login and logout. Each entry names its eShop file:line. pnpm inventory:generate merges these into screens.json and endpoints.json. The logged-out page is not its own screen: POST /Account/Logout renders it at /account/logout.",
-  "screens": [
-    {
-      "app": "identity",
-      "route": "/account/login",
-      "module": "identity",
-      "name": "Login",
-      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:39"
-    },
-    {
-      "app": "identity",
-      "route": "/account/logout",
-      "module": "identity",
-      "name": "Logout",
-      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:146"
-    },
-    {
-      "app": "identity",
-      "route": "/account/accessdenied",
-      "module": "identity",
-      "name": "AccessDenied",
-      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:196"
-    }
-  ],
+  "about": "Kept by hand; pnpm inventory:generate merges it into screens.json and endpoints.json. screens and endpoints: routes no @page, OpenAPI document or MVC controller in eShop's source declares: Duende IdentityServer's protocol endpoints (from the Duende package, switched on in Identity.API) and the web app's OpenID Connect callbacks (from ASP.NET's OIDC handler). Each entry names the eShop file:line that switches it on. unreachable: inventory items eShop, as set up, never reaches, with the reason; they're listed so the surface stays complete, but no row is owed for them, and a mark whose item is gone fails generation.",
+  "screens": [],
   "endpoints": [
-    { "method": "GET", "path": "/Account/Login", "module": "identity", "source": "src/Identity.API/Quickstart/Account/AccountController.cs:39" },
-    { "method": "POST", "path": "/Account/Login", "module": "identity", "source": "src/Identity.API/Quickstart/Account/AccountController.cs:59" },
-    { "method": "GET", "path": "/Account/Logout", "module": "identity", "source": "src/Identity.API/Quickstart/Account/AccountController.cs:146" },
-    { "method": "POST", "path": "/Account/Logout", "module": "identity", "source": "src/Identity.API/Quickstart/Account/AccountController.cs:165" }
+    { "method": "GET", "path": "/.well-known/openid-configuration", "module": "identity", "source": "src/Identity.API/Program.cs:18" },
+    { "method": "GET", "path": "/connect/authorize", "module": "identity", "source": "src/Identity.API/Program.cs:18" },
+    { "method": "POST", "path": "/connect/token", "module": "identity", "source": "src/Identity.API/Program.cs:18" },
+    { "method": "GET", "path": "/connect/userinfo", "module": "identity", "source": "src/WebApp/Extensions/Extensions.cs:81" },
+    { "method": "GET", "path": "/connect/endsession", "module": "identity", "source": "src/Identity.API/Program.cs:18" },
+    { "method": "POST", "path": "/signin-oidc", "module": "identity", "source": "src/WebApp/Extensions/Extensions.cs:72" },
+    { "method": "GET", "path": "/signout-callback-oidc", "module": "identity", "source": "src/WebApp/Extensions/Extensions.cs:72" }
+  ],
+  "unreachable": [
+    { "id": "identity:/consent", "reason": "No client asks for consent: RequireConsent = false for maui, webapp and webhooksclient (src/Identity.API/Configuration/Config.cs:55, 87, 123), and the Swagger UI clients keep Duende's default, false" },
+    { "id": "GET /Consent", "reason": "No client asks for consent (see identity:/consent)" },
+    { "id": "POST /Consent", "reason": "No client asks for consent (see identity:/consent)" },
+    { "id": "identity:/device", "reason": "No client allows the device flow: every client's AllowedGrantTypes is Code or Implicit (src/Identity.API/Configuration/Config.cs)" },
+    { "id": "GET /Device", "reason": "No client allows the device flow (see identity:/device)" },
+    { "id": "POST /Device/UserCodeCapture", "reason": "No client allows the device flow (see identity:/device)" },
+    { "id": "POST /Device/Callback", "reason": "No client allows the device flow (see identity:/device)" },
+    { "id": "GET /External/Challenge", "reason": "No external login provider is registered in src/Identity.API/Program.cs, so there's no scheme to challenge" },
+    { "id": "GET /External/Callback", "reason": "No external login provider is registered (see GET /External/Challenge)" }
   ]
 }

@@ -46,6 +46,8 @@ export interface ScreenItem {
   name: string;
   /** Where in eShop the screen is declared, `file:line` relative to the eShop clone. */
   source: string;
+  /** Why eShop, as set up, never reaches it (from supplement.json). Absent when it's reachable. */
+  unreachable?: string;
 }
 
 export interface EndpointItem {
@@ -59,6 +61,8 @@ export interface EndpointItem {
   operationId?: string;
   /** The OpenAPI document (repo-relative) or eShop `file:line` it comes from. */
   source: string;
+  /** Why eShop, as set up, never reaches it (from supplement.json). Absent when it's reachable. */
+  unreachable?: string;
 }
 
 export interface Inventory {

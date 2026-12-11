@@ -14,12 +14,36 @@
       "source": "api/generated/catalog.v1.openapi.json"
     },
     {
+      "id": "GET /",
+      "method": "GET",
+      "path": "/",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Home/HomeController.cs:24"
+    },
+    {
+      "id": "GET /.well-known/openid-configuration",
+      "method": "GET",
+      "path": "/.well-known/openid-configuration",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Program.cs:18"
+    },
+    {
+      "id": "GET /Account/AccessDenied",
+      "method": "GET",
+      "path": "/Account/AccessDenied",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:197"
+    },
+    {
       "id": "GET /Account/Login",
       "method": "GET",
       "path": "/Account/Login",
       "module": "identity",
       "versions": [],
-      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:39"
+      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:40"
     },
     {
       "id": "GET /Account/Logout",
@@ -27,7 +51,67 @@
       "path": "/Account/Logout",
       "module": "identity",
       "versions": [],
-      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:146"
+      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:147"
+    },
+    {
+      "id": "GET /Consent",
+      "method": "GET",
+      "path": "/Consent",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Consent/ConsentController.cs:33",
+      "unreachable": "No client asks for consent (see identity:/consent)"
+    },
+    {
+      "id": "GET /Device",
+      "method": "GET",
+      "path": "/Device",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Device/DeviceController.cs:28",
+      "unreachable": "No client allows the device flow (see identity:/device)"
+    },
+    {
+      "id": "GET /Diagnostics",
+      "method": "GET",
+      "path": "/Diagnostics",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Diagnostics/DiagnosticsController.cs:11"
+    },
+    {
+      "id": "GET /External/Callback",
+      "method": "GET",
+      "path": "/External/Callback",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Account/ExternalController.cs:64",
+      "unreachable": "No external login provider is registered (see GET /External/Challenge)"
+    },
+    {
+      "id": "GET /External/Challenge",
+      "method": "GET",
+      "path": "/External/Challenge",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Account/ExternalController.cs:34",
+      "unreachable": "No external login provider is registered in src/Identity.API/Program.cs, so there's no scheme to challenge"
+    },
+    {
+      "id": "GET /Grants",
+      "method": "GET",
+      "path": "/Grants",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Grants/GrantsController.cs:33"
+    },
+    {
+      "id": "GET /Home/Error",
+      "method": "GET",
+      "path": "/Home/Error",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Home/HomeController.cs:39"
     },
     {
       "id": "GET /api/catalog/catalogbrands",
@@ -199,12 +283,44 @@
       "source": "api/generated/ordering.v1.openapi.json"
     },
     {
+      "id": "GET /connect/authorize",
+      "method": "GET",
+      "path": "/connect/authorize",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Program.cs:18"
+    },
+    {
+      "id": "GET /connect/endsession",
+      "method": "GET",
+      "path": "/connect/endsession",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Program.cs:18"
+    },
+    {
+      "id": "GET /connect/userinfo",
+      "method": "GET",
+      "path": "/connect/userinfo",
+      "module": "identity",
+      "versions": [],
+      "source": "src/WebApp/Extensions/Extensions.cs:81"
+    },
+    {
+      "id": "GET /signout-callback-oidc",
+      "method": "GET",
+      "path": "/signout-callback-oidc",
+      "module": "identity",
+      "versions": [],
+      "source": "src/WebApp/Extensions/Extensions.cs:72"
+    },
+    {
       "id": "POST /Account/Login",
       "method": "POST",
       "path": "/Account/Login",
       "module": "identity",
       "versions": [],
-      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:59"
+      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:61"
     },
     {
       "id": "POST /Account/Logout",
@@ -212,7 +328,42 @@
       "path": "/Account/Logout",
       "module": "identity",
       "versions": [],
-      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:165"
+      "source": "src/Identity.API/Quickstart/Account/AccountController.cs:167"
+    },
+    {
+      "id": "POST /Consent",
+      "method": "POST",
+      "path": "/Consent",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Consent/ConsentController.cs:49",
+      "unreachable": "No client asks for consent (see identity:/consent)"
+    },
+    {
+      "id": "POST /Device/Callback",
+      "method": "POST",
+      "path": "/Device/Callback",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Device/DeviceController.cs:53",
+      "unreachable": "No client allows the device flow (see identity:/device)"
+    },
+    {
+      "id": "POST /Device/UserCodeCapture",
+      "method": "POST",
+      "path": "/Device/UserCodeCapture",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Device/DeviceController.cs:43",
+      "unreachable": "No client allows the device flow (see identity:/device)"
+    },
+    {
+      "id": "POST /Grants/Revoke",
+      "method": "POST",
+      "path": "/Grants/Revoke",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Quickstart/Grants/GrantsController.cs:43"
     },
     {
       "id": "POST /api/catalog/items",
@@ -245,6 +396,22 @@
         "1.0"
       ],
       "source": "api/generated/ordering.v1.openapi.json"
+    },
+    {
+      "id": "POST /connect/token",
+      "method": "POST",
+      "path": "/connect/token",
+      "module": "identity",
+      "versions": [],
+      "source": "src/Identity.API/Program.cs:18"
+    },
+    {
+      "id": "POST /signin-oidc",
+      "method": "POST",
+      "path": "/signin-oidc",
+      "module": "identity",
+      "versions": [],
+      "source": "src/WebApp/Extensions/Extensions.cs:72"
     },
     {
       "id": "PUT /api/catalog/items",

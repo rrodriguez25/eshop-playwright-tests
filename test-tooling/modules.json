@@ -27,7 +27,10 @@
       "name": "Identity",
       "prefix": "IDN",
       "screenSources": ["User/LogIn.razor", "User/LogOut.razor"],
-      "endpointPrefixes": ["/Account"]
+      "endpointPrefixes": [
+        "/", "/Account", "/Consent", "/Device", "/Diagnostics", "/External", "/Grants", "/Home",
+        "/connect", "/.well-known", "/signin-oidc", "/signout-callback-oidc"
+      ]
     }
   ]
 }

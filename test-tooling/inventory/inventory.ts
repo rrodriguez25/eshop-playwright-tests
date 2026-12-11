@@ -1,6 +1,8 @@
 /**
- * The screen and endpoint inventories: every screen eShop's web app routes to and every endpoint its
- * OpenAPI documents describe, each assigned to a module. Catalog rows may only name what these list.
+ * The screen and endpoint inventories: every screen eShop's web app routes to, every endpoint its
+ * OpenAPI documents describe, every action of Identity's MVC controllers, and the hand-kept
+ * supplement, each assigned to a module. Catalog rows may only name what these list.
+ * `services.json` accounts for every eShop project, so a new one can't go unnoticed.
  *
  * `pnpm inventory:generate` builds them from eShop's source and writes `test-tooling/inventory/`;
  * the check and the report only read the committed files.
@@ -148,6 +150,160 @@ export function discoverEndpoints(
   return { endpoints: [...found.values()].sort(byId), problems };
 }
 
+function controllerFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === 'bin' || entry.name === 'obj' ? [] : controllerFiles(full);
+    return entry.name.endsWith('Controller.cs') ? [full] : [];
+  });
+}
+
+const CONTROLLER_CLASS = /^\s*public\s+class\s+(\w+)Controller\s*:\s*Controller\b/;
+const ACTION = /^\s*public\s+(?:async\s+)?(?:Task<IActionResult>|IActionResult)\s+(\w+)\s*\(/;
+const ATTRIBUTE = /^\s*\[(\w+)(\(([^)]*)\))?\]\s*$/;
+const VERB_ATTRIBUTES: Record<string, string> = { HttpGet: 'GET', HttpPost: 'POST', HttpPut: 'PUT', HttpDelete: 'DELETE', HttpPatch: 'PATCH' };
+
+/** An action's path under ASP.NET's default route, `{controller=Home}/{action=Index}`. */
+function controllerPath(controller: string, action: string): string {
+  if (action === 'Index') return controller === 'Home' ? '/' : `/${controller}`;
+  return `/${controller}/${action}`;
+}
+
+/**
+ * Every action of the MVC controllers under `projectDir`, routed by ASP.NET's default
+ * `{controller=Home}/{action=Index}`: one endpoint per method, and a screen for each GET action
+ * that renders a view. An action with no `[Http…]` attribute answers any method; it's listed as
+ * GET, the way a person reaches it. Modules are assigned by `endpointPrefixes`, so a new
+ * controller no module claims is a problem rather than a silent gap. Attribute routes
+ * (`[Route]`, `[HttpGet("…")]`) aren't supported and are reported, so they can't be missed.
+ */
+export function discoverControllers(
+  projectDir: string,
+  app: ScreenApp,
+  modules: ModuleEntry[],
+  sourcePrefix = '',
+): { screens: ScreenItem[]; endpoints: EndpointItem[]; problems: Problem[] } {
+  const screens: ScreenItem[] = [];
+  const endpoints = new Map<string, EndpointItem>();
+  const problems: Problem[] = [];
+  for (const file of controllerFiles(projectDir)) {
+    const relativeFile = `${sourcePrefix}${path.relative(projectDir, file).replace(/\\/g, '/')}`;
+    const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+    let controller: string | undefined;
+    let attributes: { name: string; args: string | undefined; line: number }[] = [];
+    const actions: { name: string; line: number; verbs: string[] }[] = [];
+    lines.forEach((line, index) => {
+      const attribute = ATTRIBUTE.exec(line);
+      if (attribute?.[1]) {
+        attributes.push({ name: attribute[1], args: attribute[3], line: index + 1 });
+        return;
+      }
+      const classMatch = CONTROLLER_CLASS.exec(line);
+      if (classMatch?.[1]) {
+        controller = classMatch[1];
+        if (attributes.some((a) => a.name === 'Route')) {
+          problems.push({ level: 'error', where: `${relativeFile}:${index + 1}`, message: 'attribute routes ([Route]) are not supported by the inventory' });
+        }
+      }
+      const action = ACTION.exec(line);
+      if (action?.[1] && controller && !attributes.some((a) => a.name === 'NonAction')) {
+        const routed = attributes.filter((a) => a.name in VERB_ATTRIBUTES);
+        if (routed.some((a) => a.args) || attributes.some((a) => a.name === 'Route')) {
+          problems.push({ level: 'error', where: `${relativeFile}:${index + 1}`, message: 'attribute routes are not supported by the inventory' });
+        }
+        const verbs = routed.length ? routed.map((a) => VERB_ATTRIBUTES[a.name] ?? 'GET') : ['GET'];
+        actions.push({ name: action[1].replace(/Async$/, ''), line: index + 1, verbs });
+      }
+      if (line.trim() !== '') attributes = [];
+    });
+    if (!controller) continue;
+
+    actions.forEach((action) => {
+      // The action's body: up to the next member declaration (another action or a private helper).
+      const after = lines.slice(action.line);
+      const end = after.findIndex((l) => /^\s*(public|private|protected|internal)\s/.test(l));
+      const body = [lines[action.line - 1] ?? '', ...(end === -1 ? after : after.slice(0, end))];
+      const rendersView = body.some((l) => /\bView\s*\(/.test(l));
+      const actionPath = controllerPath(controller ?? '', action.name);
+      const source = `${relativeFile}:${action.line}`;
+      const owner = singleModule(`${action.verbs.join('/')} ${actionPath}`, endpointModule(actionPath, modules));
+      if ('problem' in owner) {
+        problems.push({ level: 'error', where: source, message: owner.problem });
+        return;
+      }
+      for (const method of action.verbs) {
+        const id = `${method} ${actionPath}`;
+        if (!endpoints.has(id)) endpoints.set(id, { id, method, path: actionPath, module: owner.module, versions: [], source });
+      }
+      if (action.verbs.includes('GET') && rendersView) {
+        const route = routeToScreenRoute(actionPath);
+        if (!screens.some((s) => s.route === route)) {
+          screens.push({
+            id: `${app}:${route}`,
+            app,
+            route,
+            module: owner.module,
+            name: action.name === 'Index' ? controller ?? action.name : action.name,
+            source,
+          });
+        }
+      }
+    });
+  }
+  return { screens: screens.sort(byId), endpoints: [...endpoints.values()].sort(byId), problems };
+}
+
+/**
+ * Checks `services.json` against eShop's projects: every folder under `projectsDir` should be
+ * listed with how its pages and endpoints reach the inventory (or why none do), and every listed
+ * project must still exist. An unlisted project is a warning, so a new eShop service is reported
+ * on every generation without holding up the rest of the inventory; a listed project that's gone,
+ * or a malformed entry, is an error.
+ */
+export function checkServices(projectsDir: string, servicesFile: string): Problem[] {
+  const where = repoRelative(servicesFile);
+  const read = readJson(servicesFile);
+  if ('error' in read) return [{ level: 'error', where, message: `not valid JSON: ${read.error}` }];
+  const list = isRecord(read.value) ? read.value.services : undefined;
+  if (!Array.isArray(list)) return [{ level: 'error', where, message: '"services" is not a list' }];
+
+  const problems: Problem[] = [];
+  const listed = new Set<string>();
+  for (const raw of list) {
+    const entry = isRecord(raw) ? raw : {};
+    const { project, status, how } = entry;
+    if (typeof project !== 'string' || !SERVICE_STATUSES.some((s) => s === status) || typeof how !== 'string' || how.trim() === '') {
+      problems.push({
+        level: 'error',
+        where,
+        message: `${JSON.stringify(raw)} needs project, status (${SERVICE_STATUSES.join(', ')}) and how`,
+      });
+      continue;
+    }
+    if (listed.has(project)) problems.push({ level: 'error', where, message: `${project} is listed twice` });
+    listed.add(project);
+  }
+  const projects = readdirSync(projectsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  // A new project is a warning, not an error: the inventory is still written, so mining other
+  // modules isn't held up, and every Mine run repeats the warning until the project is listed.
+  for (const project of projects) {
+    if (!listed.has(project)) {
+      problems.push({
+        level: 'warning',
+        where,
+        message: `eShop has a project ${project} the inventory doesn't account for: add it with its status and how its pages and endpoints reach the inventory`,
+      });
+    }
+  }
+  for (const project of listed) {
+    if (!projects.includes(project)) problems.push({ level: 'error', where, message: `${project} is no longer in eShop's src/` });
+  }
+  return problems;
+}
+
+/** How a project's pages and endpoints reach the inventory. */
+export const SERVICE_STATUSES = ['inventoried', 'no-surface', 'out-of-scope', 'module-to-add'] as const;
+
 function isScreenApp(value: unknown): value is ScreenApp {
   return SCREEN_APPS.some((app) => app === value);
 }
@@ -211,23 +367,43 @@ export function mergeSupplement(
       seen.add(item.id);
     }
   }
+
+  // Items eShop, as set up, never reaches: listed but owed no row. A mark whose item is gone is
+  // stale, and reported, so it can't hide something new under the same id later.
+  for (const { id, reason } of entries('unreachable')) {
+    if (typeof id !== 'string' || typeof reason !== 'string' || reason.trim() === '') {
+      problems.push({ level: 'error', where, message: `unreachable ${String(id)} needs id and reason` });
+      continue;
+    }
+    const item = [...screens, ...endpoints].find((i) => i.id === id);
+    if (!item) {
+      problems.push({ level: 'error', where, message: `unreachable ${id} is not in the inventory; remove the mark or fix its id` });
+      continue;
+    }
+    item.unreachable = reason;
+  }
   return { inventory: { screens: screens.sort(byId), endpoints: endpoints.sort(byId) }, problems };
 }
 
 function toScreenItem(raw: unknown): ScreenItem | null {
   if (!isRecord(raw)) return null;
-  const { id, app, route, module, name, source } = raw;
+  const { id, app, route, module, name, source, unreachable } = raw;
   if (typeof id !== 'string' || !isScreenApp(app) || typeof route !== 'string' || typeof module !== 'string'
     || typeof name !== 'string' || typeof source !== 'string') return null;
-  return { id, app, route, module, name, source };
+  return { id, app, route, module, name, source, ...(typeof unreachable === 'string' ? { unreachable } : {}) };
 }
 
 function toEndpointItem(raw: unknown): EndpointItem | null {
   if (!isRecord(raw)) return null;
-  const { id, method, path: endpointPath, module, versions, operationId, source } = raw;
+  const { id, method, path: endpointPath, module, versions, operationId, source, unreachable } = raw;
   if (typeof id !== 'string' || typeof method !== 'string' || typeof endpointPath !== 'string'
     || typeof module !== 'string' || !isStringList(versions) || typeof source !== 'string') return null;
-  return { id, method, path: endpointPath, module, versions, ...(typeof operationId === 'string' ? { operationId } : {}), source };
+  return {
+    id, method, path: endpointPath, module, versions,
+    ...(typeof operationId === 'string' ? { operationId } : {}),
+    source,
+    ...(typeof unreachable === 'string' ? { unreachable } : {}),
+  };
 }
 
 function readItems<T>(file: string, convert: (raw: unknown) => T | null, problems: Problem[]): T[] {
