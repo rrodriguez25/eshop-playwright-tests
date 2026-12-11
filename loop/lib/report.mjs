@@ -163,6 +163,9 @@ function mineBody(dir, info) {
     out.push('', `**Merging this pull request approves the rows${mode === 'Harvest' ? ' and the claims' : ''}.** Write mode only uses rows on main.`);
   }
 
+  const inventory = readLines(join(dir, 'inventory.md'));
+  if (mode === 'Mine' && inventory.length) out.push('', '### Inventory', '', readFileSync(join(dir, 'inventory.md'), 'utf8').trimEnd());
+
   out.push('', '### Rows added', '');
   const rows = a?.rows ?? [];
   if (!rows.length) out.push('None.');

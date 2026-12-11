@@ -195,19 +195,30 @@ with `core.longpaths`; Git Bash's `rm` deletes them.
 
 ### Mine: discover scenarios
 
-1. `scenario-miner` mines the module from eShop's source and the running app into new catalog
+1. The script regenerates the inventory from eShop's source (`pnpm inventory:generate`) in the
+   run's worktree, and commits any change on its own, before the miner starts. `inventory.mjs`
+   lists what it added, removed or moved between modules; that list goes in the miner's prompt and
+   in the pull request's **Inventory** section, so a person reviews the new surface with the rows
+   mined for it. When it can't be regenerated (typically a new page or endpoint that belongs to no
+   module in `modules.json`), mining uses the committed inventory and the run reports why under
+   **Needs attention**. Endpoints come from the OpenAPI documents saved in `api/generated/`, so a
+   changed API reaches the inventory only once those are refreshed (`pnpm generate:api-types`),
+   which Mine doesn't do: it also regenerates the types the suite compiles against.
+2. `scenario-miner` mines the module from eShop's source and the running app into new catalog
    rows and commits them. Its prompt lists the module's inventory screens and endpoints no row
-   names yet (`rows.mjs unnamed`, narrowed by `--rows`). An empty list doesn't end the run: a
-   screen a row already names can still have behaviour no row states.
-2. The script checks the commits itself (`check_mined`): `scope.mjs` (Mine changes only
-   `test-tooling/scenarios/`) and `pnpm check:scenarios` (0 errors). If either fails, the miner's
-   session is resumed with the problems (`mine-miner-fix.md`), once; if they still fail, the run
-   stops for a person and pushes nothing.
-3. The script pushes the branch and opens a pull request whose description is built from the
+   names yet (`rows.mjs unnamed`, narrowed by `--rows`), new ones included. An empty list doesn't
+   end the run: a screen a row already names can still have behaviour no row states. The miner
+   never edits the inventory; a page it finds that the inventory doesn't list goes in its gaps.
+3. The script checks the miner's commits (`check_mined`), counted from after the inventory
+   commit: `scope.mjs` (Mine changes only `test-tooling/scenarios/`) and `pnpm check:scenarios`
+   (0 errors). If either fails, the miner's session is resumed with the problems
+   (`mine-miner-fix.md`), once; if they still fail, the run stops for a person and pushes nothing.
+4. The script pushes the branch and opens a pull request whose description is built from the
    miner's answer (`loop/schemas/mine.json`): rows by kind, suspected eShop defects, tests that
    already check a new row, gaps, questions, the warnings its rows cause, and the checks and cost.
 
-A miner that commits nothing ends the run with exit 0 and no pull request; its answer says why.
+A miner that commits nothing ends the run with exit 0; its answer says why. When the script
+committed a regenerated inventory, that still goes to a pull request on its own.
 
 **Merging that pull request approves the rows.** That is the human checkpoint: Write only uses
 rows already on `main`.

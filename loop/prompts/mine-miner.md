@@ -1,9 +1,17 @@
 Mine the {{module}} module's scenario catalog, on the branch you're on, following the skill's
 procedure from "Before you start" to step 9.
 
-The module's inventory items no row names yet:
+{{inventory}}
+
+The module's inventory items no row names yet, new ones included:
 
 {{items}}
+
+The inventory is the run's to change, not yours: never edit `test-tooling/inventory/`. When an
+item was removed or moved and a row still names it, `pnpm check:scenarios` says so: retire that
+row, or point it at what replaced it, following `docs/scenario-catalog.md`, and say which in your
+answer. A page or endpoint you find in eShop's source that the inventory doesn't list goes in
+`gaps`.
 
 Start from these, but don't stop at them: the skill's step 2 follows the data past the module's
 screens, and behaviour on a screen some row already names can still be missing. When the list

@@ -123,6 +123,20 @@ test('body: a run that finished has no early-stop note, and one with no batch sa
   assert.doesNotMatch(body, /stopped early/);
 });
 
+test('body, Mine: an Inventory section says what the regenerated inventory changed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  writeFileSync(join(dir, 'run-info.tsv'), 'run_id\tr2\nmode\tmine\nmodule\tidentity\n');
+  writeFileSync(join(dir, 'mine.answer.json'), JSON.stringify({ status: 'done', summary: 'Rows.', rows: [], checks: [] }));
+  writeFileSync(join(dir, 'inventory.md'), 'The run regenerated the inventory:\n\n- New screen `webapp:/user/profile` (identity)\n');
+  writeFileSync(join(dir, 'stop.txt'), 'Done.');
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(body, /^## Loop A, Mine: identity/);
+  assert.match(body, /### Inventory\n\nThe run regenerated the inventory:\n\n- New screen `webapp:\/user\/profile` \(identity\)\n\n### Rows added/);
+});
+
 test("body, Harvest: rows by kind, claims, tests left unclaimed and the run's checks, from the fix round's answer", () => {
   const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
   const put = (name, value) => writeFileSync(join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));

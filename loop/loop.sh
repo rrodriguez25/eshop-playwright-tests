@@ -318,8 +318,53 @@ check_mined() {
   [[ ! -s $problems ]]
 }
 
+# Mine: regenerates the inventory from eShop's source before the miner starts, so new pages and
+# endpoints reach it as unnamed items. A change is committed by the script, on its own; what it
+# added, removed or moved goes in inventory.md for the prompt and the pull request. When it can't
+# be regenerated (a new page that belongs to no module, say), mining uses the committed inventory
+# and the run reports why.
+refresh_inventory() {
+  local inv=test-tooling/inventory out
+  cp "$inv/screens.json" "$RUN_DIR/screens-before.json"
+  cp "$inv/endpoints.json" "$RUN_DIR/endpoints-before.json"
+  if ! out=$(pnpm -s inventory:generate 2>&1); then
+    {
+      echo "The inventory couldn't be regenerated, so mining used the one on the base branch. \`pnpm inventory:generate\` said:"
+      echo
+      echo '```'
+      echo "$out" | head -n 30
+      echo '```'
+    } > "$RUN_DIR/inventory.md"
+    echo "The inventory couldn't be regenerated (see Inventory). A new page or endpoint may belong to no module in test-tooling/modules.json." \
+      >> "$RUN_DIR/attention.txt"
+    git checkout -q -- "$inv" 2> /dev/null
+    log "Inventory: couldn't regenerate it; mining uses the committed one"
+    return 0
+  fi
+  {
+    node "$LOOP_LIB/inventory.mjs" diff screen "$RUN_DIR/screens-before.json" "$inv/screens.json"
+    node "$LOOP_LIB/inventory.mjs" diff endpoint "$RUN_DIR/endpoints-before.json" "$inv/endpoints.json"
+  } > "$RUN_DIR/inventory-changes.md"
+  if [[ -z $(git status --porcelain -- "$inv") ]]; then
+    echo "The inventory matched eShop's source: no screen or endpoint added, removed or moved." > "$RUN_DIR/inventory.md"
+    log "Inventory: up to date"
+    return 0
+  fi
+  git add -- "$inv" && git commit -q -m "chore(inventory): regenerate from eShop's source for the $MODULE mining run" ||
+    stop_run "Couldn't commit the regenerated inventory."
+  if [[ -s $RUN_DIR/inventory-changes.md ]]; then
+    { echo "The run regenerated the inventory from eShop's source and committed it on its own:"; echo
+      cat "$RUN_DIR/inventory-changes.md"; } > "$RUN_DIR/inventory.md"
+  else
+    echo "The run regenerated the inventory and committed it on its own: no screen or endpoint was added, removed or moved; only details such as source lines changed." \
+      > "$RUN_DIR/inventory.md"
+  fi
+  log "Inventory: regenerated and committed ($(grep -c . "$RUN_DIR/inventory-changes.md") item(s) added, removed or moved)"
+}
+
 mine_mode() {
   local count base
+  [[ $MODE == mine ]] && refresh_inventory
   coverage_report "$RUN_DIR/coverage-before.json"
   if [[ $MODE == mine ]]; then
     count=$(node "$LOOP_LIB/rows.mjs" unnamed "$RUN_DIR/coverage-before.json" "$ROWS" "$RUN_DIR/items.md")
@@ -336,12 +381,25 @@ mine_mode() {
   fi
 
   base=$(git rev-parse HEAD)
+  local -a extra=()
+  [[ $MODE == mine ]] && extra=(inventory="@$RUN_DIR/inventory.md")
   render "$LOOP_HOME/loop/prompts/$MODE-miner.md" "$RUN_DIR/$MODE.task.md" \
-    module="$MODULE" items="@$RUN_DIR/items.md" notes="@$NOTES_BLOCK"
+    module="$MODULE" items="@$RUN_DIR/items.md" notes="@$NOTES_BLOCK" "${extra[@]}"
   run_agent scenario-miner "$MODE" mine "$RUN_DIR/$MODE.task.md" || stop_after_agent "$MODE"
   local session=$AGENT_SESSION
   check_worktree "$MODE"
-  [[ $(git rev-parse HEAD) != "$base" ]] || finish_run "Done: the miner committed nothing; its answer says why."
+  if [[ $(git rev-parse HEAD) == "$base" ]]; then
+    # The regenerated inventory is worth a pull request on its own.
+    [[ $(git rev-parse HEAD) != $(git rev-parse "origin/$LOOP_BASE_BRANCH") ]] ||
+      finish_run "Done: the miner committed nothing; its answer says why."
+    log "$MODE: the miner committed nothing; the regenerated inventory goes to a pull request on its own"
+    echo "The miner added no rows; this pull request only updates the inventory." >> "$RUN_DIR/attention.txt"
+    push_run_branch || stop_run "Pushing $RUN_BRANCH failed; the inventory is committed in the worktree."
+    node "$LOOP_LIB/report.mjs" body "$RUN_DIR" "$RUN_DIR/report.md"
+    upsert_pull_request "chore(inventory): regenerate from eShop's source ($RUN_STAMP)" "$RUN_DIR/report.md" ||
+      stop_run "Opening the pull request failed; the branch is pushed."
+    finish_run "Done: the miner committed nothing; the regenerated inventory$( [[ $LOOP_LOCAL == 1 ]] && echo ' is committed (--local: not pushed)' || echo ' is in the pull request')."
+  fi
 
   if ! check_mined "$base" "$RUN_DIR/problems.md"; then
     log "$MODE: the run's checks found problems; resuming the miner once"
