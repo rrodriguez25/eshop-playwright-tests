@@ -1,0 +1,238 @@
+{
+  "$schema": "./scenario.schema.json",
+  "module": "assistant",
+  "prefix": "AST",
+  "scenarios": [
+    {
+      "id": "AST-UI-BUTTON-EVERY-PAGE",
+      "behaviour": "Every page of the web app shows an 'Ask the assistant' button, to anonymous and logged-in users alike.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "screen",
+      "sourceNote": "src/WebApp/Components/Layout/MainLayout.razor:9 renders ShowChatbotButton in the layout every page uses; src/WebApp/Components/Chatbot/ShowChatbotButton.razor:3. Seen live 2026-12-11: on the catalog and item pages anonymously, and on the cart page as a new logged-in user.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-STARTS-CLOSED",
+      "behaviour": "In a new browser tab the assistant starts closed, and the 'Ask the assistant' button reports it collapsed.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/Components/Chatbot/ShowChatbotButton.razor:3 (aria-expanded=\"false\"); src/WebApp/wwwroot/js/chat-dock.js:24-29 keeps the open flag in sessionStorage, which is per tab. Seen live 2026-12-11: a new tab stayed closed while another tab had the assistant open.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-BUTTON-CONTROLS-PANEL",
+      "behaviour": "The 'Ask the assistant' button is announced as controlling the 'Shopping assistant' panel.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "screen",
+      "sourceNote": "src/WebApp/Components/Chatbot/ShowChatbotButton.razor:3 (aria-controls=\"chatbot-pane\"); src/WebApp/Components/Chatbot/Chatbot.razor:12 (id=\"chatbot-pane\", role=\"dialog\", aria-label=\"Shopping assistant\"). Seen live 2026-12-11.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-OPEN",
+      "behaviour": "Clicking 'Ask the assistant' opens the 'Shopping assistant' panel, and the button reports it expanded.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/wwwroot/js/chat-dock.js:83-95,183 (click on the toggle opens the dock and sets aria-expanded=\"true\"). Seen live 2026-12-11.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-OPEN-FOCUS",
+      "behaviour": "Opening the assistant puts the cursor in its message box.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/wwwroot/js/chat-dock.js:89-92 focuses the panel's textarea on open. Seen live 2026-12-11: the 'Message to the shopping assistant' box was focused after clicking 'Ask the assistant'.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-CLOSE",
+      "behaviour": "Closing the assistant with its 'Close assistant' button hides the panel, and the 'Ask the assistant' button reports it collapsed.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/Components/Chatbot/Chatbot.razor:30; src/WebApp/wwwroot/js/chat-dock.js:96,184. Seen live 2026-12-11.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-CLOSE-FOCUS",
+      "behaviour": "Closing the assistant returns focus to the 'Ask the assistant' button.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/wwwroot/js/chat-dock.js:96 (close() focuses the toggle). Seen live 2026-12-11 after 'Close assistant'.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-TOGGLE-CLOSES",
+      "behaviour": "Clicking 'Ask the assistant' while the assistant is open closes it.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/wwwroot/js/chat-dock.js:97,183 (the toggle closes an open panel); src/WebApp/wwwroot/js/chat-fab.js:34-50,70 moves the button into the open panel's header as its avatar. Seen live 2026-12-11 in the normal (not wide) view.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-OPEN-ACROSS-PAGES",
+      "behaviour": "An open assistant stays open when the user moves to another page in the same tab.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/wwwroot/js/chat-dock.js:204-232 re-applies the open state on every load and every enhanced navigation. Seen live 2026-12-11: stayed open from the catalog to an item page (full load) and across a catalog filter link (enhanced navigation).",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-NOTICE-NO-AI",
+      "behaviour": "With no AI provider configured, the open assistant shows 'Assistant isn't switched on' and how to switch it on, to anonymous and logged-in users alike.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "screen",
+      "sourceNote": "src/WebApp/Components/Chatbot/Chatbot.razor:49-61,103-115: no IChatClient registered sets missingConfiguration whatever the login; the text names Microsoft Foundry (UseFoundry=true) and Ollama. No provider is the local default (src/eShop.AppHost/AppHost.cs:80-91). Seen live 2026-12-11: anonymously on the catalog and item pages, and as a new logged-in user on the cart page.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-SEND-DISABLED-NO-AI",
+      "behaviour": "With no AI provider configured, the assistant's 'Send message' button is disabled.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "error",
+      "source": "screen",
+      "sourceNote": "src/WebApp/Components/Chatbot/Chatbot.razor:72 (disabled while there is no chat state). Seen live 2026-12-11, anonymous and logged in.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-ENTER-IGNORED-NO-AI",
+      "behaviour": "With no AI provider configured, pressing Enter in the message box clears the message and adds nothing to the conversation, and the notice stays.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "error",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/Components/Chatbot/Chatbot.razor.js:5-12 submits the form on Enter even with Send disabled; Chatbot.razor:117-128 clears the box and sends only when chat state exists. Seen live 2026-12-11: anonymous and as a new logged-in user, the box emptied, no message and no 'Thinking...' appeared.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-ROUTE-LINK-OPENS",
+      "behaviour": "A link to any web app page that asks for the assistant opens the page with the assistant already open.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/wwwroot/js/chat-dock.js:193-202,215-218 ('legacy ?chat=true deep links'). Seen live 2026-12-11: /?type=4&chat=true opened with the assistant open.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-ROUTE-LINK-CLEANED",
+      "behaviour": "After a link that asks for the assistant opens it, the address shown no longer asks for the assistant and keeps the rest of the link, such as the catalog filter.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "edge",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/wwwroot/js/chat-dock.js:196-200 removes chat=true with history.replaceState and keeps the other query parameters. Seen live 2026-12-11: /?type=4&chat=true became /?type=4 without a reload. See the report's question about links rendered on that page still carrying chat=true.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-WIDE-TOGGLE",
+      "behaviour": "'Toggle wide view' widens the open assistant and shows as pressed, and pressing it again returns the panel to its normal width.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/Components/Chatbot/Chatbot.razor:18; src/WebApp/wwwroot/js/chat-dock.js:31-58,185; ShowChatbotButton.razor.css:244-249 (wide is min(40rem, 100vw - 3rem)). Seen live 2026-12-11 at 1280px wide: 384px became 640px and aria-pressed became \"true\".",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-WIDE-REMEMBERED",
+      "behaviour": "A widened assistant is still wide after the page reloads or the user moves to another page, and its 'Toggle wide view' button still shows as pressed.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "edge",
+      "source": "business-rule",
+      "sourceNote": "Suspected eShop bug. chat-dock.js:38-43 keeps the toggle's aria-pressed in step with the wide class, and Chatbot.razor.css:127-133 picks the toggle's icon from aria-pressed; the size is kept in localStorage (chat-dock.js:32-37) and re-applied on load (chat-dock.js:207-213). But the pane renders without prerendering (Chatbot.razor:1), so the button isn't there when chat-dock.js syncs, and Blazor renders it with aria-pressed=\"false\". Seen live 2026-12-11 at 1280x720, 1280x900 and 1280x1000: after a reload, and after moving to an item page, the panel stayed 640px wide but the toggle reported aria-pressed=\"false\" with the 'widen' icon, still so 4 seconds later.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-WIDE-FITS-WINDOW",
+      "behaviour": "In wide view the assistant's header stays inside the window and in front of the site's header, so the user can still close the assistant or narrow it again.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "edge",
+      "source": "business-rule",
+      "sourceNote": "Suspected eShop bug. eShop keeps the panel inside the window everywhere else: the dock's max-height is 100dvh - 1.5rem (ShowChatbotButton.razor.css:232), and dragging, resizing and restoring a saved position all clamp it 8px inside the viewport (chat-dock.js:11,75-78,115-116,146-158). The wide preset is height min(44rem, 100dvh - 4rem) anchored about 6.25rem above the bottom (ShowChatbotButton.razor.css:226,247), so in a window under about 873px tall its top leaves the window, and the sticky site header (z-index 100, above the dock's 55) covers what is left. Seen live 2026-12-11 at 1280x720 (Playwright's default): the wide panel's top was at -36px, and 'Close assistant', 'Toggle wide view' and the 'Ask the assistant' avatar all sat under the site header and couldn't be clicked; a reload keeps it wide. At 1280x900 and 1280x1000 all three were clickable.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-WIDE-NOT-ON-NARROW",
+      "behaviour": "In a window 768px wide or narrower, the assistant offers no wide-view toggle.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "edge",
+      "source": "screen",
+      "sourceNote": "src/WebApp/Components/Chatbot/Chatbot.razor.css:89-91,135-139 hides the toggle on the tablet and phone sheet layouts; chat-dock.js:16,49 ignores it there. Seen live 2026-12-11 at 600x900: the panel opened and 'Toggle wide view' was not visible.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-DRAG-STAYS-IN-WINDOW",
+      "behaviour": "Dragging the assistant by its header moves it, and never past the edges of the window.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "edge",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/Components/Chatbot/Chatbot.razor:13 (header is the drag handle); src/WebApp/wwwroot/js/chat-dock.js:108-134 (clamped 8px inside the viewport; desktop only, Chatbot.razor.css:384-392). Not checked live: the MCP browser here has no drag action; a UI test can drag with the mouse.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-RESIZE-MINIMUM",
+      "behaviour": "The assistant can be resized from its edges and corners, but never smaller than 320 by 380 pixels.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "edge",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/wwwroot/js/chat-dock.js:9-10,136-180 (MIN_W 320, MIN_H 380); grips in Chatbot.razor:79-88, hidden at 768px or narrower (Chatbot.razor.css:389-391). Not checked live: the MCP browser here has no drag action.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "AST-UI-GEOMETRY-REMEMBERED",
+      "behaviour": "An assistant the user moved or resized opens in the same place and size after the page reloads.",
+      "screens": ["webapp:/#assistant"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "src/WebApp/wwwroot/js/chat-dock.js:6,60-81,123,166,210 (position and size saved in localStorage after a drag or resize, re-applied on load, clamped to the window). Not checked live: the MCP browser here has no drag action.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    }
+  ]
+}
