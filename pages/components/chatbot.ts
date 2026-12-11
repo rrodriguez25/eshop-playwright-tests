@@ -8,7 +8,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
  * DOM only some time after the page loads; `waitUntilLoaded()` waits for it. Whether it is open
  * is kept per tab in sessionStorage by a client-side script, which also focuses the message box
  * on open and the button on close. While the panel is open the button moves into the panel's
- * header as its avatar, keeping its name.
+ * header as its avatar (visually only), keeping its name.
  *
  * Source: eShop `src/WebApp/Components/Chatbot/ShowChatbotButton.razor`, `Chatbot.razor`,
  * `src/WebApp/wwwroot/js/chat-dock.js`, `chat-fab.js`.
@@ -30,8 +30,9 @@ export class Chatbot {
   readonly messageBox: Locator;
 
   constructor(page: Page) {
-    // No root locator: the button and the panel are siblings at the end of the layout with no
-    // container of their own, and the button moves into the panel's header while it is open.
+    // No root locator: the button and the panel's dock are siblings at the end of the layout with
+    // no container of their own. While the panel is open the button is only positioned over its
+    // header (CSS variables from chat-fab.js); in the DOM it stays outside the panel.
     this.toggleButton = page.getByRole('button', { name: Chatbot.TEXTS.askTheAssistant, exact: true });
     this.panel = page.getByRole('dialog', { name: Chatbot.TEXTS.panel, includeHidden: true });
     this.closeButton = this.panel.getByRole('button', { name: Chatbot.TEXTS.closeAssistant });

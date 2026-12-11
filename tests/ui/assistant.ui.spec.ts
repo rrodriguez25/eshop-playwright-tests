@@ -4,10 +4,12 @@ import { claims, expect, test } from '../../fixtures/test';
 // configured, so the panel shows its missing-configuration notice; opening and closing don't
 // depend on that.
 test.describe('Assistant opening and closing', () => {
-  test('Assistant - Starts closed in a new tab', claims('AST-UI-STARTS-CLOSED', 'ui'), async ({ homePage }) => {
+  test.beforeEach(async ({ homePage }) => {
     await homePage.goto();
     await homePage.chatbot.waitUntilLoaded();
+  });
 
+  test('Assistant - Starts closed in a new tab', claims('AST-UI-STARTS-CLOSED', 'ui'), async ({ homePage }) => {
     await homePage.chatbot.verifyClosed();
   });
 
@@ -15,33 +17,23 @@ test.describe('Assistant opening and closing', () => {
     'Assistant - Ask the assistant button controls the Shopping assistant panel',
     claims('AST-UI-BUTTON-CONTROLS-PANEL', 'ui'),
     async ({ homePage }) => {
-      await homePage.goto();
-      await homePage.chatbot.waitUntilLoaded();
-
       await homePage.chatbot.verifyToggleControlsPanel();
     },
   );
 
   test('Assistant - Ask the assistant opens the panel', claims('AST-UI-OPEN', 'ui'), async ({ homePage }) => {
-    await homePage.goto();
-    await homePage.chatbot.waitUntilLoaded();
-
     await homePage.chatbot.toggleButton.click();
 
     await homePage.chatbot.verifyOpen();
   });
 
   test('Assistant - Opening puts the cursor in the message box', claims('AST-UI-OPEN-FOCUS', 'ui'), async ({ homePage }) => {
-    await homePage.goto();
-    await homePage.chatbot.waitUntilLoaded();
-
     await homePage.chatbot.toggleButton.click();
 
     await expect(homePage.chatbot.messageBox).toBeFocused();
   });
 
   test('Assistant - Close assistant hides the panel', claims('AST-UI-CLOSE', 'ui'), async ({ homePage }) => {
-    await homePage.goto();
     await homePage.chatbot.open();
 
     await homePage.chatbot.closeButton.click();
@@ -53,7 +45,6 @@ test.describe('Assistant opening and closing', () => {
     'Assistant - Closing returns focus to the Ask the assistant button',
     claims('AST-UI-CLOSE-FOCUS', 'ui'),
     async ({ homePage }) => {
-      await homePage.goto();
       await homePage.chatbot.open();
 
       await homePage.chatbot.closeButton.click();
@@ -63,7 +54,6 @@ test.describe('Assistant opening and closing', () => {
   );
 
   test('Assistant - Ask the assistant closes an open panel', claims('AST-UI-TOGGLE-CLOSES', 'ui'), async ({ homePage }) => {
-    await homePage.goto();
     await homePage.chatbot.open();
 
     await homePage.chatbot.toggleButton.click();
