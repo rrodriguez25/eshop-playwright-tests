@@ -187,7 +187,8 @@ Scenario catalog rows per module, and how many have tests.
 - [x] Ordering: UI 21/23 (2 blocked), API 27/36 (8 blocked, 1 missing)
 - [ ] Identity: 48 rows mined; UI 2/33 and API 1/33 have tests (writing them next)
 - [ ] Shopping assistant: module added, tested with the AI turned off only
-- [ ] Webhooks: the Webhooks API and its client app aren't covered yet
+- [ ] Webhooks: module and its 4 API endpoints added, no rows yet; eShop's sample client app is
+  out of scope (tests stand in for a partner)
 
 ### AI tooling
 

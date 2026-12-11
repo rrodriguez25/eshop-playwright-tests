@@ -38,6 +38,7 @@ export const OPENAPI_DOCUMENTS: readonly { file: string; version: string }[] = [
   { file: path.join(REPO_ROOT, 'api', 'generated', 'catalog.v1.openapi.json'), version: '1.0' },
   { file: path.join(REPO_ROOT, 'api', 'generated', 'catalog.v2.openapi.json'), version: '2.0' },
   { file: path.join(REPO_ROOT, 'api', 'generated', 'ordering.v1.openapi.json'), version: '1.0' },
+  { file: path.join(REPO_ROOT, 'api', 'generated', 'webhooks.v1.openapi.json'), version: '1.0' },
 ];
 
 /**

@@ -33,6 +33,13 @@
       ]
     },
     {
+      "id": "webhooks",
+      "name": "Webhooks (partner notifications)",
+      "prefix": "WHK",
+      "screenSources": [],
+      "endpointPrefixes": ["/api/webhooks"]
+    },
+    {
       "id": "assistant",
       "name": "Shopping assistant",
       "prefix": "AST",

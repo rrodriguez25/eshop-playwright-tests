@@ -6,6 +6,7 @@ const documents = [
   ['http://localhost:5222/openapi/v1.json', 'api/generated/catalog.v1.openapi.json'],
   ['http://localhost:5222/openapi/v2.json', 'api/generated/catalog.v2.openapi.json'],
   ['http://localhost:5224/openapi/v1.json', 'api/generated/ordering.v1.openapi.json'],
+  ['http://localhost:5227/openapi/v1.json', 'api/generated/webhooks.v1.openapi.json'],
 ];
 
 mkdirSync('api/generated', { recursive: true });
