@@ -12,7 +12,7 @@ const seededTables: Record<DatabaseKey, { schema: string; table: string } | unde
   webhooks: undefined,
 };
 
-test.describe('Database sanity', () => {
+test.describe('Database sanity', { tag: '@smoke' }, () => {
   for (const key of Object.keys(DATABASES) as DatabaseKey[]) {
     test(`Database - Connects to ${DATABASES[key]} and reads data`, async ({ db }) => {
       const database = db.database(key);

@@ -8,9 +8,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
-  workers: isCI ? 2 : undefined,
+  workers: isCI ? 5 : undefined,
   reporter: isCI
-    ? [['blob'], ['github'], ['./test-tooling/bugs/reporter.ts']]
+    ? // list prints each test as it finishes, so the job's log shows progress while it runs.
+      [['list'], ['blob'], ['github'], ['./test-tooling/bugs/reporter.ts']]
     : [['list'], ['html', { open: 'never' }], ['./test-tooling/bugs/reporter.ts']],
   use: {
     baseURL: env.baseUrl,
