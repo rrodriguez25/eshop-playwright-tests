@@ -25,13 +25,15 @@ and in CI.
 | `helpers/setup` | Test data utilities (e.g. `uniqueName`) and setup that spans layers. Every test creates its own uniquely named data so tests run in parallel safely. |
 | `helpers/db`, `helpers/api`, `helpers/ui` | Reusable steps built on the database layer, the API services and page objects. Only `helpers/db` contains SQL. |
 | `helpers/` root | General utilities with no eShop ties. |
-| `config/` | Environment configuration, read from `.env` locally and from variables in CI. |
+| `config/` | Environment configuration, read from `.env`. In CI the Regression workflow writes `.env` from the running eShop and the `USER_PASSWORD` secret. |
 | `tests/preflight` | Checks that run before the browser tests, such as every user in `data/users.json` logging in. |
 | `tests/ui` | Browser tests (Chromium project). |
 | `tests/api` | API tests (no browser). |
 | `tests/db` | Database tests, including a sanity check that each eShop database is reachable and readable. |
 | `test-tooling/` | The scenario catalog: per-module lists of eShop behaviours, the screens and endpoints discovered from eShop's source, and the check and report that show which behaviours each test layer covers. See [`docs/scenario-catalog.md`](docs/scenario-catalog.md). |
 | `scripts/` | The commands behind the `pnpm` scripts: saving eShop's OpenAPI documents, generating the inventory, checking and reporting on the catalog. |
+| `loop/` | The loop scripts that run the AI agents unattended (Loop A: Write, Mine, Harvest), with each agent's permissions and the hooks that keep it in bounds. See [`docs/loop-system.md`](docs/loop-system.md). |
+| `.github/` | The CI and Regression workflows and the scripts Regression uses to start eShop and publish its report. |
 
 ## Getting started
 
@@ -58,6 +60,8 @@ listen on:
 | --- | --- |
 | Web app | `https://localhost:7298` |
 | Catalog API | `http://localhost:5222` |
+| Ordering API | `http://localhost:5224` |
+| Identity | `https://localhost:5243` |
 
 ### Stop eShop
 
@@ -107,7 +111,15 @@ pnpm test:preflight  # checks that run before the browser tests
 pnpm test:ui         # browser tests (runs preflight first)
 pnpm test:api        # API tests
 pnpm test:db         # database tests
+pnpm test:contract   # API responses checked against eShop's OpenAPI documents
 pnpm report          # open the HTML report
+```
+
+Known eShop bugs are listed in `data/bugs.json`; the conventions say how a test marks one:
+
+```powershell
+pnpm bugs:add --title "…" --priority <high|medium|low>  # log a bug, prints its id
+pnpm bugs:sync                 # after a run: suggest status changes (--apply writes them)
 ```
 
 The scenario catalog's commands need neither eShop nor `.env`, except `inventory:generate`, which
@@ -116,15 +128,19 @@ reads your eShop clone from `ESHOP_SOURCE_DIR`:
 ```powershell
 pnpm check:scenarios           # check the catalogs and every claims() in the specs
 pnpm scenarios:report catalog  # rows, claiming tests, covered/blocked/missing per layer
+pnpm scenarios:report catalog --unclaimed  # also the tests that claim no row
 pnpm inventory:generate        # rebuild the screen and endpoint lists from eShop's source
 pnpm test:tooling              # the catalog tooling's own tests
+pnpm test:loop                 # the loop scripts' own tests
 ```
 
 ### CI
 
 - **CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request: typecheck,
   the tooling and loop tests, and `check:scenarios`. It needs no eShop.
-- **Regression** (`.github/workflows/regression.yml`), started by hand from the Actions tab: typechecks
+- **Regression** (`.github/workflows/regression.yml`), started by hand from the Actions tab (Run
+  workflow: pick the branch and `full` or `smoke`), and on pull requests that change the workflow
+  or its scripts (always full): typechecks
   the suite first, then checks out eShop at the commit pinned in the workflow, starts its AppHost with
   `ESHOP_USE_HTTP_ENDPOINTS=1` (every service on its http port, no certificate), writes `.env`
   from the running containers and runs the whole suite in 2 shards (each on its own runner with
@@ -150,12 +166,50 @@ source code and confirmed against the live page.
 
 ## Roadmap
 
-- [x] Project structure, fixtures, smoke tests
-- [ ] Catalog, basket and checkout UI flows
-- [ ] Catalog and ordering API tests
-- [ ] Test data set up through the API
-- [ ] eShop started in GitHub Actions, with sharded runs and a merged HTML report
-- [ ] AI-assisted failure triage
+### Foundation
+
+- [x] Project structure: page objects, API services, fixtures, database layer, conventions
+- [x] Logged-in users: static users plus a fresh user per test, logged in over HTTP; API access
+  tokens per user
+- [x] Test data the test owns, cleaned up afterwards: users in the database, orders through the
+  Ordering API
+- [x] Known eShop bugs tracked in `data/bugs.json` (11 logged), with expected-failure wrappers and
+  a report after each run
+- [ ] Basket API tests: Basket's API is gRPC, so it needs a gRPC client and its endpoints added to
+  the inventory
+
+### Coverage
+
+Scenario catalog rows per module, and how many have tests.
+
+- [x] Catalog: UI 2/2, API 16/17 (1 blocked by a known bug)
+- [x] Basket: UI 26/27 (1 blocked)
+- [x] Ordering: UI 21/23 (2 blocked), API 27/36 (8 blocked, 1 missing)
+- [ ] Identity: 48 rows mined; UI 2/33 and API 1/33 have tests (writing them next)
+- [ ] Shopping assistant: module added, tested with the AI turned off only
+- [ ] Webhooks: the Webhooks API and its client app aren't covered yet
+
+### AI tooling
+
+- [x] Scenario catalog: modules, inventory generated from eShop's source, `claims()`,
+  `check:scenarios`, coverage reports
+- [x] Skills: scenario discovery, page-object mapping, test writer, test-data seeder, test
+  reviewer, loop launcher
+- [x] Agents with their own permissions: scenario miner, test writer, test reviewer
+- [x] Loop A, unattended runs that open pull requests: Write (tests for approved rows), Mine (new
+  catalog rows from eShop's source and the running app), Harvest (rows for existing tests)
+- [ ] First Loop A Write run that takes a full batch through review (identity's missing rows)
+- [ ] Loop B: failure triage that sorts each CI failure into test issue, eShop bug or environment
+  problem
+
+### CI
+
+- [x] CI on every pull request: typecheck, tooling and loop tests, catalog check
+- [x] Regression in GitHub Actions: eShop started in the runner, the full suite in 2 shards (or
+  smoke only), one merged HTML report on GitHub Pages
+- [ ] Nightly scheduled Regression run
+- [ ] Allure report: run history, trends and flaky tests (also the test history Loop B needs)
+- [ ] Test-results view in GitHub, decided once Allure is in place
 
 ## Credits
 
