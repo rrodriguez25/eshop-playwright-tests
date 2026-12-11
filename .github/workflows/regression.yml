@@ -31,7 +31,10 @@ env:
 
 jobs:
   regression:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: on its image 20261207.23.1 (rolling out in December 2026) apt sometimes
+    # has no Ubuntu sources, so Chromium's system libraries can't be installed. Every run on it
+    # failed; every run on the image before it passed. Move to ubuntu-latest once that's fixed.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -67,13 +70,15 @@ jobs:
       # still installs those.
       - name: Playwright version
         id: playwright
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         id: browsers
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+          key: playwright-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-chromium
       - name: Install Chromium
         if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
