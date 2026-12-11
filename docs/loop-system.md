@@ -126,7 +126,11 @@ want, and the `loop-launch` skill writes a script they then run themselves:
    is WSL's, which would run the loop in Linux with another node, pnpm and claude. The wrapper
    finds Git's `bash.exe` (from `CLAUDE_CODE_GIT_BASH_PATH`, then from where `git.exe` is
    installed) and starts the script in its own folder. `.cmd` files are checked out with CRLF
-   line endings (`.gitattributes`), since cmd misreads batch files that have LF only.
+   line endings (`.gitattributes`), since cmd misreads batch files that have LF only. When the
+   run ends, the wrapper says how (finished, stopped for a person, or another exit code) and waits
+   for a key, so a window opened by double-clicking the `.cmd` stays open to be read; errors
+   before the run (Git Bash not found, a missing script) wait too. A batch file can't tell a
+   double-click from a PowerShell window, so it always waits; `LOOP_NO_PAUSE=1` skips it.
 
 The launcher uses only the options in [Configuration](#configuration). Anything they can't
 express goes in the notes.
