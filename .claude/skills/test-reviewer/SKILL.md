@@ -86,7 +86,10 @@ the base has since changed, say so in the finding; it is still a finding.
    with it afterwards?
 
 8. **Run it.** `pnpm typecheck`, `pnpm check:scenarios`, and each changed spec with
-   `--repeat-each=3` headless. When a shared fixture, helper or page object changed, `pnpm test`.
+   `--repeat-each=3` headless. In a loop run, that is all: run only the specs the batch added or
+   changed, never `pnpm test` or a whole project, even when a shared fixture, helper or page object
+   changed; the pull request says so, and the person merging runs the rest. Outside a loop run,
+   also `pnpm test` when a shared fixture, helper or page object changed.
    Don't pass `--reporter`: it hides the known-bugs summary. A test that fails or flakes is a
    blocker; report the step and the error. Failures the summary lists as known bugs still
    present are expected. A failure outside the changed specs is the change's only if it doesn't

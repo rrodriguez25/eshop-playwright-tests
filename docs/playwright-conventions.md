@@ -474,4 +474,5 @@ pnpm test:<layer>                 # each project the change affects
 pnpm exec playwright test <spec> --repeat-each=3   # new or changed tests
 ```
 
-All must pass.
+All must pass. A loop run (`docs/loop-system.md`) runs only the new or changed specs; the person
+merging its pull request runs `pnpm test:<layer>` for the projects it affects.
