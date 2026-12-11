@@ -332,6 +332,17 @@
       "sourceNote": "src/Webhooks.API/Apis/WebHooksApi.cs:76-77 removes the row; src/Webhooks.API/Services/WebhooksRetriever.cs:7 reads subscriptions when each event arrives. Seen live 2026-12-11: of two identical order-paid subscriptions, the deleted one's address got one notification, not two.",
       "status": "active",
       "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "WHK-FX-PRICE-CHANGE",
+      "behaviour": "When a catalog item's price changes, every partner subscribed to price changes receives a notification for it.",
+      "screens": [],
+      "endpoints": ["POST /api/webhooks"],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "Suspected eShop bug. src/Webhooks.API/Model/WebhookType.cs:5 offers CatalogItemPriceChange and POST /api/webhooks accepts a subscription to it, but src/Webhooks.API/IntegrationEvents/ProductPriceChangedIntegrationEventHandler.cs:5-8 returns without sending anything. Seen live 2026-12-11: after the price of a probe-owned catalog item changed (PUT /api/catalog/items/{id}, which publishes ProductPriceChangedIntegrationEvent at src/Catalog.API/Apis/CatalogApi.cs:399), the subscribed partner received nothing. The requirement is the requester's decision on reviewing this catalog (2026-12-11): eShop accepts a subscription it never honours. A test changes the price of an item it creates, never a seeded one.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
     }
   ]
 }
