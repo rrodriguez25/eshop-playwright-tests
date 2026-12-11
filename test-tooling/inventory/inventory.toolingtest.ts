@@ -129,6 +129,22 @@ test('Inventory - Supplement screens and endpoints are merged, and an unknown mo
   assert.match(problems[0]?.message ?? '', /nope/);
 });
 
+test('Inventory - A supplement screen keeps its note, and a note that is not text is reported', () => {
+  const supplement = writeTempFile('supplement.json', {
+    about: 'x',
+    screens: [
+      { app: 'webapp', route: '/#widget', module: 'identity', name: 'Widget', source: 'L.razor:9', note: 'Tested with AI off only.' },
+      { app: 'webapp', route: '/#other', module: 'identity', name: 'Other', source: 'L.razor:10', note: 7 },
+    ],
+  });
+
+  const { inventory, problems } = mergeSupplement({ screens: [], endpoints: [] }, supplement, MODULES);
+
+  assert.deepEqual(inventory.screens.map((s) => [s.id, s.note]), [['webapp:/#widget', 'Tested with AI off only.']]);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0]?.message ?? '', /webapp:\/#other: note must be text/);
+});
+
 const IDENTITY_MODULES: ModuleEntry[] = [
   { id: 'identity', name: 'Identity', prefix: 'IDN', screenSources: [], endpointPrefixes: ['/', '/Account', '/Grants', '/Home'] },
 ];

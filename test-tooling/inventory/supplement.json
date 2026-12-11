@@ -1,6 +1,15 @@
 {
-  "about": "Kept by hand; pnpm inventory:generate merges it into screens.json and endpoints.json. screens and endpoints: routes no @page, OpenAPI document or MVC controller in eShop's source declares: Duende IdentityServer's protocol endpoints (from the Duende package, switched on in Identity.API) and the web app's OpenID Connect callbacks (from ASP.NET's OIDC handler). Each entry names the eShop file:line that switches it on. unreachable: inventory items eShop, as set up, never reaches, with the reason; they're listed so the surface stays complete, but no row is owed for them, and a mark whose item is gone fails generation.",
-  "screens": [],
+  "about": "Kept by hand; pnpm inventory:generate merges it into screens.json and endpoints.json. screens: widgets the web app shows on every page with no route of their own, written webapp:/#<name> (no URL path contains #, so the id can't clash with a page); a row naming one owes a UI test from any page. endpoints: routes no @page, OpenAPI document or MVC controller in eShop's source declares: Duende IdentityServer's protocol endpoints (from the Duende package, switched on in Identity.API) and the web app's OpenID Connect callbacks (from ASP.NET's OIDC handler). Each entry names the eShop file:line that switches it on. unreachable: inventory items eShop, as set up, never reaches, with the reason; they're listed so the surface stays complete, but no row is owed for them, and a mark whose item is gone fails generation.",
+  "screens": [
+    {
+      "app": "webapp",
+      "route": "/#assistant",
+      "module": "assistant",
+      "name": "Chatbot",
+      "source": "src/WebApp/Components/Layout/MainLayout.razor:9",
+      "note": "The shopping assistant: the 'Ask the assistant' button on every page opens it (src/WebApp/Components/Chatbot). It answers only when an AI provider is configured (Microsoft Foundry through UseFoundry, or Ollama, switched off in code at src/eShop.AppHost/AppHost.cs:87); otherwise it shows a missing-configuration notice (Chatbot.razor:49). Decided 2026-12-11: tests are written only for it with no AI provider configured, so its rows describe only that; what it does with AI on (searching the catalog, adding to the basket) is reported as a gap when mining, not written as rows, until an AI provider is chosen for testing."
+    }
+  ],
   "endpoints": [
     { "method": "GET", "path": "/.well-known/openid-configuration", "module": "identity", "source": "src/Identity.API/Program.cs:18" },
     { "method": "GET", "path": "/connect/authorize", "module": "identity", "source": "src/Identity.API/Program.cs:18" },

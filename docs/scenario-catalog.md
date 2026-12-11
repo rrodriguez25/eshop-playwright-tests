@@ -24,7 +24,7 @@ pnpm test:tooling                  # the tooling's own tests
 | `test-tooling/scenarios/scenario.schema.json` | The shape of a catalog file. Editors check a file against it as you type |
 | `test-tooling/scenarios/_template.scenarios.json` | One example row to copy. Files starting with `_` are never read as catalogs |
 | `test-tooling/inventory/screens.json`, `endpoints.json` | Every screen and endpoint a row may name. Generated, committed, never edited by hand |
-| `test-tooling/inventory/supplement.json` | Kept by hand: the endpoints no page, OpenAPI document or controller in eShop's source declares (Duende's `/connect/*`, the web app's OIDC callbacks), each with the eShop `file:line` that switches it on; and the items eShop as set up never reaches, each with its reason |
+| `test-tooling/inventory/supplement.json` | Kept by hand: the endpoints no page, OpenAPI document or controller in eShop's source declares (Duende's `/connect/*`, the web app's OIDC callbacks), each with the eShop `file:line` that switches it on; widgets with no route (the shopping assistant); and the items eShop as set up never reaches, each with its reason |
 | `test-tooling/inventory/services.json` | Kept by hand: every project in eShop's `src/` and how its pages and endpoints reach the inventory, or why none do |
 | `test-tooling/scenarios/*.ts` | Loading catalogs, `claims()`, scanning specs, obligations, the check and the report |
 | `test-tooling/inventory/inventory.ts` | Discovering screens and endpoints, reading and writing the inventory |
@@ -201,7 +201,12 @@ Runs without eShop or `.env`, so CI runs it. It prints every problem and exits 1
   GET action that renders a view. An action with no `[Http…]` attribute answers any method and is
   listed as GET. They're assigned by `endpointPrefixes`, so a new controller no module claims
   fails generation. Attribute routes aren't supported, and are reported.
-- Plus `supplement.json`'s screens and endpoints, and its `unreachable` marks: an item eShop, as
+- Plus `supplement.json`'s screens and endpoints. A screen with no route of its own, a widget
+  the web app shows on every page, is written `webapp:/#<name>` (the shopping assistant is
+  `webapp:/#assistant`); a row naming one owes a UI test from any page. A screen's `note` is copied
+  into `screens.json` and binds miners and writers: the assistant's says its rows and tests cover
+  it with no AI provider configured only.
+- Plus `supplement.json`'s `unreachable` marks: an item eShop, as
   set up, never reaches (Identity's consent page, when no client asks for consent) stays in the
   inventory with its reason, and is owed no row. A mark whose item no longer exists fails
   generation, so a mark can't hide something new under an old id.

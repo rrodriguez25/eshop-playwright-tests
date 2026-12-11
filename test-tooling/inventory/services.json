@@ -15,7 +15,7 @@
     { "project": "Ordering.Infrastructure", "status": "no-surface", "how": "Ordering's data access library" },
     { "project": "PaymentProcessor", "status": "no-surface", "how": "Background worker that accepts or rejects payments; its effect shows through Ordering" },
     { "project": "Shared", "status": "no-surface", "how": "Code shared between projects" },
-    { "project": "WebApp", "status": "inventoried", "how": "Screens from its Blazor @page routes; its OIDC callback routes kept by hand in supplement.json" },
+    { "project": "WebApp", "status": "inventoried", "how": "Screens from its Blazor @page routes; its OIDC callback routes, and widgets shown on every page with no route (the shopping assistant, webapp:/#assistant), kept by hand in supplement.json" },
     { "project": "WebAppComponents", "status": "no-surface", "how": "Razor component library the web app's pages use" },
     { "project": "WebhookClient", "status": "out-of-scope", "how": "eShop's sample partner app that receives webhooks; tests of the webhooks module stand in for a partner with their own receiver" },
     { "project": "Webhooks.API", "status": "module-to-add", "how": "Partners subscribe to order-paid, order-shipped and price-change notifications (WebhookType.cs); a webhooks module comes with its OpenAPI document" },

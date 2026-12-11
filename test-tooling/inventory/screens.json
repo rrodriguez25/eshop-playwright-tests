@@ -84,6 +84,15 @@
       "source": "src/WebApp/Components/Pages/Catalog/Catalog.razor:1"
     },
     {
+      "id": "webapp:/#assistant",
+      "app": "webapp",
+      "route": "/#assistant",
+      "module": "assistant",
+      "name": "Chatbot",
+      "source": "src/WebApp/Components/Layout/MainLayout.razor:9",
+      "note": "The shopping assistant: the 'Ask the assistant' button on every page opens it (src/WebApp/Components/Chatbot). It answers only when an AI provider is configured (Microsoft Foundry through UseFoundry, or Ollama, switched off in code at src/eShop.AppHost/AppHost.cs:87); otherwise it shows a missing-configuration notice (Chatbot.razor:49). Decided 2026-12-11: tests are written only for it with no AI provider configured, so its rows describe only that; what it does with AI on (searching the catalog, adding to the basket) is reported as a gap when mining, not written as rows, until an AI provider is chosen for testing."
+    },
+    {
       "id": "webapp:/cart",
       "app": "webapp",
       "route": "/cart",
