@@ -92,6 +92,18 @@ test('Scenario report - Module report lists inventory items no active row names'
   assert.deepEqual(report.unnamedEndpoints, ['GET /api/catalog/catalogtypes']);
 });
 
+test('Scenario report - An unreachable inventory item is listed with its reason, not as unnamed', () => {
+  const base = result();
+  const endpoints = base.inventory.endpoints.map((e) =>
+    e.id === 'GET /api/catalog/catalogtypes' ? { ...e, unreachable: 'No client calls it' } : e);
+
+  const report = buildModuleReport('catalog', { ...base, inventory: { ...base.inventory, endpoints } });
+
+  assert.deepEqual(report.unnamedEndpoints, []);
+  assert.deepEqual(report.unreachable, [{ id: 'GET /api/catalog/catalogtypes', reason: 'No client calls it' }]);
+  assert.match(formatModuleReport(report), /Unreachable in eShop as set up.*\n {2}GET \/api\/catalog\/catalogtypes: No client calls it/);
+});
+
 test('Scenario report - Overview has a line per module and layer and a total', () => {
   const reports = MODULES.map((m) => buildModuleReport(m.id, result()));
 

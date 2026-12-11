@@ -21,6 +21,8 @@ export interface ModuleReport {
   /** The module's inventory screens no active row (of any catalog) names: information, not obligations. */
   unnamedScreens: string[];
   unnamedEndpoints: string[];
+  /** The module's inventory items eShop, as set up, never reaches (supplement.json): owed no row. */
+  unreachable: { id: string; reason: string }[];
 }
 
 function summarise(obligations: Obligation[]): LayerSummary {
@@ -46,8 +48,12 @@ export function buildModuleReport(moduleId: string, result: CheckResult): Module
       ui: summarise(ownObligations.filter((o) => o.layer === 'ui')),
       api: summarise(ownObligations.filter((o) => o.layer === 'api')),
     },
-    unnamedScreens: result.inventory.screens.filter((s) => s.module === moduleId && !namedScreens.has(s.id)).map((s) => s.id),
-    unnamedEndpoints: result.inventory.endpoints.filter((e) => e.module === moduleId && !namedEndpoints.has(e.id)).map((e) => e.id),
+    unnamedScreens: result.inventory.screens
+      .filter((s) => s.module === moduleId && !s.unreachable && !namedScreens.has(s.id)).map((s) => s.id),
+    unnamedEndpoints: result.inventory.endpoints
+      .filter((e) => e.module === moduleId && !e.unreachable && !namedEndpoints.has(e.id)).map((e) => e.id),
+    unreachable: [...result.inventory.screens, ...result.inventory.endpoints]
+      .flatMap((i) => (i.module === moduleId && i.unreachable ? [{ id: i.id, reason: i.unreachable }] : [])),
   };
 }
 
@@ -86,6 +92,10 @@ export function formatModuleReport(report: ModuleReport): string {
     lines.push('', 'Not named by any active row yet (information, not obligations):');
     if (report.unnamedScreens.length > 0) lines.push(`  screens:   ${report.unnamedScreens.join(', ')}`);
     if (report.unnamedEndpoints.length > 0) lines.push(`  endpoints: ${report.unnamedEndpoints.join(', ')}`);
+  }
+  if (report.unreachable.length > 0) {
+    lines.push('', 'Unreachable in eShop as set up (owed no row; test-tooling/inventory/supplement.json):');
+    for (const { id, reason } of report.unreachable) lines.push(`  ${id}: ${reason}`);
   }
   return lines.join('\n');
 }

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { discoverEndpoints, discoverScreens, mergeSupplement, readInventory, routeToScreenRoute } from './inventory';
+import {
+  checkServices, discoverControllers, discoverEndpoints, discoverScreens, mergeSupplement, readInventory, routeToScreenRoute,
+} from './inventory';
 import { makeTempDir, writeTempFile } from '../test-support';
 import type { ModuleEntry } from '../types';
 
@@ -125,6 +127,118 @@ test('Inventory - Supplement screens and endpoints are merged, and an unknown mo
   assert.deepEqual(inventory.endpoints.map((e) => e.id), ['POST /Account/Login']);
   assert.equal(problems.length, 1);
   assert.match(problems[0]?.message ?? '', /nope/);
+});
+
+const IDENTITY_MODULES: ModuleEntry[] = [
+  { id: 'identity', name: 'Identity', prefix: 'IDN', screenSources: [], endpointPrefixes: ['/', '/Account', '/Grants', '/Home'] },
+];
+
+const ACCOUNT_CONTROLLER = `namespace X;
+[SecurityHeaders]
+[AllowAnonymous]
+public class AccountController : Controller
+{
+    /// <summary>Shows the login page.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Login(string returnUrl)
+    {
+        return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Login(LoginInputModel model)
+    {
+        return Redirect("~/");
+    }
+
+    [HttpGet]
+    public IActionResult Challenge(string scheme)
+    {
+        return Challenge(props, scheme);
+    }
+
+    private IActionResult Helper() => View();
+}
+`;
+
+test('Inventory - Controller discovery routes actions by the default route, with a screen for each GET that renders a view', () => {
+  const project = makeTempDir();
+  writeTempFile('Quickstart/Account/AccountController.cs', ACCOUNT_CONTROLLER, project);
+  writeTempFile('Quickstart/Home/HomeController.cs',
+    'public class HomeController : Controller\n{\n    public IActionResult Index()\n    {\n        return View();\n    }\n}\n', project);
+  writeTempFile('Quickstart/Grants/GrantsController.cs',
+    '[Authorize]\npublic class GrantsController : Controller\n{\n    [HttpGet]\n    public async Task<IActionResult> Index()\n    {\n        return View("Index", vm);\n    }\n    [HttpPost]\n    public async Task<IActionResult> Revoke(string clientId)\n    {\n        return RedirectToAction("Index");\n    }\n}\n', project);
+  writeTempFile('bin/Debug/OldController.cs', 'public class OldController : Controller\n{\n    public IActionResult Index() => View();\n}\n', project);
+
+  const { screens, endpoints, problems } = discoverControllers(project, 'identity', IDENTITY_MODULES, 'src/Identity.API/');
+
+  assert.deepEqual(problems, []);
+  assert.deepEqual(endpoints.map((e) => e.id), [
+    'GET /', 'GET /Account/Challenge', 'GET /Account/Login', 'GET /Grants', 'POST /Account/Login', 'POST /Grants/Revoke',
+  ]);
+  assert.deepEqual(screens.map((s) => [s.id, s.name]), [
+    ['identity:/', 'Home'], ['identity:/account/login', 'Login'], ['identity:/grants', 'Grants'],
+  ]);
+  assert.equal(endpoints.find((e) => e.id === 'POST /Account/Login')?.source, 'src/Identity.API/Quickstart/Account/AccountController.cs:15');
+});
+
+test('Inventory - Controller discovery reports a controller no module claims, and attribute routes', () => {
+  const project = makeTempDir();
+  writeTempFile('DeviceController.cs', 'public class DeviceController : Controller\n{\n    [HttpGet]\n    public IActionResult Index() => View();\n}\n', project);
+  writeTempFile('ApiController.cs', 'public class ApiController : Controller\n{\n    [HttpGet("items")]\n    public IActionResult Items() => Ok();\n}\n', project);
+
+  const { problems } = discoverControllers(project, 'identity', [], '');
+
+  assert.ok(problems.some((p) => /GET \/Device belongs to no module/.test(p.message)), JSON.stringify(problems));
+  assert.ok(problems.some((p) => /attribute routes are not supported/.test(p.message)), JSON.stringify(problems));
+});
+
+test('Inventory - Supplement marks items unreachable, and reports a mark whose item is gone', () => {
+  const supplement = writeTempFile('supplement.json', {
+    about: 'x',
+    screens: [],
+    endpoints: [],
+    unreachable: [
+      { id: 'GET /Consent', reason: 'No client asks for consent' },
+      { id: 'GET /Gone', reason: 'Removed' },
+      { id: 'GET /Account/Login' },
+    ],
+  });
+  const endpoints = [
+    { id: 'GET /Consent', method: 'GET', path: '/Consent', module: 'identity', versions: [], source: 'C.cs:1' },
+    { id: 'GET /Account/Login', method: 'GET', path: '/Account/Login', module: 'identity', versions: [], source: 'A.cs:1' },
+  ];
+
+  const { inventory, problems } = mergeSupplement({ screens: [], endpoints }, supplement, MODULES);
+
+  assert.equal(inventory.endpoints.find((e) => e.id === 'GET /Consent')?.unreachable, 'No client asks for consent');
+  assert.equal(inventory.endpoints.find((e) => e.id === 'GET /Account/Login')?.unreachable, undefined);
+  assert.deepEqual(problems.map((p) => p.message), [
+    'unreachable GET /Gone is not in the inventory; remove the mark or fix its id',
+    'unreachable GET /Account/Login needs id and reason',
+  ]);
+});
+
+test('Inventory - Every eShop project must be accounted for in services.json', () => {
+  const src = makeTempDir();
+  for (const project of ['Catalog.API', 'Webhooks.API', 'NewService.API']) writeTempFile(`${project}/x.cs`, '', src);
+  const services = writeTempFile('services.json', {
+    about: 'x',
+    services: [
+      { project: 'Catalog.API', status: 'inventoried', how: 'OpenAPI' },
+      { project: 'Webhooks.API', status: 'module-to-add', how: 'Partner notifications' },
+      { project: 'Removed.API', status: 'no-surface', how: 'Gone' },
+      { project: 'Bad.API', status: 'maybe', how: 'x' },
+    ],
+  });
+
+  const messages = checkServices(src, services).map((p) => p.message);
+
+  assert.equal(messages.length, 3, messages.join('\n'));
+  assert.match(messages[0] ?? '', /Bad\.API.*needs project, status/);
+  assert.match(messages[1] ?? '', /project NewService\.API the inventory doesn't account for/);
+  assert.match(messages[2] ?? '', /Removed\.API is no longer in eShop's src/);
 });
 
 test('Inventory - Missing inventory file is a problem, not a crash', () => {

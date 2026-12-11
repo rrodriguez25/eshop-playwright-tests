@@ -342,7 +342,7 @@ refresh_inventory() {
       echo "$out" | head -n 30
       echo '```'
     } > "$RUN_DIR/inventory.md"
-    echo "The inventory couldn't be regenerated (see Inventory). A new page or endpoint may belong to no module in test-tooling/modules.json." \
+    echo "The inventory couldn't be regenerated (see Inventory). A new page, endpoint or controller may belong to no module in test-tooling/modules.json, or a new eShop project may be missing from test-tooling/inventory/services.json." \
       >> "$RUN_DIR/attention.txt"
     git checkout -q -- "$inv" 2> /dev/null
     log "Inventory: couldn't regenerate it; mining uses the committed one"

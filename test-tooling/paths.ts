@@ -19,6 +19,8 @@ export const SCREENS_FILE = path.join(INVENTORY_DIR, 'screens.json');
 export const ENDPOINTS_FILE = path.join(INVENTORY_DIR, 'endpoints.json');
 /** Hand-kept screens and endpoints no router or OpenAPI document lists. */
 export const SUPPLEMENT_FILE = path.join(INVENTORY_DIR, 'supplement.json');
+/** Every eShop project and how its pages and endpoints reach the inventory, kept by hand. */
+export const SERVICES_FILE = path.join(INVENTORY_DIR, 'services.json');
 
 export const BUGS_DIR = path.join(TOOLING_DIR, 'bugs');
 /** Known eShop bugs. Written by `pnpm bugs:add` and `pnpm bugs:sync --apply`, never by tests. */
@@ -37,6 +39,17 @@ export const OPENAPI_DOCUMENTS: readonly { file: string; version: string }[] = [
   { file: path.join(REPO_ROOT, 'api', 'generated', 'catalog.v2.openapi.json'), version: '2.0' },
   { file: path.join(REPO_ROOT, 'api', 'generated', 'ordering.v1.openapi.json'), version: '1.0' },
 ];
+
+/**
+ * eShop projects whose MVC controllers are pages and endpoints, relative to the eShop clone, with
+ * the app their screens belong to. Their routes follow ASP.NET's default `{controller}/{action}`.
+ */
+export const CONTROLLER_PROJECTS: readonly { dir: string; app: 'identity' }[] = [
+  { dir: path.join('src', 'Identity.API'), app: 'identity' },
+];
+
+/** eShop's projects, relative to the eShop clone: every folder here must be in SERVICES_FILE. */
+export const ESHOP_PROJECTS_DIR = 'src';
 
 /** Repo-relative with forward slashes: how reports and problems name a file. */
 export function repoRelative(file: string, root: string = REPO_ROOT): string {
