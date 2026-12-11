@@ -1,4 +1,5 @@
 import { claims, expect, test } from '../../fixtures/test';
+import { openCatalogInNewTab } from '../../helpers/ui/tabs';
 
 // The assistant shows on every page; these tests use the catalog. eShop runs with no AI provider
 // configured, so the panel shows its missing-configuration notice; opening and closing don't
@@ -9,8 +10,16 @@ test.describe('Assistant opening and closing', () => {
     await homePage.chatbot.waitUntilLoaded();
   });
 
-  test('Assistant - Starts closed in a new tab', claims('AST-UI-STARTS-CLOSED', 'ui'), async ({ homePage }) => {
+  test('Assistant - Starts closed in a new tab', claims('AST-UI-STARTS-CLOSED', 'ui'), async ({ homePage, context }) => {
     await homePage.chatbot.verifyClosed();
+    await homePage.chatbot.open();
+
+    const newTab = await openCatalogInNewTab(context);
+    await newTab.chatbot.waitUntilLoaded();
+
+    // The open state is kept per tab, so opening it in the first tab leaves the new one closed.
+    await newTab.chatbot.verifyClosed();
+    await homePage.chatbot.verifyOpen();
   });
 
   test(
