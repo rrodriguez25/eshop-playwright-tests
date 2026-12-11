@@ -113,6 +113,13 @@ want, and the `loop-launch` skill writes a script they then run themselves:
    - from cmd or PowerShell: `.loop\launch\….cmd`;
    - from Git Bash: `bash .loop/launch/….sh`.
 
+   No Claude session starts a run, even when asked to: a run lasts up to its time limit and
+   spends money on agents, so only a person starts one, deliberately. `loop.sh` enforces it
+   before anything else: it exits 2 when `CLAUDECODE` is set, which Claude Code sets in every
+   command it runs, and there's no override. It guards against starting a run by accident; a
+   session that strips the variable on purpose isn't stopped, which is why the rule is also
+   written here and in the launcher.
+
    Why the wrapper, not `bash` from cmd or PowerShell: on Windows with WSL, the `bash` on PATH
    is WSL's, which would run the loop in Linux with another node, pnpm and claude. The wrapper
    finds Git's `bash.exe` (from `CLAUDE_CODE_GIT_BASH_PATH`, then from where `git.exe` is

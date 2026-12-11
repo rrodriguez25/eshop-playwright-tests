@@ -7,6 +7,13 @@
 # Exit codes: 0 the run finished, 1 it stopped for a person, 2 the command was wrong.
 set -uo pipefail
 
+# A run lasts up to the time limit and spends money on agents, so only a person starts one, from
+# their own terminal. Claude Code sets CLAUDECODE in every command it runs; there's no override.
+if [[ -n ${CLAUDECODE:-} ]]; then
+  echo "loop.sh: refusing to start from a Claude session. Start loop runs from your own terminal, with the launch script or loop/loop.sh." >&2
+  exit 2
+fi
+
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 source "$LOOP_LIB/preflight.sh"
 source "$LOOP_LIB/run-agent.sh"
