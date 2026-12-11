@@ -26,6 +26,7 @@ one human checkpoint: approving which scenarios get tested.
 | `test-writer` | UI and API scenario tests from approved catalog rows, with `claims()`; logs a bug (`pnpm bugs:add`) only when a correct test fails | Written from writing basket's tests and their review; tested by a fresh agent on four ordering rows |
 | `test-data-seeder` | Test data through fixtures and the API, unique names, cleanup, parallel and lock safety | Written from basket's test data and a baseline run; tested by a fresh agent seeding placed orders |
 | `test-reviewer` | Checks a change against the conventions and the rows it claims; runs the tests (`--repeat-each`, flaky triage, known-bug markers); gives a pass or changes-needed verdict | Written from the basket PR's review; tested by a fresh agent reviewing a baseline batch of ordering tests |
+| `loop-launch` | Turns a request for a loop run into its launch files (`.sh`, `.notes.md`, `.cmd` in `.loop/launch/`) after checking it against the repo; never starts the run ([`loop-system.md`](loop-system.md)) | Written from launching identity's Harvest and Mine runs by hand |
 
 Each skill is written from real work, not up front: do the task for real, note where an agent
 stalled, guessed or needed correcting, write the skill to fix exactly that, then check a fresh

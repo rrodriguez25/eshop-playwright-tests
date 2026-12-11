@@ -1,0 +1,74 @@
+// Checks launch-files.mjs: one run's .sh, .notes.md and .cmd. Run with `pnpm test:loop`.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const script = fileURLToPath(new URL('./launch-files.mjs', import.meta.url));
+
+function launch(args, notes = '') {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-launch-'));
+  const r = spawnSync(process.execPath, [script, ...args, '--dir', dir, '--date', '2026-12-11'], { encoding: 'utf8', input: notes });
+  return { dir, code: r.status, out: r.stdout.trim().split('\n'), err: r.stderr };
+}
+function again(dir, args) {
+  return spawnSync(process.execPath, [script, ...args, '--dir', dir, '--date', '2026-12-11'], { encoding: 'utf8', input: '' });
+}
+
+test('writes the .sh with its options, the notes, and a CRLF .cmd', () => {
+  const r = launch(['write', 'basket', '--why', 'only the checkout rows', '--rows', 'BSK-CHECKOUT-*', '--max-rounds', '2'],
+    'Ignore the flaky coupon dialog.\r\n');
+
+  assert.equal(r.code, 0, r.err);
+  const sh = readFileSync(join(r.dir, '2026-12-11-a-write-basket.sh'), 'utf8');
+  assert.match(sh, /^#!\/usr\/bin\/env bash\n# Loop A, Write, basket\. Asked for on 2026-12-11: only the checkout rows\n/);
+  assert.match(sh, /exec loop\/loop\.sh write basket \\\n {2}--rows 'BSK-CHECKOUT-\*' \\\n {2}--max-rounds 2 \\\n {2}--notes \.loop\/launch\/2026-12-11-a-write-basket\.notes\.md\n$/);
+  assert.equal(readFileSync(join(r.dir, '2026-12-11-a-write-basket.notes.md'), 'utf8'), 'Ignore the flaky coupon dialog.\n');
+  assert.equal(readFileSync(join(r.dir, '2026-12-11-a-write-basket.cmd'), 'utf8'), [
+    '@echo off',
+    'rem Loop A, Write, basket. Runs the launch script beside this file with Git Bash.',
+    'call "%~dp0..\\..\\loop\\launch.cmd" "%~dpn0.sh"',
+    '',
+  ].join('\r\n'));
+  assert.equal(r.out.length, 3);
+  assert.match(r.out[2], /2026-12-11-a-write-basket\.cmd$/);
+});
+
+test('never overwrites: a second launch of the same run gets -2', () => {
+  const args = ['mine', 'identity', '--why', 'logout and lockout'];
+  const r = launch(args);
+
+  const second = again(r.dir, args);
+
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /2026-12-11-a-mine-identity-2\.cmd/);
+  assert.match(readFileSync(join(r.dir, '2026-12-11-a-mine-identity-2.sh'), 'utf8'), /--notes \.loop\/launch\/2026-12-11-a-mine-identity-2\.notes\.md/);
+  assert.equal(readFileSync(join(r.dir, '2026-12-11-a-mine-identity.notes.md'), 'utf8'), 'No notes: the run does what its mode and options say.\n');
+});
+
+test('quotes --rows for bash, and passes --local', () => {
+  const r = launch(['harvest', 'catalog', '--why', 'one spec', '--rows', "tests/ui/it's*", '--local']);
+
+  const sh = readFileSync(join(r.dir, '2026-12-11-a-harvest-catalog.sh'), 'utf8');
+  assert.match(sh, /--rows 'tests\/ui\/it'\\''s\*' \\\n {2}--local \\\n/);
+});
+
+test('a wrong request writes nothing and exits 2', () => {
+  for (const [args, message] of [
+    [['refresh', 'catalog', '--why', 'x'], /mode must be one of write, mine, harvest/],
+    [['mine', 'payments', '--why', 'x'], /unknown module 'payments'/],
+    [['mine', 'catalog'], /--why needs one line/],
+    [['mine', 'catalog', '--why', 'x', '--timeout', 'soon'], /--timeout must be a number/],
+    [['mine', 'catalog', '--why', 'x', '--max-turns', '5'], /unknown option --max-turns/],
+  ]) {
+    const r = launch(args);
+
+    assert.equal(r.code, 2, args.join(' '));
+    assert.match(r.err, message);
+    assert.deepEqual(readdirSync(r.dir), [], args.join(' '));
+  }
+  assert.ok(existsSync(script));
+});
