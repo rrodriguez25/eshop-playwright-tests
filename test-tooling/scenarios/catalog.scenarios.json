@@ -796,6 +796,17 @@
       "lastUpdated": "2026-12-11"
     },
     {
+      "id": "CAT-UI-SORT-WHOLE-RESULT",
+      "behaviour": "A sort order applies to the whole result, not only to the page shown: sorted by price from low to high, every product on the next catalog page costs at least as much as the last product on the page before it.",
+      "screens": ["webapp:/"],
+      "endpoints": [],
+      "kind": "edge",
+      "source": "screen",
+      "sourceNote": "Suspected eShop bug. Seen live 2026-12-11: brand 3 sorted 'Price: Low to High' ends page 1 at $289.99 and starts page 2 at $79.99. catalog-sort.js:1-6 reorders only the product cards of the page shown, and Catalog.API has no sort parameter (CatalogApi.cs:161 orders by name), so each page is sorted on its own while CAT-UI-SORT-KEPT applies the choice to every page, making the whole list look sorted. The requirement is the requester's decision on reviewing this catalog (2026-12-11), not a rule eShop enforces elsewhere: a shopper choosing a sort order expects the whole result in that order.",
+      "status": "active",
+      "lastUpdated": "2026-12-11"
+    },
+    {
       "id": "CAT-ROUTE-SHOP-ALL",
       "behaviour": "The header's 'Shop all' link and logo lead to the catalog.",
       "screens": ["webapp:/"],
