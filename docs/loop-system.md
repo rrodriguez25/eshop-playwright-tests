@@ -81,8 +81,10 @@ want, and the `loop-launch` skill writes a script they then run themselves:
 
    It asks only when the request is ambiguous or the check fails: an unknown module, rows that
    are already covered, a mode the loop doesn't have.
-3. **Write.** It writes `.loop/launch/<date>-<loop>-<mode>-<module>.sh` and a notes file beside
-   it, `<same name>.notes.md`. The script is short and readable:
+3. **Write.** With `loop/lib/launch-files.mjs`, which checks the mode, module and options and never
+   overwrites a file, it writes `.loop/launch/<date>-a-<mode>-<module>.sh` in the main checkout
+   (the folder runs start from, even when the session works in a worktree), and a notes file
+   beside it, `<same name>.notes.md`. The script is short and readable:
 
    ```bash
    #!/usr/bin/env bash
@@ -420,7 +422,12 @@ Its agent, its tools and how it reaches CI are decided when it's built.
      system-wide setting of eShop's PaymentProcessor), and the run finished. No real batch has
      gone through the reviewer in a loop run yet; the first module with missing rows will do
      that.
-4. The `loop-launch` skill, written from launching that first Write run by hand.
+4. Done: the `loop-launch` skill and `loop/lib/launch-files.mjs`, written from launching
+   identity's Harvest and Mine runs by hand. Those launches showed what the skill needs: the
+   person wants the `.cmd` to run, not a command to type; the files go in the main checkout, which
+   a session isolated in a worktree can't write with its file tools; the main checkout must be
+   up to date, since its `loop/` is the code that runs; and the notes carry risks the skills
+   don't spell out (identity's lockout after 5 failed logins).
 5. Done: Mine and Harvest modes, `scope.mjs`, `pnpm scenarios:report --unclaimed`, the miner's
    prompts and schema, and `--base-branch`. Checked two ways:
    - With a stand-in `claude`: a clean Mine; a Mine with a stray file outside the catalog,
