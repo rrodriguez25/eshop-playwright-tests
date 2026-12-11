@@ -284,8 +284,12 @@ scenarios:report ─► writer: next batch ─► reviewer ─┬─ pass ──
    row aside, or passes review without raising the module's covered and blocked count: it isn't
    making progress, so it can't loop forever.
 
-After every agent call the script checks the worktree is still on the run's branch, and notes
-uncommitted changes under **Needs attention**: they aren't reviewed or pushed.
+After every agent call the script checks the worktree is still on the run's branch
+(`check_worktree` in `loop/lib/git.sh`). Files the agent left untracked, such as a throwaway probe
+spec it couldn't delete (`rm` is refused in a loop run), are moved into the run's folder,
+`.loop/runs/<run id>/leftovers/`, so the next step starts clean and nothing is lost; uncommitted
+changes to tracked files are left in place. Both are noted under **Needs attention**: neither is
+reviewed or pushed.
 
 Exit codes: 0 the run finished (no row left, or `--max-batches` reached), 1 it stopped for a
 person, 2 the command was wrong. `--local` runs everything but the push and the pull request, for
