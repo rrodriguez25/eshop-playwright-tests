@@ -36,6 +36,8 @@ jobs:
     # failed; every run on the image before it passed. Move to ubuntu-latest once that's fixed.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: write # publish-report.sh pushes the HTML report to the gh-pages branch
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -110,6 +112,13 @@ jobs:
       - name: HTML report
         if: ${{ !cancelled() && hashFiles('blob-report/*.zip') != '' }}
         run: pnpm exec playwright merge-reports --reporter html ./blob-report
+
+      # The link is on the run's summary page.
+      - name: Publish report to GitHub Pages
+        if: ${{ !cancelled() && hashFiles('playwright-report/index.html') != '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-report.sh
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('playwright-report/**') != '' }}

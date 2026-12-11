@@ -128,8 +128,10 @@ pnpm test:tooling              # the catalog tooling's own tests
   the suite first, then checks out eShop at the commit pinned in the workflow, starts its AppHost with
   `ESHOP_USE_HTTP_ENDPOINTS=1` (every service on its http port, no certificate), writes `.env`
   from the running containers and runs the whole suite, or only `@smoke` when started with
-  `scope: smoke`. The HTML report and eShop's log are
-  attached to the run. It needs the repository secret `USER_PASSWORD`.
+  `scope: smoke`. The HTML report is published to GitHub
+  Pages, linked from the run's summary and listed at
+  https://rrodriguez25.github.io/eshop-playwright-tests/ for 14 days; eShop's log is attached to
+  the run. It needs the repository secret `USER_PASSWORD`.
 
 ## Conventions
 
