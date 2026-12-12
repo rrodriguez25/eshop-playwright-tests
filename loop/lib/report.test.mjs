@@ -128,7 +128,7 @@ test('body: Needs attention groups what to fix or decide, what to do by hand and
   assert.match(decide, /the writer disputed "Rename the test"/);
   assert.match(decide, /left by the passing review: \*\*nit\*\*/);
   const todo = section('To do by hand');
-  assert.match(todo, /^- The run stopped early: Stopped at batch-2-review-1/, 'the early stop comes first');
+  assert.match(todo, /^- \[ \] The run stopped early: Stopped at batch-2-review-1/, 'the early stop comes first');
   assert.match(todo, /Batch 1: Edit data\/bugs\.json/);
   assert.match(todo, /the worktree had uncommitted changes/);
   const know = section('Good to know');
@@ -136,6 +136,8 @@ test('body: Needs attention groups what to fix or decide, what to do by hand and
   assert.match(know, /Batch 1, test data: Each test creates a user, deleted at teardown\./);
   assert.match(know, /moved files the agent left untracked/);
   assert.doesNotMatch(todo + decide, /moved files the agent left untracked/);
+  for (const line of `${decide}\n${todo}`.split('\n')) assert.match(line, /^- \[ \] /, 'items to act on are boxes to tick');
+  for (const line of know.split('\n')) assert.match(line, /^- (?!\[ \])/, 'information is a plain list');
 });
 
 test('body: a run that finished has no early-stop note, and one with no batch says nothing was added', () => {

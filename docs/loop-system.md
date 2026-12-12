@@ -319,6 +319,10 @@ writer's and the reviewer's JSON results:
     Mine and Harvest the gaps and tests that already check a new row.
   Agents don't report rows left for a later batch: the run tracks them, and a later batch would
   make the note out of date.
+  The first two groups are GitHub task lists (`- [ ]`): tick an item in the pull request once
+  it's handled, fixed or left as it is, and the pull request list shows the progress ("2 of 5
+  tasks"). When an item is left as it is, a one-line comment says why. The loop doesn't tick
+  boxes: it writes the description once, when it pushes.
 - **Checks and cost:** the checks run with their counts, the review rounds per batch, and the
   cost per step.
 

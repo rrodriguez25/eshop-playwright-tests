@@ -18,6 +18,8 @@ const [command, ...args] = process.argv.slice(2);
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const readLines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => l.trim()) : []);
 const list = (items) => items.map((i) => `- ${i}`).join('\n');
+// A GitHub task list: each item gets a box the person merging ticks once it's handled.
+const tasks = (items) => items.map((i) => `- [ ] ${i}`).join('\n');
 const quoted = (titles) => titles.map((t) => `"${t}"`).join(', ');
 
 function rowLine(row) {
@@ -53,13 +55,14 @@ function stoppedEarly(stop) {
 
 /**
  * "Needs attention", split by what the person merging does with each item: fix or decide
- * before merging, do by hand (what the agents couldn't), or just know. Empty groups are left out.
+ * before merging, do by hand (what the agents couldn't), or just know. The first two are task
+ * lists, so each item can be ticked once it's handled; empty groups are left out.
  */
 function attentionMarkdown(decide, todo, know) {
   if (!decide.length && !todo.length && !know.length) return ['Nothing.', ''];
   const out = [];
-  if (decide.length) out.push('#### Fix or decide before merging', '', list(decide), '');
-  if (todo.length) out.push('#### To do by hand', '', list(todo), '');
+  if (decide.length) out.push('#### Fix or decide before merging', '', tasks(decide), '');
+  if (todo.length) out.push('#### To do by hand', '', tasks(todo), '');
   if (know.length) out.push('#### Good to know', '', list(know), '');
   return out;
 }
