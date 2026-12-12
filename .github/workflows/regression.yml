@@ -1,8 +1,10 @@
 name: Regression
 
-# Starts eShop in the runner and runs the suite against it: the whole suite, or only the @smoke
-# checks, which prove that every layer is reachable from CI (the web app, Identity, the APIs and
-# the databases). A pull request that changes this workflow runs the whole suite.
+# Starts eShop in the runner and runs the suite against it. Started by hand: the whole suite, or
+# only the @smoke checks, which prove that every layer is reachable from CI (the web app,
+# Identity, the APIs and the databases). On a pull request that changes test code: only the specs
+# it changed and those that import a file it changed, so shared code runs the whole suite
+# (.github/scripts/select-tests.sh). A pull request that changes this workflow runs the whole suite.
 
 on:
   workflow_dispatch:
@@ -14,6 +16,20 @@ on:
         default: full
   pull_request:
     paths:
+      - tests/**
+      - pages/**
+      - fixtures/**
+      - helpers/**
+      - api/**
+      - auth/**
+      - db/**
+      - config/**
+      - data/**
+      - test-tooling/**
+      - playwright.config.ts
+      - tsconfig.json
+      - package.json
+      - pnpm-lock.yaml
       - .github/workflows/regression.yml
       - .github/scripts/**
 
@@ -46,13 +62,23 @@ jobs:
         # run is a few seconds of tests, so it stays one job.
         shard: ${{ fromJSON(inputs.scope == 'smoke' && '[1]' || '[1, 2]') }}
     steps:
+      # Full history, so a pull request's run can compare against its base branch.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      - name: Select tests
+        id: select
+        env:
+          SCOPE: ${{ inputs.scope }}
+          BASE_REF: ${{ github.base_ref }}
+        run: bash .github/scripts/select-tests.sh
 
       # First, so a suite that doesn't compile fails here, before eShop is built and started.
       - name: Typecheck
@@ -113,11 +139,13 @@ jobs:
           USER_PASSWORD: ${{ secrets.USER_PASSWORD }}
         run: bash .github/scripts/write-ci-env.sh
 
-      - name: Run tests (${{ inputs.scope || 'full' }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
+      # --pass-with-no-tests: a pull request's few changed specs can leave a shard with nothing to run.
+      - name: Run tests (${{ steps.select.outputs.label }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
         run: >-
           pnpm exec playwright test
-          ${{ inputs.scope == 'smoke' && '--grep @smoke' || '' }}
+          ${{ steps.select.outputs.args }}
           --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --pass-with-no-tests
 
       # The report job merges every shard's blob report into one HTML report.
       - uses: actions/upload-artifact@v7

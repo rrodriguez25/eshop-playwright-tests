@@ -21,7 +21,8 @@ read it before changing anything.
   `scripts/*.ts` run with `tsx`.
 - Run `pnpm typecheck`, `pnpm check:scenarios` and each new or changed spec
   (`--repeat-each=2`, headless) before every commit. Never the whole suite or a whole project
-  locally: the full suite runs in CI's Regression workflow (conventions, section 12).
+  locally: CI's Regression workflow runs every affected spec on the pull request (conventions,
+  section 12).
 - eShop must be running for tests to pass: start it with
   `dotnet run --project src/eShop.AppHost/eShop.AppHost.csproj` from the eShop clone.
   Web app `https://localhost:7298`, Catalog API `http://localhost:5222`.

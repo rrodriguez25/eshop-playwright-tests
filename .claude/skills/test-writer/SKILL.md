@@ -98,8 +98,9 @@ written like any other row.
 
 7. **Run.** `pnpm exec playwright test <spec> --repeat-each=2` headless, for every spec you added
    or changed, and nothing more: never `pnpm test` or a whole project, even
-   when a shared fixture, helper or page object changed. The full suite runs in CI's Regression
-   workflow; when you changed shared code, say so in your report or pull request. Don't pass
+   when a shared fixture, helper or page object changed. CI's Regression workflow runs on the
+   pull request, with every spec the change affects (the whole suite when shared code changed).
+   Don't pass
    `--reporter` when you need the known-bugs summary or `test-results/known-bugs.json`: it
    replaces the configured reporters.
 

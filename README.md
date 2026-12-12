@@ -138,9 +138,11 @@ pnpm test:loop                 # the loop scripts' own tests
 
 - **CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request: typecheck,
   the tooling and loop tests, and `check:scenarios`. It needs no eShop.
-- **Regression** (`.github/workflows/regression.yml`), started by hand from the Actions tab (Run
-  workflow: pick the branch and `full` or `smoke`), and on pull requests that change the workflow
-  or its scripts (always full): typechecks
+- **Regression** (`.github/workflows/regression.yml`), on every pull request that changes test
+  code, and by hand from the Actions tab (Run workflow: pick the branch and `full` or `smoke`). On
+  a pull request it runs only the specs it changed and those that import a file it changed
+  (`--only-changed`), so a change to shared code runs the whole suite; a pull request that changes
+  Regression itself runs the whole suite. It typechecks
   the suite first, then checks out eShop at the commit pinned in the workflow, starts its AppHost with
   `ESHOP_USE_HTTP_ENDPOINTS=1` (every service on its http port, no certificate), writes `.env`
   from the running containers and runs the whole suite in 2 shards (each on its own runner with
