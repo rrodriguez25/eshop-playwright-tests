@@ -55,7 +55,7 @@ test('check_worktree: moves untracked files into leftovers/ and notes them; igno
   assert.equal(existsSync(join(dir, 'tests', 'ui', 'zz-mining-probe.spec.ts')), false);
   assert.equal(readFileSync(join(runDir, 'leftovers', 'tests', 'ui', 'zz-mining-probe.spec.ts'), 'utf8'), 'probe\n');
   assert.equal(existsSync(join(dir, '.env')), true, 'gitignored files are the run\'s own, not leftovers');
-  assert.match(readFileSync(join(runDir, 'attention.txt'), 'utf8'), /moved files the agent left untracked.*tests\/ui\/zz-mining-probe\.spec\.ts/);
+  assert.match(readFileSync(join(runDir, 'notes.txt'), 'utf8'), /moved files the agent left untracked.*tests\/ui\/zz-mining-probe\.spec\.ts/);
   assert.equal(git(dir, 'status', '--porcelain'), '');
 });
 
@@ -78,6 +78,7 @@ test('check_worktree: a clean worktree notes nothing; another branch stops the r
 
   assert.equal(checkWorktree(dir, runDir).code, 0);
   assert.equal(existsSync(join(runDir, 'attention.txt')), false);
+  assert.equal(existsSync(join(runDir, 'notes.txt')), false);
 
   const other = checkWorktree(dir, runDir, 'loop/other');
   assert.equal(other.code, 1);

@@ -23,6 +23,7 @@ and opens a pull request whose description is your answer; merging it approves t
 Answer with the JSON this run asks for: `status` (done, or needs-human with a `reason`), a short
 `summary`, every row you added in `rows`, what each kind covers in `kinds`, every `suspected`
 defect, `claimable` tests, `gaps`, `questions`, the `warnings` your rows cause and why they're
-right, `leftovers`, and the `checks` you ran with their counts.
+right, what a person must do by hand in `todo`, anything else worth knowing in `notes`, what the
+probes left in eShop in `data`, and the `checks` you ran with their counts.
 
 {{notes}}

@@ -14,7 +14,9 @@ stays unclaimed: list it in `rows` with result `set-aside` and say why in `note`
 offer it again.
 
 Answer with the JSON this run asks for: `status` (done, or needs-human with a `reason`), a short
-`summary`, every row you took in `rows`, what you `added`, the `bugs` you logged, any
-`leftovers`, and the `checks` you ran with their counts.
+`summary`, every row you took in `rows`, what you `added`, the `bugs` you logged, what a person
+must do by hand in `todo`, anything else worth knowing in `notes`, what the tests leave in eShop in
+`data`, and the `checks` you ran with their counts. Don't list rows left for later batches: the
+run tracks them.
 
 {{notes}}

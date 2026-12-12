@@ -26,6 +26,9 @@ const writer = {
   added: [{ file: 'api/ordering-api-service.ts', what: 'getCardTypes()' }],
   bugs: [{ id: 'issue-2026-12-10-12345', title: 'X is accepted', evidence: 'Expected 400, got 200. Ordering.API/Apis/OrdersApi.cs:120' }],
   checks: [{ command: 'pnpm typecheck', result: '0 errors' }],
+  todo: ['Edit data/bugs.json: the title of issue-2026-12-10-12345.'],
+  notes: ['The other card types use the same code.'],
+  data: 'Each test creates a user, deleted at teardown.',
 };
 const review = (status, findings) => ({
   status,
@@ -108,6 +111,31 @@ test("body: uses the writer's last answer and the last review, and lists what ne
   assert.match(body, /Batch 1, the reviewer's checks in its last round:\n- `pnpm exec playwright test/);
   assert.match(body, /\| batch-1-review-1 \| test-reviewer \| ok \(changes-needed\) \| \$0\.50 \| 20 \| 5 min \|/);
   assert.match(body, /Total: \$2\.00\./);
+});
+
+test('body: Needs attention groups what to fix or decide, what to do by hand and what to know', () => {
+  const { dir, put } = runDir();
+  put('stop.txt', 'Stopped at batch-2-review-1: the run\'s time limit ran out.');
+  put('attention.txt', 'After batch-1-write, the worktree had uncommitted changes.\n');
+  put('notes.txt', 'After batch-1-write, the run moved files the agent left untracked into its folder (leftovers/), out of the branch: x.spec.ts\n');
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+  const section = (title) => body.split(`#### ${title}\n\n`)[1]?.split('\n\n')[0] ?? '';
+
+  const decide = section('Fix or decide before merging');
+  assert.match(decide, /ORD-FX-PAYMENT-FAILED was set aside/);
+  assert.match(decide, /the writer disputed "Rename the test"/);
+  assert.match(decide, /left by the passing review: \*\*nit\*\*/);
+  const todo = section('To do by hand');
+  assert.match(todo, /^- The run stopped early: Stopped at batch-2-review-1/, 'the early stop comes first');
+  assert.match(todo, /Batch 1: Edit data\/bugs\.json/);
+  assert.match(todo, /the worktree had uncommitted changes/);
+  const know = section('Good to know');
+  assert.match(know, /Batch 1: The other card types use the same code\./);
+  assert.match(know, /Batch 1, test data: Each test creates a user, deleted at teardown\./);
+  assert.match(know, /moved files the agent left untracked/);
+  assert.doesNotMatch(todo + decide, /moved files the agent left untracked/);
 });
 
 test('body: a run that finished has no early-stop note, and one with no batch says nothing was added', () => {

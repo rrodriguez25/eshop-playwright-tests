@@ -77,7 +77,9 @@
         "required": ["warning", "why"]
       }
     },
-    "leftovers": { "type": "array", "items": { "type": "string" }, "description": "Data probes left behind (owned by test users), and anything else a person should know." },
+    "todo": { "type": "array", "items": { "type": "string" }, "description": "What a person must do because you couldn't or weren't allowed to: a file outside the folders you may write, a command that was refused." },
+    "notes": { "type": "array", "items": { "type": "string" }, "description": "Information only, nothing to do, such as what the procedure didn't anticipate." },
+    "data": { "type": "string", "description": "One line: what the probes created in eShop (owned by test users), and how it is cleaned up or why nothing is left." },
     "checks": {
       "type": "array",
       "items": {

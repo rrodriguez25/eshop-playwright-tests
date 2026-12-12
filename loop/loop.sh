@@ -404,7 +404,7 @@ mine_mode() {
     [[ $(git rev-parse HEAD) != $(git rev-parse "origin/$LOOP_BASE_BRANCH") ]] ||
       finish_run "Done: the miner committed nothing; its answer says why."
     log "$MODE: the miner committed nothing; the regenerated inventory goes to a pull request on its own"
-    echo "The miner added no rows; this pull request only updates the inventory." >> "$RUN_DIR/attention.txt"
+    echo "The miner added no rows; this pull request only updates the inventory." >> "$RUN_DIR/notes.txt"
     push_run_branch || stop_run "Pushing $RUN_BRANCH failed; the inventory is committed in the worktree."
     node "$LOOP_LIB/report.mjs" body "$RUN_DIR" "$RUN_DIR/report.md"
     upsert_pull_request "chore(inventory): regenerate from eShop's source ($RUN_STAMP)" "$RUN_DIR/report.md" ||

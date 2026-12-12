@@ -46,6 +46,24 @@ function findingLine(f) {
   return `**${f.severity}**${unsure} \`${where}\`: ${f.summary}${scenario} Fix: ${f.fix}`;
 }
 
+/** The early-stop line, when the run didn't finish. It leads "To do by hand". */
+function stoppedEarly(stop) {
+  return stop && !/^Done/.test(stop) ? [`The run stopped early: ${stop}`] : [];
+}
+
+/**
+ * "Needs attention", split by what the person merging does with each item: fix or decide
+ * before merging, do by hand (what the agents couldn't), or just know. Empty groups are left out.
+ */
+function attentionMarkdown(decide, todo, know) {
+  if (!decide.length && !todo.length && !know.length) return ['Nothing.', ''];
+  const out = [];
+  if (decide.length) out.push('#### Fix or decide before merging', '', list(decide), '');
+  if (todo.length) out.push('#### To do by hand', '', list(todo), '');
+  if (know.length) out.push('#### Good to know', '', list(know), '');
+  return out;
+}
+
 function findingsMarkdown(review) {
   const findings = review.findings ?? [];
   return findings.length ? findings.map((f, i) => `${i + 1}. ${findingLine(f)}`).join('\n') : '(none)';
@@ -105,23 +123,27 @@ function body(dir) {
   if (!bugs.length && !blocked.length) out.push('None.', '');
 
   out.push('### Needs attention', '');
-  const attention = [];
+  const decide = [];
+  const todo = stoppedEarly(stop);
+  const know = [];
   for (const b of added) {
     for (const r of (b.writer.rows ?? []).filter((x) => x.result === 'set-aside')) {
-      attention.push(`${r.id} was set aside, unclaimed: ${r.note ?? 'no reason given'}`);
+      decide.push(`${r.id} was set aside, unclaimed: ${r.note ?? 'no reason given'}`);
     }
     for (const d of b.writerAnswers.flatMap((a) => a.disputed ?? [])) {
-      attention.push(`Batch ${b.n}: the writer disputed "${d.finding}": ${d.why}`);
+      decide.push(`Batch ${b.n}: the writer disputed "${d.finding}": ${d.why}`);
     }
     const last = b.reviews.at(-1);
     if (last?.status === 'pass') {
-      for (const f of last.findings ?? []) attention.push(`Batch ${b.n}, left by the passing review: ${findingLine(f)}`);
+      for (const f of last.findings ?? []) decide.push(`Batch ${b.n}, left by the passing review: ${findingLine(f)}`);
     }
-    for (const l of b.writer.leftovers ?? []) attention.push(`Batch ${b.n}: ${l}`);
+    for (const t of b.writer.todo ?? []) todo.push(`Batch ${b.n}: ${t}`);
+    for (const n of [...(b.writer.notes ?? []), ...(b.writer.leftovers ?? [])]) know.push(`Batch ${b.n}: ${n}`);
+    if (b.writer.data) know.push(`Batch ${b.n}, test data: ${b.writer.data}`);
   }
-  attention.push(...readLines(join(dir, 'attention.txt')));
-  if (stop && !/^Done/.test(stop)) attention.push(`The run stopped early: ${stop}`);
-  out.push(attention.length ? list(attention) : 'Nothing.', '');
+  todo.push(...readLines(join(dir, 'attention.txt')));
+  know.push(...readLines(join(dir, 'notes.txt')));
+  out.push(...attentionMarkdown(decide, todo, know));
 
   out.push('### Checks and cost', '');
   for (const b of added) {
@@ -187,16 +209,20 @@ function mineBody(dir, info) {
   out.push(a?.suspected?.length ? list(a.suspected.map((s) => `${s.row}: ${s.evidence}${s.seen ? ` Seen: ${s.seen}` : ''}`)) : 'None.', '');
 
   out.push('### Needs attention', '');
-  const attention = [
-    ...(a?.claimable ?? []).map((c) => `Already checks a new row, for the test writer to claim: ${c.test} (${c.rows.join(', ')})`),
-    ...(a?.gaps ?? []).map((g) => `Gap: ${g}`),
+  const decide = [
     ...(a?.questions ?? []).map((q) => `Question: ${q}`),
     ...(a?.warnings ?? []).map((w) => `Warning: ${w.warning}. ${w.why}`),
-    ...(a?.leftovers ?? []),
-    ...readLines(join(dir, 'attention.txt')),
   ];
-  if (!/^Done/.test(stop)) attention.push(`The run stopped early: ${stop}`);
-  out.push(attention.length ? list(attention) : 'Nothing.', '');
+  const todo = [...stoppedEarly(stop), ...(a?.todo ?? []), ...readLines(join(dir, 'attention.txt'))];
+  const know = [
+    ...(a?.claimable ?? []).map((c) => `Already checks a new row, for the test writer to claim: ${c.test} (${c.rows.join(', ')})`),
+    ...(a?.gaps ?? []).map((g) => `Gap: ${g}`),
+    ...(a?.notes ?? []),
+    ...(a?.leftovers ?? []),
+    ...(a?.data ? [`Probe data: ${a.data}`] : []),
+    ...readLines(join(dir, 'notes.txt')),
+  ];
+  out.push(...attentionMarkdown(decide, todo, know));
 
   out.push('### Checks and cost', '');
   const scriptChecks = readLines(join(dir, 'checks.txt'));
