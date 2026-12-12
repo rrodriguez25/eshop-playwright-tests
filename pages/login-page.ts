@@ -25,4 +25,9 @@ export class LoginPage extends BasePage {
   override async goto(): Promise<never> {
     throw new Error("LoginPage.goto(): the login page is on Identity's origin; reach it through the web app, such as opening /cart logged out");
   }
+
+  /** Not available, for the same reason as `goto()`. */
+  override async gotoWithQuery(): Promise<never> {
+    throw new Error("LoginPage.gotoWithQuery(): the login page is on Identity's origin; reach it through the web app");
+  }
 }

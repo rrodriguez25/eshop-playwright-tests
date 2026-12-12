@@ -46,6 +46,16 @@ export abstract class BasePage<TParams extends RouteParams | void = void> {
   }
 
   /**
+   * Opens the page like `goto()`, with a query string, such as a catalog filter
+   * (`{ type: 3 }`) or a link that asks for the assistant (`Chatbot.DEEP_LINK_QUERY`).
+   */
+  async gotoWithQuery(query: Record<string, string | number>, ...args: GotoArgs<TParams>): Promise<Response | null> {
+    const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]));
+    const path = `${this.resolvePath(args[0])}?${search.toString()}`;
+    return test.step(`Open ${this.constructor.name} at ${path}`, () => this.page.goto(path));
+  }
+
+  /**
    * Asserts the browser is on this page: the URL path matches `URL_PATH` and the ready indicator
    * is visible. With route parameters it checks the exact path; without them, any value.
    */
