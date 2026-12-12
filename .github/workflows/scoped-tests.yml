@@ -1,0 +1,87 @@
+name: Scoped tests
+
+# Part of the suite against eShop started in the runner (the whole suite is Regression):
+# - started by hand: the tests matching `tags` (--grep), @smoke by default;
+# - on a pull request that changes test code: the specs it changed and every spec that imports a
+#   file it changed (--only-changed), so a change to shared code runs the whole suite. A pull
+#   request that changes these workflows or their scripts runs @smoke in 2 shards, which exercises
+#   eShop's start, the shards and the merged report.
+# A first job lists the selected tests: none skips eShop entirely, and a few run in 1 shard.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: Tags or a title pattern for --grep, such as @smoke, @contract or @smoke|@contract
+        type: string
+        default: '@smoke'
+  pull_request:
+    paths:
+      - tests/**
+      - pages/**
+      - fixtures/**
+      - helpers/**
+      - api/**
+      - auth/**
+      - db/**
+      - config/**
+      - data/**
+      - test-tooling/**
+      - playwright.config.ts
+      - tsconfig.json
+      - package.json
+      - pnpm-lock.yaml
+      - .github/workflows/setup-eshop-tests.yml
+      - .github/workflows/regression.yml
+      - .github/workflows/scoped-tests.yml
+      - .github/scripts/**
+
+concurrency:
+  group: scoped-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      grep: ${{ steps.plan.outputs.grep }}
+      only_changed: ${{ steps.plan.outputs.only_changed }}
+      shards: ${{ steps.plan.outputs.shards }}
+      label: ${{ steps.plan.outputs.label }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      # Full history, so a pull request can be compared with its base branch.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Select tests
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          TAGS: ${{ inputs.tags }}
+          BASE_REF: ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash .github/scripts/plan-scoped-tests.sh
+
+  tests:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    permissions:
+      contents: write # the shared workflow's report job pushes to gh-pages
+    uses: ./.github/workflows/setup-eshop-tests.yml
+    with:
+      grep: ${{ needs.plan.outputs.grep }}
+      only_changed: ${{ needs.plan.outputs.only_changed }}
+      shards: ${{ fromJSON(needs.plan.outputs.shards) }}
+      label: ${{ needs.plan.outputs.label }}
+    secrets:
+      USER_PASSWORD: ${{ secrets.USER_PASSWORD }}

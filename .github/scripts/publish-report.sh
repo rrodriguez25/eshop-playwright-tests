@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Publishes the merged Playwright HTML report (playwright-report/) to the gh-pages branch, which
-# GitHub Pages serves, in a folder per run: runs/<date>-<run id>-<attempt>/. Removes runs older
-# than KEEP_DAYS, rewrites the index of runs, and puts the report's link on the run's summary.
-# Needs GITHUB_TOKEN with contents: write. The site is public, like the repository.
+# GitHub Pages serves, in a folder per run: runs/<date>-<label>-<run id>-<attempt>/, where the
+# label (REPORT_LABEL: regression, tags, pr-<number>) says what kind of run it was. Removes runs
+# older than KEEP_DAYS, rewrites the index of runs, and puts the report's link on the run's
+# summary. Needs GITHUB_TOKEN with contents: write. The site is public, like the repository.
 set -euo pipefail
 
 KEEP_DAYS=${KEEP_DAYS:-14}
 REPORT=playwright-report
 SITE=$(mktemp -d)
-folder="$(date -u +%Y-%m-%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+label=$(printf '%s' "${REPORT_LABEL:-run}" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-' '-')
+folder="$(date -u +%Y-%m-%d)-${label}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
 site_url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
 

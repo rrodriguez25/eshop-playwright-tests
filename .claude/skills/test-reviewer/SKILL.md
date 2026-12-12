@@ -87,7 +87,7 @@ the base has since changed, say so in the finding; it is still a finding.
 
 8. **Run it.** `pnpm typecheck`, `pnpm check:scenarios`, and each spec the change added or
    changed with `--repeat-each=2` headless. That is all: never `pnpm test`
-   or a whole project, even when a shared fixture, helper or page object changed. CI's Regression
+   or a whole project, even when a shared fixture, helper or page object changed. CI's Scoped tests
    workflow runs on the pull request, with every spec the change affects (the whole suite when
    shared code changed), and passes before it merges.
    Don't pass `--reporter`: it hides the known-bugs summary. A test that fails or flakes is a

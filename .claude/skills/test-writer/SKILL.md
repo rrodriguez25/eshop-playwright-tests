@@ -98,7 +98,7 @@ written like any other row.
 
 7. **Run.** `pnpm exec playwright test <spec> --repeat-each=2` headless, for every spec you added
    or changed, and nothing more: never `pnpm test` or a whole project, even
-   when a shared fixture, helper or page object changed. CI's Regression workflow runs on the
+   when a shared fixture, helper or page object changed. CI's Scoped tests workflow runs on the
    pull request, with every spec the change affects (the whole suite when shared code changed).
    Don't pass
    `--reporter` when you need the known-bugs summary or `test-results/known-bugs.json`: it

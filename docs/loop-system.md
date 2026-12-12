@@ -384,8 +384,9 @@ these are the controls:
 - **Tests run.** The writer and the reviewer follow the conventions' rule (section
   12): only the specs a batch added or changed (`--repeat-each=2`), never the whole suite or a
   whole project, even when a shared page object or fixture changed. Their permissions don't allow
-  `pnpm test` either. The pull request lists what ran, and CI's Regression workflow runs on the
-  pull request with every spec the batch affects (the whole suite when it changed shared code). Why: the first real Write run's reviewer ran
+  `pnpm test` either. The pull request lists what ran, and CI's Scoped tests workflow runs on
+  the pull request with every spec the batch affects (the whole suite when it changed shared
+  code). Why: the first real Write run's reviewer ran
   the whole suite in each round, which took most of its 18-minute second round, and tests in
   other modules failed under that load and passed on a rerun.
 - **Isolation.** Each run works in its own worktree and branch from the base branch, and only one

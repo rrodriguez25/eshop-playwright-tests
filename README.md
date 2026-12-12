@@ -25,7 +25,7 @@ and in CI.
 | `helpers/setup` | Test data utilities (e.g. `uniqueName`) and setup that spans layers. Every test creates its own uniquely named data so tests run in parallel safely. |
 | `helpers/db`, `helpers/api`, `helpers/ui` | Reusable steps built on the database layer, the API services and page objects. Only `helpers/db` contains SQL. |
 | `helpers/` root | General utilities with no eShop ties. |
-| `config/` | Environment configuration, read from `.env`. In CI the Regression workflow writes `.env` from the running eShop and the `USER_PASSWORD` secret. |
+| `config/` | Environment configuration, read from `.env`. In CI the shared setup workflow writes `.env` from the running eShop and the `USER_PASSWORD` secret. |
 | `tests/preflight` | Checks that run before the browser tests, such as every user in `data/users.json` logging in. |
 | `tests/ui` | Browser tests (Chromium project). |
 | `tests/api` | API tests (no browser). |
@@ -33,7 +33,7 @@ and in CI.
 | `test-tooling/` | The scenario catalog: per-module lists of eShop behaviours, the screens and endpoints discovered from eShop's source, and the check and report that show which behaviours each test layer covers. See [`docs/scenario-catalog.md`](docs/scenario-catalog.md). |
 | `scripts/` | The commands behind the `pnpm` scripts: saving eShop's OpenAPI documents, generating the inventory, checking and reporting on the catalog. |
 | `loop/` | The loop scripts that run the AI agents unattended (Loop A: Write, Mine, Harvest), with each agent's permissions and the hooks that keep it in bounds. See [`docs/loop-system.md`](docs/loop-system.md). |
-| `.github/` | The CI and Regression workflows and the scripts Regression uses to start eShop and publish its report. |
+| `.github/` | The CI, Regression and Scoped tests workflows, the shared setup they call, and the scripts that start eShop, select tests and publish the report. |
 
 ## Getting started
 
@@ -138,19 +138,26 @@ pnpm test:loop                 # the loop scripts' own tests
 
 - **CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request: typecheck,
   the tooling and loop tests, and `check:scenarios`. It needs no eShop.
-- **Regression** (`.github/workflows/regression.yml`), on every pull request that changes test
-  code, and by hand from the Actions tab (Run workflow: pick the branch and `full` or `smoke`). On
-  a pull request it runs only the specs it changed and those that import a file it changed
-  (`--only-changed`), so a change to shared code runs the whole suite; a pull request that changes
-  Regression itself runs the whole suite. It typechecks
-  the suite first, then checks out eShop at the commit pinned in the workflow, starts its AppHost with
-  `ESHOP_USE_HTTP_ENDPOINTS=1` (every service on its http port, no certificate), writes `.env`
-  from the running containers and runs the whole suite in 2 shards (each on its own runner with
-  its own eShop), or only `@smoke` in one job when started with `scope: smoke`. A report job
-  merges the shards into one HTML report and known-bugs summary, published to GitHub Pages,
-  linked from the run's summary and listed at
-  https://rrodriguez25.github.io/eshop-playwright-tests/ for 14 days; each shard's eShop log is
-  attached to the run. It needs the repository secret `USER_PASSWORD`.
+- **Regression** (`.github/workflows/regression.yml`), by hand from the Actions tab (Run
+  workflow: pick the branch): always the whole suite, in 2 shards. Its history and reports are
+  full runs only.
+- **Scoped tests** (`.github/workflows/scoped-tests.yml`): part of the suite.
+  - By hand from the Actions tab: the tests matching `tags` (`--grep`; `@smoke` by default, or
+    `@contract`, `@smoke|@contract`, a catalog row's id).
+  - On every pull request that changes test code: the specs it changed and every spec that imports
+    a file it changed (`--only-changed`), so a change to shared code runs the whole suite. A pull
+    request that changes the CI workflows runs `@smoke` in 2 shards instead.
+  - A first job lists the selection: no test means eShop never starts, and up to 60 tests run in
+    one shard.
+- Both call **Setup eShop tests** (`.github/workflows/setup-eshop-tests.yml`), which holds the
+  shared steps. Each shard typechecks the suite, checks out eShop at the commit pinned there,
+  starts its AppHost with `ESHOP_USE_HTTP_ENDPOINTS=1` (every service on its http port, no
+  certificate), writes `.env` from the running containers and runs its share of the tests. A
+  report job merges the shards into one HTML report and known-bugs summary, published to GitHub
+  Pages, linked from the run's summary and listed at
+  https://rrodriguez25.github.io/eshop-playwright-tests/ for 14 days, labelled `regression`,
+  `tags` or `pr-<number>`. Each shard's eShop log is attached to the run. It needs the repository
+  secret `USER_PASSWORD`.
 
 ## Conventions
 
@@ -208,9 +215,14 @@ Scenario catalog rows per module, and how many have tests.
 ### CI
 
 - [x] CI on every pull request: typecheck, tooling and loop tests, catalog check
-- [x] Regression in GitHub Actions: eShop started in the runner, the full suite in 2 shards (or
-  smoke only), one merged HTML report on GitHub Pages
+- [x] Regression in GitHub Actions: eShop started in the runner, always the whole suite in 2
+  shards, one merged HTML report on GitHub Pages
+- [x] Scoped tests: by tag by hand (`@smoke` by default), and on every pull request that changes
+  test code, only the specs it affects (`--only-changed`), in 1 or 2 shards by size
+- [x] One shared setup workflow (Setup eShop tests) behind both, so eShop's start, the shards
+  and the report are written once
 - [ ] Nightly scheduled Regression run
+- [ ] Tags for scoped runs beyond `@smoke` and `@contract` (by module or feature)
 - [ ] Allure report: run history, trends and flaky tests (also the test history Loop B needs)
 - [ ] Test-results view in GitHub, decided once Allure is in place
 
