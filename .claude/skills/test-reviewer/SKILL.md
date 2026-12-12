@@ -86,7 +86,7 @@ the base has since changed, say so in the finding; it is still a finding.
    with it afterwards?
 
 8. **Run it.** `pnpm typecheck`, `pnpm check:scenarios`, and each spec the change added or
-   changed with `--repeat-each=2` headless. That is all, in a loop run or not: never `pnpm test`
+   changed with `--repeat-each=2` headless. That is all: never `pnpm test`
    or a whole project, even when a shared fixture, helper or page object changed. The full suite
    runs in CI's Regression workflow; when shared code changed, the review says so, so it runs
    there before merging.

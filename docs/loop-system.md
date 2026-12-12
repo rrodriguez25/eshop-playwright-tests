@@ -381,7 +381,7 @@ these are the controls:
 - **Limits.** The whole run has a 2-hour time limit, each call has a turn limit, and a Write
   batch gets at most 3 review rounds. There is no cost cap for now. The run record lists the cost
   of each step, so a cap can be added later from real numbers (`--max-budget-usd`).
-- **Tests run.** The writer and the reviewer follow the conventions' rule for everyone (section
+- **Tests run.** The writer and the reviewer follow the conventions' rule (section
   12): only the specs a batch added or changed (`--repeat-each=2`), never the whole suite or a
   whole project, even when a shared page object or fixture changed. Their permissions don't allow
   `pnpm test` either. The pull request lists what ran, and the full suite runs in CI's Regression

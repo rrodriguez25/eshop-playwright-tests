@@ -97,7 +97,7 @@ written like any other row.
    check.
 
 7. **Run.** `pnpm exec playwright test <spec> --repeat-each=2` headless, for every spec you added
-   or changed, and nothing more, in a loop run or not: never `pnpm test` or a whole project, even
+   or changed, and nothing more: never `pnpm test` or a whole project, even
    when a shared fixture, helper or page object changed. The full suite runs in CI's Regression
    workflow; when you changed shared code, say so in your report or pull request. Don't pass
    `--reporter` when you need the known-bugs summary or `test-results/known-bugs.json`: it

@@ -473,9 +473,8 @@ pnpm test:tooling                 # when test-tooling/ changed
 pnpm exec playwright test <spec> --repeat-each=2   # each new or changed spec, headless
 ```
 
-All must pass. Locally, run only the specs the change added or changed, for everyone, in a loop
-run or not: never `pnpm test` or a whole project (`pnpm test:<layer>`), even when a shared
-fixture, helper or page object changed. The full suite runs in CI: start the Regression workflow
+All must pass. Locally, run only the specs the change added or changed: never `pnpm test` or a
+whole project (`pnpm test:<layer>`), even when a shared fixture, helper or page object changed. The full suite runs in CI: start the Regression workflow
 on the branch (Actions > Regression > Run workflow, `full`). A pull request that changes shared
 code says so, and Regression passes on its branch before it merges. Why: a local full run is
 slow and loads the one shared eShop enough that tests in other modules fail and pass on a rerun
