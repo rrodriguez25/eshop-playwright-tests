@@ -198,10 +198,26 @@ test.describe('Assistant wide view', () => {
     await itemPage.verifyPageIsOpen({ itemId: item.id });
 
     await itemPage.chatbot.verifyPanelWidth(Chatbot.PANEL_WIDTHS.wide);
-    // Bug: on the next page the wide panel's "Toggle wide view" reports not pressed.
+    // Bug: after a full page load the wide panel's "Toggle wide view" reports not pressed.
     await knownBug('issue-2026-12-11-42571', async () => {
       await itemPage.chatbot.verifyWideViewPressed(true);
     });
+  });
+
+  test('Assistant - Stays wide after following a catalog filter link', claims('AST-UI-WIDE-REMEMBERED', 'ui'), async ({ homePage, catalogApi }) => {
+    const [type] = await catalogApi.getTypes();
+    if (!type) {
+      throw new Error('The catalog has no product types to filter by');
+    }
+    await homePage.chatbot.widen();
+
+    // Blazor follows the filter link with enhanced navigation, which morphs the dock back to the
+    // server's markup (normal width); "Clear all filters" shows once that has happened.
+    await homePage.typeFilter(type.type).click();
+    await expect(homePage.filtersClearAllLink).toBeVisible();
+
+    await homePage.chatbot.verifyPanelWidth(Chatbot.PANEL_WIDTHS.wide);
+    await homePage.chatbot.verifyWideViewPressed(true);
   });
 });
 
@@ -215,6 +231,8 @@ test.describe('Assistant wide view in a 720px-tall window', () => {
     await homePage.chatbot.open();
 
     await homePage.chatbot.wideViewToggle.click();
+    // Wait for the panel to finish widening, so the header is checked where the wide view puts it.
+    await homePage.chatbot.verifyPanelWidth(Chatbot.PANEL_WIDTHS.wide);
 
     // Bug: the wide panel's header leaves the top of the window, under the site's header.
     await knownBug('issue-2026-12-11-70626', async () => {
