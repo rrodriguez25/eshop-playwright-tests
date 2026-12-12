@@ -113,6 +113,41 @@ test("body: uses the writer's last answer and the last review, and lists what ne
   assert.match(body, /Total: \$2\.00\./);
 });
 
+test('body: counts the tests the passed batches wrote, once each, with a count per batch', () => {
+  const { dir, put } = runDir();
+  put('batch-2-write.prompt.md', '…');
+  put('batch-3-write.prompt.md', '…');
+  put('batch-2-write.answer.json', {
+    ...writer,
+    rows: [
+      { id: 'ORD-READ-CARD-NAMES', result: 'covered', tests: ['Ordering - Card types are Amex, Visa and MasterCard'] },
+      { id: 'ORD-READ-Y', result: 'covered', tests: ['Ordering - Y is listed', 'Ordering - Y is sorted'] },
+    ],
+  });
+  put('batch-2.outcome', 'passed\n');
+  put('batch-3-write.answer.json', { ...writer, rows: [{ id: 'ORD-READ-Z', result: 'covered', tests: ['Ordering - Z'] }] });
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(
+    body,
+    /\*\*Tests written:\*\* 4 tests in 2 batches \(batch 1: 2, batch 2: 3\), claiming 4 rows\./,
+    'the test batch 2 changed again counts once; batch 3 did not pass, so it is not counted',
+  );
+  assert.ok(body.indexOf('**Tests written:**') < body.indexOf('### Added'), 'the count sits above Added');
+  assert.doesNotMatch(body, /stopped early/, 'a run still going, with no stop.txt, has not stopped');
+});
+
+test('body: before any batch passes, says no test is pushed yet', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  writeFileSync(join(dir, 'run-info.tsv'), 'run_id\tr\nmodule\tbasket\n');
+
+  run('body', dir, join(dir, 'report.md'));
+
+  assert.match(readFileSync(join(dir, 'report.md'), 'utf8'), /\*\*Tests written:\*\* none pushed yet\./);
+});
+
 test('body: Needs attention groups what to fix or decide, what to do by hand and what to know', () => {
   const { dir, put } = runDir();
   put('stop.txt', 'Stopped at batch-2-review-1: the run\'s time limit ran out.');

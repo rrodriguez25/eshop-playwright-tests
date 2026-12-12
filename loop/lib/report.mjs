@@ -48,9 +48,29 @@ function findingLine(f) {
   return `**${f.severity}**${unsure} \`${where}\`: ${f.summary}${scenario} Fix: ${f.fix}`;
 }
 
-/** The early-stop line, when the run didn't finish. It leads "To do by hand". */
+/**
+ * How many tests the pull request adds, from the batches that passed review (the ones pushed):
+ * unique test titles, so a test claiming two rows, or changed again in a later batch, counts once.
+ * The description is rewritten after each batch, so the total grows as batches land.
+ */
+function testsWrittenLine(added) {
+  const passed = added.filter((b) => b.outcome === 'passed');
+  if (passed.length === 0) return '**Tests written:** none pushed yet.';
+  const claimed = (b) => (b.writer.rows ?? []).filter((r) => r.result !== 'set-aside');
+  const titles = (b) => new Set(claimed(b).flatMap((r) => r.tests ?? []));
+  const tests = new Set(passed.flatMap((b) => [...titles(b)]));
+  const rows = new Set(passed.flatMap((b) => claimed(b).map((r) => r.id)));
+  const perBatch = passed.map((b) => `batch ${b.n}: ${titles(b).size}`).join(', ');
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  return `**Tests written:** ${count(tests.size, 'test', 'tests')} in ${count(passed.length, 'batch', 'batches')} (${perBatch}), claiming ${count(rows.size, 'row', 'rows')}.`;
+}
+
+/**
+ * The early-stop line, when the run didn't finish. It leads "To do by hand". A run still going
+ * (the description is updated after each batch) hasn't stopped, so it gets none.
+ */
 function stoppedEarly(stop) {
-  return stop && !/^Done/.test(stop) ? [`The run stopped early: ${stop}`] : [];
+  return stop && !/^Done/.test(stop) && stop !== 'still running' ? [`The run stopped early: ${stop}`] : [];
 }
 
 /**
@@ -107,8 +127,10 @@ function body(dir) {
   if (info.rows && info.rows !== '-') out.push('', `Rows asked for: \`${info.rows}\``);
   if (info.notes) out.push('', `The requester's notes for this run are in \`${info.notes}\` on the machine that ran it.`);
 
-  out.push('', '### Added', '');
   const added = batches.filter((b) => b.writer);
+  out.push('', testsWrittenLine(added));
+
+  out.push('', '### Added', '');
   if (added.length === 0) out.push('Nothing yet.');
   for (const b of added) {
     const rounds = b.reviews.length;

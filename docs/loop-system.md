@@ -302,6 +302,9 @@ trying the loop out: the commits stay in the run's worktree.
 All the batches of a run go to the same pull request. After each batch that passes, the script
 rewrites the pull request's description as a report of the whole run so far, built from the
 writer's and the reviewer's JSON results:
+- **Tests written,** one line above Added: how many tests the batches that passed review add,
+  each test counted once, with a count per batch and the rows they claim. The description is
+  rewritten after each batch, so the total grows as batches land.
 - **Added:** each batch, with the rows its tests claim and the tests, page objects, fixtures and
   helpers it added.
 - **Issues found:** bugs logged in `data/bugs.json`, with their evidence, and rows left blocked
