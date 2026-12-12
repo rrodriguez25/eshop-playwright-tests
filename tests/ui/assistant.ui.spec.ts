@@ -227,7 +227,7 @@ test.describe('Assistant wide view', () => {
 test.describe('Assistant wide view in a 720px-tall window', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
-  test('Assistant - Wide view keeps its header controls inside the window and clickable', claims('AST-UI-WIDE-FITS-WINDOW', 'ui'), async ({ homePage }) => {
+  test('Assistant - Wide view keeps its header controls inside a 720px-tall window and clickable', claims('AST-UI-WIDE-FITS-WINDOW', 'ui'), async ({ homePage }) => {
     await homePage.goto();
     await homePage.chatbot.open();
 

@@ -161,18 +161,20 @@ export class Chatbot {
    */
   async readPanelBox(): Promise<PanelBox> {
     return test.step("Read the assistant's position and size", async () => {
-      let previous: PanelBox | null = null;
-      let current: PanelBox | null = null;
+      // Every read is kept, so the box returned has the type TypeScript sees: a variable assigned
+      // inside the poll's callback would still read as null to it after the poll.
+      const reads: (PanelBox | null)[] = [];
       await expect
         .poll(
           async () => {
-            previous = current;
-            current = await this.panel.boundingBox();
-            return current !== null && JSON.stringify(current) === JSON.stringify(previous);
+            reads.push(await this.panel.boundingBox());
+            const [previous, current] = reads.slice(-2);
+            return current !== null && current !== undefined && JSON.stringify(current) === JSON.stringify(previous);
           },
           { message: 'The assistant panel should be visible and stop moving' },
         )
         .toBe(true);
+      const current = reads.at(-1);
       if (!current) {
         throw new Error(`The "${Chatbot.TEXTS.panel}" panel has no position: it isn't visible`);
       }
