@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
+import { Chatbot } from './components/chatbot';
 import { HeaderBar } from './components/header-bar';
 
 /** Values for the `:name` placeholders in a page's `URL_PATH`. */
@@ -30,8 +31,12 @@ export abstract class BasePage<TParams extends RouteParams | void = void> {
   /** The top bar every web app screen shows. */
   readonly header: HeaderBar;
 
+  /** The shopping assistant's button and panel, which every web app screen shows. */
+  readonly chatbot: Chatbot;
+
   protected constructor(protected readonly page: Page) {
     this.header = new HeaderBar(page);
+    this.chatbot = new Chatbot(page);
   }
 
   /** Opens the page at `URL_PATH`, filled in with the route parameters when the page has them. */

@@ -351,6 +351,9 @@ export class CheckoutPage extends BasePage {
   for a module's spec (`Catalog`, `Basket`, `Ordering`), otherwise the spec's feature (`Login`).
   Start with a capital letter, use the present tense, no "should", no trailing period, and keep
   it to one line of the report. A test generated in a loop names its value in the title.
+- A `test(` call keeps its title, details (`claims()`) and callback on the line it opens, however
+  long that line gets: `test('<title>', claims(…), async ({ … }) => {`. Never wrap them one
+  argument per line.
 - One behavior per test.
 - Arrange, act, assert, separated by blank lines.
 - No `test.step()` in specs. Steps live inside page object and helper methods, so a spec stays a
