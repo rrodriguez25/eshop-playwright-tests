@@ -113,6 +113,58 @@ test("body: uses the writer's last answer and the last review, and lists what ne
   assert.match(body, /Total: \$2\.00\./);
 });
 
+test('nits: numbers only the nits of a review, and prints nothing when it has none', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  writeFileSync(join(dir, 'r.json'), JSON.stringify(review('pass', [{ ...finding, severity: 'nit', summary: 'A long title.' }, finding])));
+  writeFileSync(join(dir, 'none.json'), JSON.stringify(review('pass', [finding])));
+
+  assert.equal(run('nits', join(dir, 'r.json')).out, '1. **nit** `tests/api/ordering.api.spec.ts:12`: A long title. Fix: Read it back.');
+  assert.equal(run('nits', join(dir, 'none.json')).out, '');
+});
+
+test('disputed: lists what the writer disputed and why, or says none', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  writeFileSync(join(dir, 'w.json'), JSON.stringify({ ...writer, disputed: [{ finding: 'Use a number', why: 'The URL check reads a string.' }] }));
+  writeFileSync(join(dir, 'none.json'), JSON.stringify(writer));
+
+  assert.equal(run('disputed', join(dir, 'w.json')).out, '- "Use a number": The URL check reads a string.');
+  assert.equal(run('disputed', join(dir, 'none.json')).out, '(none)');
+});
+
+test('body: after a nit round that passed, its answer describes the batch and only what is still open is listed', () => {
+  const { dir, put } = runDir();
+  put('batch-1-nits.answer.json', {
+    ...writer,
+    summary: 'Two rows about card types, nits fixed.',
+    disputed: [{ finding: 'Use a number', why: 'The URL check reads a string.' }],
+  });
+  put('batch-1-nits-review.answer.json', review('pass', [{ ...finding, severity: 'nit', summary: 'A comment is stale.' }]));
+  put('batch-1-nits.outcome', 'fixed\n');
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(body, /\*\*Batch 1\*\* \(passed; 2 review rounds; nits fixed and reviewed\): Two rows about card types, nits fixed\./);
+  assert.doesNotMatch(body, /left by the passing review/, 'the fixed nits are no longer listed');
+  assert.match(body, /- \[ \] Batch 1: the writer disputed a nit, "Use a number": The URL check reads a string\./);
+  assert.match(body, /- \[ \] Batch 1, left by the nit review: \*\*nit\*\* .*A comment is stale\./);
+  assert.match(body, /- Batch 1: the writer fixed the passing review's nits, and a review of just those fixes passed\./);
+});
+
+test('body: after a nit round that was dropped, the passing review\'s nits are listed with why', () => {
+  const { dir, put } = runDir();
+  put('batch-1-nits.answer.json', { ...writer, summary: 'Dropped version.' });
+  put('batch-1-nits.outcome', "dropped: the nit review's verdict was changes-needed\n");
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(body, /\(passed; 2 review rounds; nit fixes dropped\): Two rows about card types\./, 'the batch as it passed review');
+  assert.doesNotMatch(body, /Dropped version/);
+  assert.match(body, /- \[ \] Batch 1, left by the passing review: \*\*nit\*\* .*A long title\./);
+  assert.match(body, /the nit fixes were dropped, so its nits are listed as the review left them\. Why: the nit review's verdict was changes-needed/);
+});
+
 test('body: counts the tests the passed batches wrote, once each, with a count per batch', () => {
   const { dir, put } = runDir();
   put('batch-2-write.prompt.md', '…');

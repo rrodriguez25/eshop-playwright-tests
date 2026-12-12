@@ -277,13 +277,28 @@ scenarios:report ─► writer: next batch ─► reviewer ─┬─ pass ──
    Rows set aside are never offered again in the run and are listed under **Needs attention**. A
    batch that only set rows aside, with no commit, goes straight back to step 1.
 3. `test-reviewer` reviews the batch's commits and runs them. It returns a verdict:
-   - `pass`: the script pushes the branch and opens the module's pull request, or updates it.
-     Then it goes back to step 1.
+   - `pass`: when the review left nits, the nit round runs first (below). Then the script pushes
+     the branch and opens the module's pull request, or updates it, and goes back to step 1.
    - `changes-needed`: the script resumes the writer's session (`--resume`) with the findings.
      Then the reviewer runs again, fresh. After 3 rounds without a pass, the run stops for a
      person.
    - `needs-human`: the run stops. Examples are a row that seems wrong, or a requirement eShop
      doesn't enforce.
+   **The nit round** (`nit_round` in `loop.sh`), at most one per batch. A passing review's nits
+   are small, but most are worth fixing, and leaving them all to the person merging cost more
+   than fixing them here (PR #45 left six; five were fixed by hand afterwards):
+   - The script resumes the writer's session with the nits (`write-writer-nits.md`). It fixes
+     each, or disputes it with a reason, changes nothing else, and commits.
+   - The script runs `pnpm typecheck` and `pnpm check:scenarios`, then a review scoped to the nit
+     commits only (`write-reviewer-nits.md`): is each nit fixed or soundly disputed, is each fix
+     correct, and does nothing go beyond the nits. It runs the specs those commits changed.
+   - The commits stay when that review passes. Anything it notices goes to the person merging as
+     a nit, never back to the writer. A dispute it disagrees with is listed the same way.
+   - Otherwise (a check fails, the review asks for changes, or a call ends early, such as at the
+     time limit) the script drops the nit commits (`git reset --hard`) and pushes the batch as it
+     passed, with the original nits listed. Nothing in the round stops the run.
+   - It records `batch-<n>-nits.outcome`: `fixed`, `all disputed` (no commit, no second review),
+     or `dropped: <why>`. The report shows it on the batch's heading in **Added**.
 4. The run stops for a person, and pushes nothing more, when a batch commits nothing and sets no
    row aside, or passes review without raising the module's covered and blocked count: it isn't
    making progress, so it can't loop forever.
@@ -311,8 +326,10 @@ writer's and the reviewer's JSON results:
   by a known bug.
 - **Needs attention,** in three groups by what the person merging does with each item (an
   empty group is left out):
-  - **Fix or decide before merging:** rows set aside and why, findings the writer disputed, and
-    the nits a passing review left. In Mine and Harvest: questions and warnings.
+  - **Fix or decide before merging:** rows set aside and why, findings the writer disputed, the
+    nits the writer disputed in the nit round and the nit review's own nits, and a passing
+    review's nits when the nit round dropped its fixes. In Mine and Harvest: questions and
+    warnings.
   - **To do by hand:** why the run stopped, if it stopped early; what the agents couldn't do
     (`todo` in their answer, such as an edit outside the folders they may write); and what the
     script found that needs a person (`attention.txt`: uncommitted changes, an inventory that

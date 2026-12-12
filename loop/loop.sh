@@ -222,6 +222,63 @@ review_batch() {
   done
 }
 
+# Drops the nit round's commits for batch $1, back to commit $2, and says why ($3). The batch is
+# then pushed as it passed review, with the original nits listed for the person merging.
+drop_nit_fixes() {
+  local n=$1 before=$2 why=$3
+  git reset -q --hard "$before"
+  check_worktree "batch-$n-nits"
+  echo "dropped: $why" > "$RUN_DIR/batch-$n-nits.outcome"
+  log "Batch $n: nit fixes dropped: $why"
+}
+
+# After batch $1 passes review with nits (review answer $3), one round to fix them: the writer's
+# session ($2) fixes or disputes each, and a review scoped to those commits checks them. The
+# commits stay only if the checks and that review pass; nothing in this round stops the run.
+nit_round() {
+  local n=$1 writer_session=$2 passed_review=$3 before after nit_answer verdict
+  node "$LOOP_LIB/report.mjs" nits "$passed_review" > "$RUN_DIR/batch-$n-nits.findings.md"
+  [[ -s $RUN_DIR/batch-$n-nits.findings.md ]] || return 0
+  before=$(git rev-parse HEAD)
+  log "Batch $n: nit round"
+
+  render "$LOOP_HOME/loop/prompts/write-writer-nits.md" "$RUN_DIR/batch-$n-nits.task.md" \
+    findings="@$RUN_DIR/batch-$n-nits.findings.md" repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
+  if ! run_agent test-writer "batch-$n-nits" write "$RUN_DIR/batch-$n-nits.task.md" "$writer_session"; then
+    drop_nit_fixes "$n" "$before" "the writer's call ended with status $AGENT_STATUS"
+    return 0
+  fi
+  nit_answer=$AGENT_ANSWER
+  check_worktree "batch-$n-nits"
+  after=$(git rev-parse HEAD)
+  if [[ $after == "$before" ]]; then
+    echo "all disputed" > "$RUN_DIR/batch-$n-nits.outcome"
+    log "Batch $n: the writer disputed every nit"
+    return 0
+  fi
+  if ! { pnpm -s typecheck && pnpm -s check:scenarios; } > "$RUN_DIR/batch-$n-nits.checks.log" 2>&1; then
+    drop_nit_fixes "$n" "$before" "typecheck or check:scenarios failed after them (batch-$n-nits.checks.log)"
+    return 0
+  fi
+
+  node "$LOOP_LIB/report.mjs" disputed "$nit_answer" > "$RUN_DIR/batch-$n-nits.disputed.md"
+  render "$LOOP_HOME/loop/prompts/write-reviewer-nits.md" "$RUN_DIR/batch-$n-nits-review.task.md" \
+    n="$n" module="$MODULE" base="$before" head="$after" \
+    findings="@$RUN_DIR/batch-$n-nits.findings.md" disputed="@$RUN_DIR/batch-$n-nits.disputed.md" \
+    repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
+  if ! run_agent test-reviewer "batch-$n-nits-review" review "$RUN_DIR/batch-$n-nits-review.task.md"; then
+    drop_nit_fixes "$n" "$before" "the nit review's call ended with status $AGENT_STATUS"
+    return 0
+  fi
+  verdict=$(node "$LOOP_LIB/json.mjs" get "$AGENT_ANSWER" status)
+  if [[ $verdict == pass ]]; then
+    echo "fixed" > "$RUN_DIR/batch-$n-nits.outcome"
+    log "Batch $n: nit fixes passed their review"
+  else
+    drop_nit_fixes "$n" "$before" "the nit review's verdict was $verdict (batch-$n-nits-review.answer.json)"
+  fi
+}
+
 write_mode() {
   local n=0 passed=0 count done_before done_after base head
   while :; do
@@ -265,6 +322,7 @@ write_mode() {
     fi
 
     review_batch "$n" "$base" "$writer_answer" "$writer_session"
+    nit_round "$n" "$writer_session" "$AGENT_ANSWER"
 
     coverage_report "$RUN_DIR/coverage-after-$n.json"
     done_after=$(node "$LOOP_LIB/rows.mjs" done "$RUN_DIR/coverage-after-$n.json")
