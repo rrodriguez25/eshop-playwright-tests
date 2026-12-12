@@ -470,9 +470,13 @@ export class CheckoutPage extends BasePage {
 pnpm typecheck
 pnpm check:scenarios              # catalogs and claims
 pnpm test:tooling                 # when test-tooling/ changed
-pnpm test:<layer>                 # each project the change affects
-pnpm exec playwright test <spec> --repeat-each=3   # new or changed tests
+pnpm exec playwright test <spec> --repeat-each=2   # each new or changed spec, headless
 ```
 
-All must pass. A loop run (`docs/loop-system.md`) runs only the new or changed specs; the person
-merging its pull request runs `pnpm test:<layer>` for the projects it affects.
+All must pass. Locally, run only the specs the change added or changed, for everyone, in a loop
+run or not: never `pnpm test` or a whole project (`pnpm test:<layer>`), even when a shared
+fixture, helper or page object changed. The full suite runs in CI: start the Regression workflow
+on the branch (Actions > Regression > Run workflow, `full`). A pull request that changes shared
+code says so, and Regression passes on its branch before it merges. Why: a local full run is
+slow and loads the one shared eShop enough that tests in other modules fail and pass on a rerun
+(seen in the first real loop Write run); Regression runs each shard against its own eShop.

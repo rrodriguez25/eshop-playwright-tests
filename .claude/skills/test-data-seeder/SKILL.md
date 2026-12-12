@@ -67,7 +67,7 @@ and isolation (§8), fixtures and naming (§10). This skill is the procedure and
 
 8. **Prove it with a minimal spec,** or with the test that needed it. The proving test checks the
    fixture's contract: what was created, that cleanup ran, that two parallel tests don't see each
-   other's data (`--repeat-each=3`, and `--workers` above 1). It claims no catalog row: claiming
+   other's data (`--repeat-each=2`, and `--workers` above 1). It claims no catalog row: claiming
    is the test writer's, with assertions that prove the row. It lives in the layer it exercises,
    named after the fixture, `tests/<layer>/test-<data>.<layer>.spec.ts` (as
    `tests/db/test-users.db.spec.ts`), so feature specs keep their names.

@@ -148,7 +148,7 @@ this file to know which options exist.
 LOOP_TIMEOUT_MIN=120         # --timeout: time limit for the whole run, in minutes
 LOOP_MAX_ROUNDS=3            # --max-rounds: Write, review rounds per batch before stopping
 LOOP_MAX_BATCHES=0           # --max-batches: Write, batches that pass before stopping; 0 = no limit
-LOOP_REPEAT_EACH=3           # --repeat-each: how many times the reviewer runs each changed spec
+LOOP_REPEAT_EACH=2           # --repeat-each: how many times the reviewer runs each changed spec
 LOOP_BASE_BRANCH=main        # branch each run starts from and opens its pull request against
 
 # Model and turn limit per agent (--model and --max-turns on each call).
@@ -381,10 +381,11 @@ these are the controls:
 - **Limits.** The whole run has a 2-hour time limit, each call has a turn limit, and a Write
   batch gets at most 3 review rounds. There is no cost cap for now. The run record lists the cost
   of each step, so a cap can be added later from real numbers (`--max-budget-usd`).
-- **Tests run.** The writer and the reviewer run only the specs a batch added or changed
-  (`--repeat-each=3`), never the whole suite or a whole project, even when a shared page object
-  or fixture changed: their permissions don't allow `pnpm test`. The pull request lists what ran,
-  and the person merging runs the affected projects. Why: the first real Write run's reviewer ran
+- **Tests run.** The writer and the reviewer follow the conventions' rule for everyone (section
+  12): only the specs a batch added or changed (`--repeat-each=2`), never the whole suite or a
+  whole project, even when a shared page object or fixture changed. Their permissions don't allow
+  `pnpm test` either. The pull request lists what ran, and the full suite runs in CI's Regression
+  workflow on the branch before it merges. Why: the first real Write run's reviewer ran
   the whole suite in each round, which took most of its 18-minute second round, and tests in
   other modules failed under that load and passed on a rerun.
 - **Isolation.** Each run works in its own worktree and branch from the base branch, and only one

@@ -19,7 +19,9 @@ read it before changing anything.
 - Scenario catalog: `pnpm check:scenarios`, `pnpm scenarios:report [module] [--unclaimed]`,
   `pnpm inventory:generate` (needs `ESHOP_SOURCE_DIR` in `.env`), `pnpm test:tooling`. Scripts in
   `scripts/*.ts` run with `tsx`.
-- Run `pnpm typecheck`, `pnpm check:scenarios` and the affected tests before every commit.
+- Run `pnpm typecheck`, `pnpm check:scenarios` and each new or changed spec
+  (`--repeat-each=2`, headless) before every commit. Never the whole suite or a whole project
+  locally: the full suite runs in CI's Regression workflow (conventions, section 12).
 - eShop must be running for tests to pass: start it with
   `dotnet run --project src/eShop.AppHost/eShop.AppHost.csproj` from the eShop clone.
   Web app `https://localhost:7298`, Catalog API `http://localhost:5222`.
