@@ -20,7 +20,17 @@ export class Chatbot {
     panel: 'Shopping assistant',
     closeAssistant: 'Close assistant',
     messageBox: 'Message to the shopping assistant',
+    sendMessage: 'Send message',
+    notSwitchedOn: "Assistant isn't switched on",
+    howToSwitchOn:
+      'Turn on Microsoft Foundry (UseFoundry=true in the AppHost) or enable Ollama for local AI, then reopen this panel.',
   } as const;
+
+  /**
+   * The query parameter that makes a link to any web app page open it with the assistant open.
+   * chat-dock.js opens the panel, then removes the parameter from the address without a reload.
+   */
+  static readonly DEEP_LINK_QUERY = { chat: 'true' } as const;
 
   /** Opens the panel when it is closed and closes it when it is open; `aria-expanded` reports which. */
   readonly toggleButton: Locator;
@@ -28,6 +38,12 @@ export class Chatbot {
   readonly panel: Locator;
   readonly closeButton: Locator;
   readonly messageBox: Locator;
+  /** Disabled while no AI provider is configured. */
+  readonly sendButton: Locator;
+  /** The missing-configuration notice's title. Rendered only when no AI provider is configured. */
+  readonly notSwitchedOnNotice: Locator;
+  /** The notice's instructions for switching an AI provider on; same condition as its title. */
+  readonly howToSwitchOnNotice: Locator;
 
   constructor(page: Page) {
     // No root locator: the button and the panel's dock are siblings at the end of the layout with
@@ -37,6 +53,9 @@ export class Chatbot {
     this.panel = page.getByRole('dialog', { name: Chatbot.TEXTS.panel, includeHidden: true });
     this.closeButton = this.panel.getByRole('button', { name: Chatbot.TEXTS.closeAssistant });
     this.messageBox = this.panel.getByRole('textbox', { name: Chatbot.TEXTS.messageBox });
+    this.sendButton = this.panel.getByRole('button', { name: Chatbot.TEXTS.sendMessage });
+    this.notSwitchedOnNotice = this.panel.getByText(Chatbot.TEXTS.notSwitchedOn);
+    this.howToSwitchOnNotice = this.panel.getByText(Chatbot.TEXTS.howToSwitchOn);
   }
 
   /** Waits until the panel has rendered (open or closed), so opening it can focus its message box. */
@@ -62,6 +81,14 @@ export class Chatbot {
         'aria-expanded',
         'true',
       );
+    });
+  }
+
+  /** Checks the open panel says the assistant isn't switched on and how to switch it on. */
+  async verifyNotSwitchedOnNotice(): Promise<void> {
+    await test.step('Verify the assistant says it is not switched on', async () => {
+      await expect(this.notSwitchedOnNotice).toBeVisible();
+      await expect(this.howToSwitchOnNotice).toBeVisible();
     });
   }
 
