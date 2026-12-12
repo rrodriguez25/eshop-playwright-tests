@@ -22,13 +22,9 @@ test.describe('Assistant opening and closing', () => {
     await homePage.chatbot.verifyOpen();
   });
 
-  test(
-    'Assistant - Ask the assistant button controls the Shopping assistant panel',
-    claims('AST-UI-BUTTON-CONTROLS-PANEL', 'ui'),
-    async ({ homePage }) => {
-      await homePage.chatbot.verifyToggleControlsPanel();
-    },
-  );
+  test('Assistant - Ask the assistant button controls the Shopping assistant panel', claims('AST-UI-BUTTON-CONTROLS-PANEL', 'ui'), async ({ homePage }) => {
+    await homePage.chatbot.verifyToggleControlsPanel();
+  });
 
   test('Assistant - Ask the assistant opens the panel', claims('AST-UI-OPEN', 'ui'), async ({ homePage }) => {
     await homePage.chatbot.toggleButton.click();
@@ -50,17 +46,13 @@ test.describe('Assistant opening and closing', () => {
     await homePage.chatbot.verifyClosed();
   });
 
-  test(
-    'Assistant - Closing returns focus to the Ask the assistant button',
-    claims('AST-UI-CLOSE-FOCUS', 'ui'),
-    async ({ homePage }) => {
-      await homePage.chatbot.open();
+  test('Assistant - Closing returns focus to the Ask the assistant button', claims('AST-UI-CLOSE-FOCUS', 'ui'), async ({ homePage }) => {
+    await homePage.chatbot.open();
 
-      await homePage.chatbot.closeButton.click();
+    await homePage.chatbot.closeButton.click();
 
-      await expect(homePage.chatbot.toggleButton).toBeFocused();
-    },
-  );
+    await expect(homePage.chatbot.toggleButton).toBeFocused();
+  });
 
   test('Assistant - Ask the assistant closes an open panel', claims('AST-UI-TOGGLE-CLOSES', 'ui'), async ({ homePage }) => {
     await homePage.chatbot.open();
