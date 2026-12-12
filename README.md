@@ -142,8 +142,9 @@ pnpm test:loop                 # the loop scripts' own tests
   workflow: pick the branch): always the whole suite, in 2 shards. Its history and reports are
   full runs only.
 - **Scoped tests** (`.github/workflows/scoped-tests.yml`): part of the suite.
-  - By hand from the Actions tab: the tests matching `tags` (`--grep`; `@smoke` by default, or
-    `@contract`, `@smoke|@contract`, a catalog row's id).
+  - By hand from the Actions tab: tick the tags to run (`smoke`, ticked by default, and
+    `contract`), and optionally type another tag or pattern in `other`, such as a catalog row's
+    id. The selection is joined into one `--grep`; nothing selected fails the run.
   - On every pull request that changes test code: the specs it changed and every spec that imports
     a file it changed (`--only-changed`), so a change to shared code runs the whole suite. A pull
     request that changes the CI workflows runs `@smoke` in 2 shards instead.

@@ -1,7 +1,7 @@
 name: Scoped tests
 
 # Part of the suite against eShop started in the runner (the whole suite is Regression):
-# - started by hand: the tests matching `tags` (--grep), @smoke by default;
+# - started by hand: the tests with any ticked tag, plus those matching `other` (--grep);
 # - on a pull request that changes test code: the specs it changed and every spec that imports a
 #   file it changed (--only-changed), so a change to shared code runs the whole suite. A pull
 #   request that changes these workflows or their scripts runs @smoke in 2 shards, which exercises
@@ -10,11 +10,21 @@ name: Scoped tests
 
 on:
   workflow_dispatch:
+    # One checkbox per tag the specs use; the ticked ones are combined with |. A new tag gets a
+    # checkbox here and a line in plan-scoped-tests.sh.
     inputs:
-      tags:
-        description: Tags or a title pattern for --grep, such as @smoke, @contract or @smoke|@contract
+      smoke:
+        description: '@smoke: the fast checks that prove the system is up'
+        type: boolean
+        default: true
+      contract:
+        description: '@contract: API responses against eShop''s OpenAPI documents'
+        type: boolean
+        default: false
+      other:
+        description: Optional. Another tag or a title pattern for --grep, such as a catalog row id
         type: string
-        default: '@smoke'
+        default: ''
   pull_request:
     paths:
       - tests/**
@@ -67,7 +77,9 @@ jobs:
         id: plan
         env:
           EVENT: ${{ github.event_name }}
-          TAGS: ${{ inputs.tags }}
+          TAG_SMOKE: ${{ inputs.smoke }}
+          TAG_CONTRACT: ${{ inputs.contract }}
+          OTHER: ${{ inputs.other }}
           BASE_REF: ${{ github.base_ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: bash .github/scripts/plan-scoped-tests.sh
