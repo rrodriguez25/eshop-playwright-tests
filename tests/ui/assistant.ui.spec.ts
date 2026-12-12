@@ -266,6 +266,116 @@ test.describe('Assistant in a 769px-wide window', () => {
   });
 });
 
+// Dragging works in the suite's 1920x1080 window, wider than the 768px where eShop turns it off.
+// The panel opens anchored to the bottom-right corner, so these distances keep it in the window.
+test.describe('Assistant dragging', () => {
+  test.beforeEach(async ({ homePage }) => {
+    await homePage.goto();
+    await homePage.chatbot.open();
+  });
+
+  test('Assistant - Dragging the header moves the panel by the same distance', claims('AST-UI-DRAG-STAYS-IN-WINDOW', 'ui'), async ({ homePage }) => {
+    const before = await homePage.chatbot.readPanelBox();
+
+    await homePage.chatbot.dragHeaderBy(-300, -200);
+
+    await homePage.chatbot.verifyPanelBox({ x: before.x - 300, y: before.y - 200, width: before.width, height: before.height });
+  });
+
+  test('Assistant - Dragging past the top-left corner stops the panel 8px inside the window', claims('AST-UI-DRAG-STAYS-IN-WINDOW', 'ui'), async ({ homePage }) => {
+    await homePage.chatbot.dragHeaderBy(-3000, -3000);
+
+    await homePage.chatbot.verifyPanelBox({ x: Chatbot.WINDOW_GAP_PX, y: Chatbot.WINDOW_GAP_PX });
+  });
+
+  test('Assistant - Dragging past the bottom-right corner stops the panel 8px inside the window', claims('AST-UI-DRAG-STAYS-IN-WINDOW', 'ui'), async ({ homePage, page }) => {
+    const viewport = page.viewportSize();
+    if (!viewport) {
+      throw new Error('The browser window has no fixed size to drag the assistant against');
+    }
+    const before = await homePage.chatbot.readPanelBox();
+
+    await homePage.chatbot.dragHeaderBy(3000, 3000);
+
+    // eShop keeps the dock 8px from the window's edges; the panel's border overhangs the dock's
+    // right and bottom by 2px.
+    await homePage.chatbot.verifyPanelBox({
+      x: viewport.width - Chatbot.WINDOW_GAP_PX - (before.width - Chatbot.BORDER_BOX_PX),
+      y: viewport.height - Chatbot.WINDOW_GAP_PX - (before.height - Chatbot.BORDER_BOX_PX),
+    });
+  });
+});
+
+// The panel opens anchored to the bottom-right corner, so these tests grow it up and to the left,
+// where the suite's 1920x1080 window has room.
+test.describe('Assistant resizing', () => {
+  test.beforeEach(async ({ homePage }) => {
+    await homePage.goto();
+    await homePage.chatbot.open();
+  });
+
+  test('Assistant - Dragging the top-left corner grip enlarges the panel and keeps its bottom-right corner in place', claims('AST-UI-RESIZE-MINIMUM', 'ui'), async ({ homePage }) => {
+    const before = await homePage.chatbot.readPanelBox();
+
+    await homePage.chatbot.resizeBy('nw', -120, -100);
+
+    await homePage.chatbot.verifyPanelBox({ x: before.x - 120, y: before.y - 100, width: before.width + 120, height: before.height + 100 });
+  });
+
+  test('Assistant - Dragging the left edge grip widens the panel and keeps its height', claims('AST-UI-RESIZE-MINIMUM', 'ui'), async ({ homePage }) => {
+    const before = await homePage.chatbot.readPanelBox();
+
+    await homePage.chatbot.resizeBy('w', -150, 0);
+
+    await homePage.chatbot.verifyPanelBox({ x: before.x - 150, y: before.y, width: before.width + 150, height: before.height });
+  });
+
+  test('Assistant - Resizing stops at the minimum width of 320 pixels', claims('AST-UI-RESIZE-MINIMUM', 'ui'), async ({ homePage }) => {
+    const before = await homePage.chatbot.readPanelBox();
+
+    await homePage.chatbot.resizeBy('w', 300, 0);
+
+    // The right edge stays where it was, so the panel stops 320px wide plus its border.
+    await homePage.chatbot.verifyPanelBox({ x: before.x + before.width - Chatbot.PANEL_MIN_SIZE.width, width: Chatbot.PANEL_MIN_SIZE.width });
+  });
+
+  test('Assistant - Resizing stops at the minimum height, no shorter than 380 pixels', claims('AST-UI-RESIZE-MINIMUM', 'ui'), async ({ homePage }) => {
+    await homePage.chatbot.resizeBy('n', 0, 400);
+
+    // The dock's own CSS minimum (384px) is taller than chat-dock.js's 380, so that is where it stops.
+    await homePage.chatbot.verifyPanelBox({ height: Chatbot.PANEL_MIN_SIZE.height });
+  });
+});
+
+test.describe('Assistant position and size after a reload', () => {
+  test.beforeEach(async ({ homePage }) => {
+    await homePage.goto();
+    await homePage.chatbot.open();
+  });
+
+  // The expected box is worked out from where the panel opened, not read after the drag, so a
+  // drag that did nothing can't pass as remembered.
+  test('Assistant - Opens where it was dragged to after the page reloads', claims('AST-UI-GEOMETRY-REMEMBERED', 'ui'), async ({ homePage, page }) => {
+    const before = await homePage.chatbot.readPanelBox();
+    await homePage.chatbot.dragHeaderBy(-300, -200);
+
+    await page.reload();
+    await homePage.verifyPageIsOpen();
+
+    await homePage.chatbot.verifyPanelBox({ x: before.x - 300, y: before.y - 200, width: before.width, height: before.height });
+  });
+
+  test('Assistant - Opens at the size it was resized to after the page reloads', claims('AST-UI-GEOMETRY-REMEMBERED', 'ui'), async ({ homePage, page }) => {
+    const before = await homePage.chatbot.readPanelBox();
+    await homePage.chatbot.resizeBy('nw', -120, -100);
+
+    await page.reload();
+    await homePage.verifyPageIsOpen();
+
+    await homePage.chatbot.verifyPanelBox({ x: before.x - 120, y: before.y - 100, width: before.width + 120, height: before.height + 100 });
+  });
+});
+
 test.describe('Links that ask for the assistant', () => {
   test('Assistant - A link asking for the assistant opens the page with it open', claims('AST-ROUTE-LINK-OPENS', 'ui'), async ({ homePage }) => {
     await homePage.gotoWithQuery(Chatbot.DEEP_LINK_QUERY);
