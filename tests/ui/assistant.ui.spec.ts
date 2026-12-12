@@ -3,9 +3,9 @@ import { findSeededCatalogItem } from '../../helpers/api/catalog';
 import { openCatalogInNewTab } from '../../helpers/ui/tabs';
 import { Chatbot } from '../../pages/components/chatbot';
 
-// The assistant shows on every page; these tests use the catalog. eShop runs with no AI provider
-// configured, so the panel shows its missing-configuration notice; opening and closing don't
-// depend on that.
+// The assistant shows on every page, so each test uses whichever page fits it. eShop runs with no
+// AI provider configured, so the panel shows its missing-configuration notice.
+// Opening and closing work the same on every page, and don't depend on the notice; these use the catalog.
 test.describe('Assistant opening and closing', () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.goto();
