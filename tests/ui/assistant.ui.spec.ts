@@ -1,4 +1,5 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
+import { findSeededCatalogItem } from '../../helpers/api/catalog';
 import { openCatalogInNewTab } from '../../helpers/ui/tabs';
 import { Chatbot } from '../../pages/components/chatbot';
 
@@ -66,8 +67,8 @@ test.describe('Assistant opening and closing', () => {
 
 // The layout every page uses renders the button, so one page per kind of visitor stands for the rest.
 test.describe('Assistant button for an anonymous visitor', () => {
-  test('Assistant - Ask the assistant shows on an item page to an anonymous visitor', claims('AST-UI-BUTTON-EVERY-PAGE', 'ui'), async ({ itemPage, testData }) => {
-    const item = await testData.catalogItems.create();
+  test('Assistant - Ask the assistant shows on an item page to an anonymous visitor', claims('AST-UI-BUTTON-EVERY-PAGE', 'ui'), async ({ itemPage, catalogApi }) => {
+    const item = await findSeededCatalogItem(catalogApi);
 
     await itemPage.goto({ itemId: item.id });
     await itemPage.verifyPageIsOpen({ itemId: item.id });
@@ -126,8 +127,8 @@ test.describe('Assistant with no AI provider', () => {
 });
 
 test.describe('Assistant while moving between pages', () => {
-  test('Assistant - Stays open when a new page loads in the same tab', claims('AST-UI-OPEN-ACROSS-PAGES', 'ui'), async ({ homePage, itemPage, testData }) => {
-    const item = await testData.catalogItems.create();
+  test('Assistant - Stays open when a new page loads in the same tab', claims('AST-UI-OPEN-ACROSS-PAGES', 'ui'), async ({ homePage, itemPage, catalogApi }) => {
+    const item = await findSeededCatalogItem(catalogApi);
     await homePage.goto();
     await homePage.chatbot.open();
 
@@ -190,8 +191,8 @@ test.describe('Assistant wide view', () => {
     });
   });
 
-  test('Assistant - Stays wide on another page', claims('AST-UI-WIDE-REMEMBERED', 'ui'), async ({ homePage, itemPage, testData }) => {
-    const item = await testData.catalogItems.create();
+  test('Assistant - Stays wide on another page', claims('AST-UI-WIDE-REMEMBERED', 'ui'), async ({ homePage, itemPage, catalogApi }) => {
+    const item = await findSeededCatalogItem(catalogApi);
     await homePage.chatbot.widen();
 
     await itemPage.goto({ itemId: item.id });

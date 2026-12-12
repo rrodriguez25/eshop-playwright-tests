@@ -1,4 +1,4 @@
-import type { CatalogApiService, NewCatalogItem } from '../../api/catalog-api-service';
+import type { CatalogApiService, CatalogItem, NewCatalogItem } from '../../api/catalog-api-service';
 import { uniqueName } from '../setup/unique';
 
 /** A catalog item this test created, with the id eShop assigned to it. */
@@ -39,4 +39,17 @@ export async function createCatalogItem(
   const item = await buildCatalogItem(catalog, overrides);
   const id = await catalog.createItem(item);
   return { ...item, id };
+}
+
+/**
+ * A catalog item eShop seeded, for a test that only looks at an item and changes nothing (seeded
+ * data is read-only). It takes the lowest id on a page of 100: seeded items are created first, so
+ * they have the lowest ids, while an item another test created could be deleted mid-test.
+ */
+export async function findSeededCatalogItem(catalog: CatalogApiService): Promise<CatalogItem & { id: number }> {
+  const { data } = await catalog.getItems({ pageSize: 100 });
+  const items = data.map((item) => ({ ...item, id: Number(item.id) })).filter((item) => Number.isInteger(item.id));
+  const [seeded] = items.sort((a, b) => a.id - b.id);
+  if (!seeded) throw new Error('The catalog has no items with an id: is eShop seeded?');
+  return seeded;
 }
