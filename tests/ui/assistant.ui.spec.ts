@@ -1,4 +1,4 @@
-import { claims, expect, test } from '../../fixtures/test';
+import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { openCatalogInNewTab } from '../../helpers/ui/tabs';
 import { Chatbot } from '../../pages/components/chatbot';
 
@@ -151,6 +151,100 @@ test.describe('Assistant while moving between pages', () => {
     await expect(homePage.filtersClearAllLink).toBeVisible();
 
     await homePage.chatbot.verifyOpen();
+  });
+});
+
+// The suite's 1920x1080 window is wide enough for the full wide view (Chatbot.PANEL_WIDTHS).
+test.describe('Assistant wide view', () => {
+  test.beforeEach(async ({ homePage }) => {
+    await homePage.goto();
+    await homePage.chatbot.open();
+  });
+
+  test('Assistant - Toggle wide view widens the panel and shows as pressed', claims('AST-UI-WIDE-TOGGLE', 'ui'), async ({ homePage }) => {
+    await homePage.chatbot.wideViewToggle.click();
+
+    await homePage.chatbot.verifyPanelWidth(Chatbot.PANEL_WIDTHS.wide);
+    await homePage.chatbot.verifyWideViewPressed(true);
+  });
+
+  test('Assistant - Toggle wide view again returns the panel to its normal width', claims('AST-UI-WIDE-TOGGLE', 'ui'), async ({ homePage }) => {
+    await homePage.chatbot.widen();
+
+    await homePage.chatbot.wideViewToggle.click();
+
+    await homePage.chatbot.verifyPanelWidth(Chatbot.PANEL_WIDTHS.normal);
+    await homePage.chatbot.verifyWideViewPressed(false);
+  });
+
+  test('Assistant - Stays wide after the page reloads', claims('AST-UI-WIDE-REMEMBERED', 'ui'), async ({ homePage, page }) => {
+    await homePage.chatbot.widen();
+
+    await page.reload();
+    await homePage.verifyPageIsOpen();
+
+    await homePage.chatbot.verifyPanelWidth(Chatbot.PANEL_WIDTHS.wide);
+    // Bug: after a reload the wide panel's "Toggle wide view" reports not pressed.
+    await knownBug('issue-2026-12-11-42571', async () => {
+      await homePage.chatbot.verifyWideViewPressed(true);
+    });
+  });
+
+  test('Assistant - Stays wide on another page', claims('AST-UI-WIDE-REMEMBERED', 'ui'), async ({ homePage, itemPage, testData }) => {
+    const item = await testData.catalogItems.create();
+    await homePage.chatbot.widen();
+
+    await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
+
+    await itemPage.chatbot.verifyPanelWidth(Chatbot.PANEL_WIDTHS.wide);
+    // Bug: on the next page the wide panel's "Toggle wide view" reports not pressed.
+    await knownBug('issue-2026-12-11-42571', async () => {
+      await itemPage.chatbot.verifyWideViewPressed(true);
+    });
+  });
+});
+
+// A common laptop window: the wide view's preset height and bottom offset (ShowChatbotButton.razor.css)
+// leave less room above it than in the suite's 1080px-tall window.
+test.describe('Assistant wide view in a 720px-tall window', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('Assistant - Wide view keeps its header controls inside the window and clickable', claims('AST-UI-WIDE-FITS-WINDOW', 'ui'), async ({ homePage }) => {
+    await homePage.goto();
+    await homePage.chatbot.open();
+
+    await homePage.chatbot.wideViewToggle.click();
+
+    // Bug: the wide panel's header leaves the top of the window, under the site's header.
+    await knownBug('issue-2026-12-11-70626', async () => {
+      await homePage.chatbot.verifyHeaderControlsReachable();
+    });
+  });
+});
+
+// 768px is the widest window eShop lays the assistant out as a sheet in (Chatbot.razor.css).
+test.describe('Assistant in a 768px-wide window', () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
+
+  test('Assistant - Offers no wide view in a 768px-wide window', claims('AST-UI-WIDE-NOT-ON-NARROW', 'ui'), async ({ homePage }) => {
+    await homePage.goto();
+
+    await homePage.chatbot.open();
+
+    await expect(homePage.chatbot.wideViewToggle).toBeHidden();
+  });
+});
+
+test.describe('Assistant in a 769px-wide window', () => {
+  test.use({ viewport: { width: 769, height: 1024 } });
+
+  test('Assistant - Offers wide view in a window just wider than 768px', claims('AST-UI-WIDE-NOT-ON-NARROW', 'ui'), async ({ homePage }) => {
+    await homePage.goto();
+
+    await homePage.chatbot.open();
+
+    await expect(homePage.chatbot.wideViewToggle).toBeVisible();
   });
 });
 

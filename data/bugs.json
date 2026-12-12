@@ -108,5 +108,25 @@
     "expected": "The order is placed for the logged-in caller, whatever userId the body names",
     "actual": "The order belongs to the user the body names",
     "source": "src/Ordering.API/Apis/OrdersApi.cs:141; src/Ordering.API/Application/Commands/CreateOrderCommandHandler.cs:32,40; the caller is taken from the token elsewhere: src/Ordering.API/Apis/OrdersApi.cs:93-98 (GET /api/orders)"
+  },
+  "issue-2026-12-11-42571": {
+    "title": "After a reload or a move to another page, the widened assistant's 'Toggle wide view' reports not pressed",
+    "priority": "low",
+    "status": "open",
+    "module": "assistant",
+    "found": "writing",
+    "expected": "A panel still in wide view after a reload shows 'Toggle wide view' as pressed (aria-pressed=true, the 'narrow' icon)",
+    "actual": "The panel stays wide (642px at 1920x1080) but the toggle has aria-pressed=false and the 'widen' icon: chat-dock.js syncs before the non-prerendered Chatbot renders the button",
+    "source": "src/WebApp/wwwroot/js/chat-dock.js:38-43,207-213; src/WebApp/Components/Chatbot/Chatbot.razor:1,18"
+  },
+  "issue-2026-12-11-70626": {
+    "title": "In a window under about 873px tall the wide assistant's header leaves the window and sits under the site header",
+    "priority": "medium",
+    "status": "open",
+    "module": "assistant",
+    "found": "writing",
+    "expected": "In wide view the assistant's header is inside the window and its 'Close assistant' and 'Toggle wide view' buttons can be clicked, as eShop keeps the panel inside the window everywhere else",
+    "actual": "At 1280x720 the wide panel's top is above the window and the sticky site header covers 'Close assistant' and 'Toggle wide view', so neither can be clicked",
+    "source": "src/WebApp/Components/Chatbot/ShowChatbotButton.razor.css:226,247"
   }
 }
