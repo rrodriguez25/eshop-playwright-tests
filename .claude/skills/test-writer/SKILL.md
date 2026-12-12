@@ -96,9 +96,13 @@ written like any other row.
    step 2, not an intermediate state. `claims()` names only rows whose behaviour the assertions
    check.
 
-7. **Run.** `pnpm exec playwright test <spec> --repeat-each=3` headless. When a shared fixture,
-   helper or page object changed, run `pnpm test` too. Don't pass `--reporter` when you need the
-   known-bugs summary or `test-results/known-bugs.json`: it replaces the configured reporters.
+7. **Run.** `pnpm exec playwright test <spec> --repeat-each=2` headless, for every spec you added
+   or changed, and nothing more: never `pnpm test` or a whole project, even
+   when a shared fixture, helper or page object changed. CI's Scoped tests workflow runs on the
+   pull request, with every spec the change affects (the whole suite when shared code changed).
+   Don't pass
+   `--reporter` when you need the known-bugs summary or `test-results/known-bugs.json`: it
+   replaces the configured reporters.
 
 8. **When a test fails, decide who is wrong.** Check the test first: the locator, the wait, the
    data. Then read the row's evidence in eShop's source, and check the requirement itself exists:

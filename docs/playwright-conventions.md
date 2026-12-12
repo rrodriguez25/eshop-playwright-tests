@@ -473,8 +473,14 @@ export class CheckoutPage extends BasePage {
 pnpm typecheck
 pnpm check:scenarios              # catalogs and claims
 pnpm test:tooling                 # when test-tooling/ changed
-pnpm test:<layer>                 # each project the change affects
-pnpm exec playwright test <spec> --repeat-each=3   # new or changed tests
+pnpm exec playwright test <spec> --repeat-each=2   # each new or changed spec, headless
 ```
 
-All must pass.
+All must pass. Locally, run only the specs the change added or changed: never `pnpm test` or a
+whole project (`pnpm test:<layer>`), even when a shared fixture, helper or page object changed.
+CI does the rest: the Scoped tests workflow runs on every pull request that changes test code,
+with the specs it changed and every spec that imports a file it changed (`--only-changed`), so a
+change to shared code runs the whole suite. It passes before the pull request merges. The
+Regression workflow runs the whole suite, by hand. Why: a local full run is slow and loads the
+one shared eShop enough that tests in other modules fail and pass on a rerun (seen in the first
+real loop Write run); CI runs each shard against its own eShop.

@@ -3,10 +3,10 @@
 # used is saved in its run record. What an agent may do is not here: its tools are in
 # .claude/agents/<agent>.md and its command and path rules in loop/permissions/<agent>.json.
 
-LOOP_TIMEOUT_MIN=45          # --timeout: time limit for the whole run, in minutes
+LOOP_TIMEOUT_MIN=120         # --timeout: time limit for the whole run, in minutes
 LOOP_MAX_ROUNDS=3            # --max-rounds: Write, review rounds per batch before stopping
 LOOP_MAX_BATCHES=0           # --max-batches: Write, batches that pass before stopping; 0 = no limit
-LOOP_REPEAT_EACH=3           # --repeat-each: how many times the reviewer runs each changed spec
+LOOP_REPEAT_EACH=2           # --repeat-each: how many times the reviewer runs each changed spec
 LOOP_BASE_BRANCH=main        # --base-branch: branch each run starts from and opens its pull request against
 
 # Model and turn limit per agent (--model and --max-turns on each call). The turn limits are

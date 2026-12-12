@@ -1,0 +1,198 @@
+name: Setup eShop tests
+
+# Shared by Regression and Scoped tests: starts eShop in each shard's runner, runs the selected
+# tests against it, merges the shards into one HTML report and known-bugs summary, and publishes
+# it to GitHub Pages. The caller decides which tests run and grants contents: write (the report
+# job pushes to gh-pages).
+
+on:
+  workflow_call:
+    inputs:
+      grep:
+        description: Passed to --grep (tags or a title pattern); empty runs every test
+        type: string
+        default: ''
+      only_changed:
+        description: Passed to --only-changed (a git ref); empty runs every test
+        type: string
+        default: ''
+      shards:
+        description: How many shards, each on its own runner with its own eShop (1 or 2)
+        type: number
+        default: 2
+      label:
+        description: What kind of run this is (regression, tags, pr-<number>), in job and report names
+        type: string
+        required: true
+    secrets:
+      USER_PASSWORD:
+        required: true
+
+env:
+  # The eShop commit the suite is tested against. Move it on purpose, with the suite updated to
+  # match, never to a branch.
+  ESHOP_REF: ab10e4c68fd26369578ebfb3fd1ccf3b867d0444
+  # eShop's own switch for CI (src/eShop.AppHost/AppHost.cs): every service serves its http
+  # launch profile, so no development certificate is needed.
+  ESHOP_USE_HTTP_ENDPOINTS: 1
+
+jobs:
+  tests:
+    name: tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    # Not ubuntu-latest: on its image 20261207.23.1 (rolling out in December 2026) apt sometimes
+    # has no Ubuntu sources, so Chromium's system libraries can't be installed. Every run on it
+    # failed; every run on the image before it passed. Move to ubuntu-latest once that's fixed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards == 1 && '[1]' || '[1, 2]') }}
+    steps:
+      # --only-changed compares against a branch, which needs the history.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.only_changed != '' && '0' || '1' }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # First, so a suite that doesn't compile fails here, before eShop is built and started.
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Check out eShop
+        uses: actions/checkout@v7
+        with:
+          repository: dotnet/eShop
+          ref: ${{ env.ESHOP_REF }}
+          path: eshop
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: eshop/global.json
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ env.ESHOP_REF }}
+
+      # The browser is cached per Playwright version, so it downloads again only after an
+      # upgrade. The system libraries it needs come from apt and aren't cached, so a cache hit
+      # still installs those.
+      - name: Playwright version
+        id: playwright
+        run: |
+          echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Install Chromium
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Install Chromium's system libraries
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      # Built once up front: the AppHost starts every service with dotnet run, and building them
+      # all at once from there is slower and can collide on shared projects.
+      - name: Build eShop
+        run: dotnet build eshop/eShop.Web.slnf
+
+      - name: Start eShop
+        run: |
+          nohup dotnet run --no-build --project eshop/src/eShop.AppHost/eShop.AppHost.csproj > eshop.log 2>&1 &
+          echo $! > eshop.pid
+
+      - name: Wait for eShop
+        run: bash .github/scripts/wait-for-eshop.sh
+
+      - name: Write .env
+        env:
+          USER_PASSWORD: ${{ secrets.USER_PASSWORD }}
+        run: bash .github/scripts/write-ci-env.sh
+
+      # The selection comes through env, never pasted into the command, since a tag pattern is
+      # typed by hand. --pass-with-no-tests: a few selected specs can leave a shard with none.
+      - name: Run tests (${{ inputs.label }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        env:
+          GREP: ${{ inputs.grep }}
+          ONLY_CHANGED: ${{ inputs.only_changed }}
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: |
+          args=(--shard="$SHARD" --pass-with-no-tests)
+          if [[ -n $GREP ]]; then args+=(--grep "$GREP"); fi
+          if [[ -n $ONLY_CHANGED ]]; then args+=(--only-changed="$ONLY_CHANGED"); fi
+          pnpm exec playwright test "${args[@]}"
+
+      # The report job merges every shard's blob report into one HTML report.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('blob-report/*.zip') != '' }}
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: eshop-log-${{ matrix.shard }}
+          path: |
+            eshop.log
+            ~/.aspire/logs/
+          retention-days: 14
+
+  report:
+    needs: tests
+    # Also after a failed shard: the report shows what failed.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # publish-report.sh pushes the HTML report to the gh-pages branch
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      # The known-bugs reporter prints the whole run's summary and writes known-bugs.json, which
+      # each shard could only do for its own tests.
+      - name: Merge shard reports
+        if: ${{ hashFiles('all-blob-reports/*.zip') != '' }}
+        run: pnpm exec playwright merge-reports --reporter=html,./test-tooling/bugs/reporter.ts all-blob-reports
+
+      # The link is on the run's summary page.
+      - name: Publish report to GitHub Pages
+        if: ${{ hashFiles('playwright-report/index.html') != '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPORT_LABEL: ${{ inputs.label }}
+        run: bash .github/scripts/publish-report.sh
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ hashFiles('playwright-report/index.html') != '' }}
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/known-bugs.json
+          retention-days: 14

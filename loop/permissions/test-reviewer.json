@@ -6,7 +6,6 @@
       "Bash(pnpm check:scenarios)",
       "Bash(pnpm scenarios:report *)",
       "Bash(pnpm test:tooling)",
-      "Bash(pnpm test)",
       "Bash(pnpm exec playwright test *)"
     ],
     "deny": [

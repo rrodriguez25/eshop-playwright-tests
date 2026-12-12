@@ -145,10 +145,10 @@ this file to know which options exist.
 # loop/config.sh: every setting a loop run can change. A launch script overrides any of them
 # with loop.sh's options (--timeout 90); the value a run used is saved in its run record.
 
-LOOP_TIMEOUT_MIN=45          # --timeout: time limit for the whole run, in minutes
+LOOP_TIMEOUT_MIN=120         # --timeout: time limit for the whole run, in minutes
 LOOP_MAX_ROUNDS=3            # --max-rounds: Write, review rounds per batch before stopping
 LOOP_MAX_BATCHES=0           # --max-batches: Write, batches that pass before stopping; 0 = no limit
-LOOP_REPEAT_EACH=3           # --repeat-each: how many times the reviewer runs each changed spec
+LOOP_REPEAT_EACH=2           # --repeat-each: how many times the reviewer runs each changed spec
 LOOP_BASE_BRANCH=main        # branch each run starts from and opens its pull request against
 
 # Model and turn limit per agent (--model and --max-turns on each call).
@@ -337,7 +337,7 @@ timeout "${seconds_left}s" claude -p \
   a list option such as `--allowedTools`, and stop.
 - `model` and `max_turns` come from the agent's settings in `loop/config.sh`. `budget_flags` is
   `--max-budget-usd <n>` only when `LOOP_BUDGET_USD` is set.
-- `seconds_left` is what remains of the run's time limit (`--timeout`, 45 minutes by default),
+- `seconds_left` is what remains of the run's time limit (`--timeout`, 120 minutes by default),
   measured from when `loop.sh` started. A call can't start once no time is left.
 
 It stores the result, then classifies it, in this order:
@@ -378,9 +378,17 @@ these are the controls:
   so the shell goes back to the checkout after every command. Why: without it, an agent that ran
   `cd` into eShop to read code stayed there, and its next `pnpm typecheck` installed packages in
   eShop's clone (found in the step 2 trial; the clone was restored).
-- **Limits.** The whole run has a 45-minute time limit, each call has a turn limit, and a Write
+- **Limits.** The whole run has a 2-hour time limit, each call has a turn limit, and a Write
   batch gets at most 3 review rounds. There is no cost cap for now. The run record lists the cost
   of each step, so a cap can be added later from real numbers (`--max-budget-usd`).
+- **Tests run.** The writer and the reviewer follow the conventions' rule (section
+  12): only the specs a batch added or changed (`--repeat-each=2`), never the whole suite or a
+  whole project, even when a shared page object or fixture changed. Their permissions don't allow
+  `pnpm test` either. The pull request lists what ran, and CI's Scoped tests workflow runs on
+  the pull request with every spec the batch affects (the whole suite when it changed shared
+  code). Why: the first real Write run's reviewer ran
+  the whole suite in each round, which took most of its 18-minute second round, and tests in
+  other modules failed under that load and passed on a rerun.
 - **Isolation.** Each run works in its own worktree and branch from the base branch, and only one
   run is in progress at a time. Nothing it does touches the main checkout.
 - **No `--bare`.** It would skip the hooks, the skills and `CLAUDE.md`.
