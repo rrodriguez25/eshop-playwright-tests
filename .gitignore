@@ -2,6 +2,8 @@ node_modules/
 test-results/
 playwright-report/
 blob-report/
+allure-results/
+allure-report/
 playwright/.cache/
 .env
 
@@ -9,6 +11,8 @@ playwright/.cache/
 .claude/settings.local.json
 .claude/worktrees/
 docs/superpowers/
+# Design scratch: plan ledgers, mockups
+.superpowers/
 
 # Loop runs: launch scripts, run records, the run lock
 .loop/

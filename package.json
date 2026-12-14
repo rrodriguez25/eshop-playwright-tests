@@ -35,6 +35,8 @@
     "@types/pg": "^8.23.1",
     "ajv": "8.17.1",
     "ajv-formats": "3.0.1",
+    "allure": "3.34.1",
+    "allure-playwright": "3.16.0",
     "openapi-typescript": "^7.13.0",
     "pg": "^8.23.1",
     "tsx": "4.23.15",
