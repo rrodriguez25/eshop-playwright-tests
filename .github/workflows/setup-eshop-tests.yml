@@ -229,8 +229,9 @@ jobs:
           export SHARDS_REPORTED
           bash .github/scripts/publish-report.sh
 
+      # Also when the publish failed: the artifact is then the only copy of the run's reports.
       - uses: actions/upload-artifact@v7
-        if: ${{ hashFiles('playwright-report/index.html') != '' }}
+        if: ${{ !cancelled() && hashFiles('playwright-report/index.html') != '' }}
         with:
           name: playwright-report
           path: |

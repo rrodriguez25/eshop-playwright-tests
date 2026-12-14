@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { renderBadge } from './badge';
 import type { CoverageReport, ModuleCoverage } from './coverage';
 import type { SummaryHistoryEntry } from './history';
-import { collectMetadata, type RunMetadata } from './metadata';
+import { collectMetadata, toolVersions, type RunMetadata } from './metadata';
+import { makeTempDir } from '../test-support';
 import { renderCoveragePage } from './coverage-page';
 import { renderSummaryPage, type SummaryPageInput, type SummaryTest } from './summary-page';
 import type { RunCounts, Verdict } from './verdict';
@@ -209,4 +210,8 @@ test('Metadata - Reads versions and the run URL from the environment', () => {
   assert.match(metadata.playwright, /^\d+\.\d+\.\d+/);
   assert.match(metadata.chromium, /^\d+\./);
   assert.equal(metadata.node, process.version);
+});
+
+test('Metadata - Versions read unknown when the packages are not where expected', () => {
+  assert.deepEqual(toolVersions(makeTempDir()), { playwright: 'unknown', chromium: 'unknown' });
 });

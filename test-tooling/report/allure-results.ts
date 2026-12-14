@@ -75,7 +75,15 @@ export function labelAllureResults(dirs: string[], context: LabelContext): { fil
   for (const dir of dirs) {
     for (const name of readdirSync(dir).filter((n) => n.endsWith('-result.json'))) {
       const file = path.join(dir, name);
-      const labelled = labelAllureResult(JSON.parse(readFileSync(file, 'utf8')), context);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(readFileSync(file, 'utf8'));
+      } catch {
+        // A worker killed mid-write leaves a truncated file; Allure skips it too.
+        console.warn(`::warning::${name} in ${dir} is not valid JSON; left unlabelled`);
+        continue;
+      }
+      const labelled = labelAllureResult(parsed, context);
       writeFileSync(file, JSON.stringify(labelled));
       files += 1;
       if (isRecord(labelled) && Array.isArray(labelled.labels) && labelled.labels.some((l) => isLabel(l) && l.name === 'knownBug')) {

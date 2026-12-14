@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { REPO_ROOT } from '../../config/paths';
+import { isRecord } from '../json';
 
 export interface RunMetadata {
   title: string;
@@ -23,19 +24,38 @@ export interface ToolVersions {
   chromium: string;
 }
 
-/** Playwright's version and the Chromium it drives, from the installed packages. */
-export function toolVersions(): ToolVersions {
-  const require = createRequire(path.join(REPO_ROOT, 'package.json'));
-  const testPackage = require.resolve('@playwright/test/package.json');
-  const playwrightPackage = createRequire(testPackage).resolve('playwright/package.json');
+function readJsonFile(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+function resolveFrom(base: string, request: string): string | undefined {
+  try {
+    return createRequire(base).resolve(request);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Playwright's version and the Chromium it drives, from the installed packages; 'unknown' for
+ * whatever can't be found, since a header line is never worth failing the report over.
+ */
+export function toolVersions(root: string = REPO_ROOT): ToolVersions {
+  const testPackage = resolveFrom(path.join(root, 'package.json'), '@playwright/test/package.json');
+  const playwrightPackage = testPackage === undefined ? undefined : resolveFrom(testPackage, 'playwright/package.json');
   // playwright-core sits beside playwright and doesn't export browsers.json, so it is read as a file.
-  const browsersFile = path.join(path.dirname(playwrightPackage), '..', 'playwright-core', 'browsers.json');
-  const version: unknown = JSON.parse(readFileSync(testPackage, 'utf8')).version;
-  const browsers: unknown = JSON.parse(readFileSync(browsersFile, 'utf8')).browsers;
-  const chromium = Array.isArray(browsers)
-    ? browsers.find((b: unknown) => typeof b === 'object' && b !== null && 'name' in b && b.name === 'chromium')
-    : undefined;
-  const chromiumVersion = typeof chromium === 'object' && chromium !== null && 'browserVersion' in chromium ? chromium.browserVersion : undefined;
+  const testJson = testPackage === undefined ? undefined : readJsonFile(testPackage);
+  const browsersJson = playwrightPackage === undefined
+    ? undefined
+    : readJsonFile(path.join(path.dirname(playwrightPackage), '..', 'playwright-core', 'browsers.json'));
+  const version = isRecord(testJson) ? testJson.version : undefined;
+  const browsers = isRecord(browsersJson) ? browsersJson.browsers : undefined;
+  const chromium = Array.isArray(browsers) ? browsers.find((b) => isRecord(b) && b.name === 'chromium') : undefined;
+  const chromiumVersion = isRecord(chromium) ? chromium.browserVersion : undefined;
   return {
     playwright: typeof version === 'string' ? version : 'unknown',
     chromium: typeof chromiumVersion === 'string' ? chromiumVersion : 'unknown',

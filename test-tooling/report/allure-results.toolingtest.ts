@@ -87,3 +87,15 @@ test('Allure results - Every result file in the folders is rewritten', () => {
   assert.match(readFileSync(join(dir, 'b-result.json'), 'utf8'), /"name":"module","value":"catalog"/);
   assert.equal(readFileSync(join(dir, 'c-container.json'), 'utf8'), '{"children":[]}');
 });
+
+test('Allure results - A result file that is not JSON is skipped, the others still labelled', () => {
+  const dir = makeTempDir();
+  writeFileSync(join(dir, 'a-result.json'), '{"uuid":"trunc');
+  writeFileSync(join(dir, 'b-result.json'), JSON.stringify(result()));
+
+  const counts = labelAllureResults([dir], CONTEXT);
+
+  assert.deepEqual(counts, { files: 1, knownBugs: 0 });
+  assert.equal(readFileSync(join(dir, 'a-result.json'), 'utf8'), '{"uuid":"trunc');
+  assert.match(readFileSync(join(dir, 'b-result.json'), 'utf8'), /"name":"module"/);
+});
