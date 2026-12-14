@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { renderBadge } from './badge';
+import type { CoverageReport, ModuleCoverage } from './coverage';
+import type { SummaryHistoryEntry } from './history';
+import { collectMetadata, type RunMetadata } from './metadata';
+import { renderCoveragePage } from './coverage-page';
+import { renderSummaryPage, type SummaryPageInput, type SummaryTest } from './summary-page';
+import type { RunCounts, Verdict } from './verdict';
+
+const METADATA: RunMetadata = {
+  title: 'Regression on main', startedAt: '2026-12-14T04:00:00Z', branch: 'main', eshopRef: 'abc', suiteCommit: 'def',
+  runnerOs: 'Linux', node: 'v26.0.0', playwright: '1.65.1', chromium: '159.0', shards: 2, runUrl: 'https://github.com/o/r/actions/runs/1',
+};
+
+let line = 0;
+function summaryTest(overrides: Partial<SummaryTest> = {}): SummaryTest {
+  line += 1;
+  return {
+    title: `Catalog - Test ${line}`, file: 'tests/api/catalog.api.spec.ts', line, project: 'api', tags: ['@catalog'],
+    claims: [], outcome: 'expected', status: 'passed', retries: 0, durationMs: 1000 + line, knownBug: null, error: null,
+    steps: [], evidence: {}, area: 'catalog', category: null, allureLink: `https://site/allure/#${line}`, ...overrides,
+  };
+}
+
+const COUNTS: RunCounts = { total: 4, passed: 2, failed: 1, knownBugs: 1, flaky: 0, skipped: 0 };
+
+function input(overrides: Partial<SummaryPageInput> = {}): SummaryPageInput {
+  return {
+    metadata: METADATA,
+    verdict: { kind: 'GO', passRate: 0.95 },
+    counts: COUNTS,
+    durationMs: 3_725_000,
+    tests: [summaryTest()],
+    trend: [],
+    trendNote: null,
+    coverage: null,
+    links: {
+      allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/',
+      evidenceBase: 'evidence/', siteUrl: 'https://site/runs/1/',
+    },
+    ...overrides,
+  };
+}
+
+const ratio = (covered: number, total: number) => ({ covered, total });
+function moduleCoverage(id: string, name: string, covered: number, total: number, status: ModuleCoverage['status']): ModuleCoverage {
+  return {
+    id, name, screens: ratio(1, 2), endpoints: ratio(1, 1), scenarios: ratio(covered, total), ui: ratio(covered, total), api: ratio(0, 0),
+    rows: ratio(covered, total), status,
+    screenItems: [
+      { id: `webapp:/${id}`, covered: true, rows: [`${id.toUpperCase()}-UI-X`], tests: ['tests/ui/a.ui.spec.ts:3 A › B'] },
+      { id: `webapp:/${id}/other`, covered: false, rows: [], tests: [] },
+    ],
+    endpointItems: [{ id: `GET /api/${id}`, covered: true, rows: [`${id.toUpperCase()}-READ-X`], tests: [] }],
+  };
+}
+const COVERAGE: CoverageReport = {
+  measuredAt: '2026-12-13T04:10:00Z', commit: 'abc1234',
+  totals: { screens: ratio(2, 4), endpoints: ratio(2, 2), scenarios: ratio(9, 12), ui: ratio(9, 12), api: ratio(0, 0), rows: ratio(9, 12), status: 'moderate' },
+  modules: [
+    moduleCoverage('catalog', 'Catalog', 9, 10, 'high'),
+    moduleCoverage('basket', 'Basket', 0, 2, 'low'),
+    { ...moduleCoverage('webhooks', 'Webhooks', 0, 0, 'none'), screenItems: [], endpointItems: [] },
+  ],
+};
+
+test('Summary page - Test titles and errors are escaped', () => {
+  const html = renderSummaryPage(input({
+    tests: [summaryTest({ title: 'Catalog - <b>x</b> & "y"', outcome: 'unexpected', status: 'failed', category: 'not-triaged', error: 'boom <script>alert(1)</script>' })],
+  }));
+
+  assert.ok(html.includes('Catalog - &lt;b&gt;x&lt;/b&gt; &amp; &quot;y&quot;'));
+  assert.ok(html.includes('&lt;script&gt;alert(1)'));
+  assert.ok(!html.includes('<b>x</b>'));
+  assert.ok(!html.includes('<script>alert'));
+});
+
+test('Summary page - Banner shows GO, NO-GO or INCOMPLETE with its reasons', () => {
+  const go = renderSummaryPage(input());
+  const incomplete = renderSummaryPage(input({ verdict: { kind: 'INCOMPLETE', passRate: 0.97, reasons: ['Preflight did not run', '1 of 2 shard(s) produced no results'] } }));
+
+  assert.match(go, /class="banner go"[\s\S]*GO ✓[\s\S]*95%/);
+  assert.match(incomplete, /class="banner incomplete"[\s\S]*INCOMPLETE/);
+  assert.ok(incomplete.includes('<li>Preflight did not run</li>'));
+  assert.ok(incomplete.includes('<li>1 of 2 shard(s) produced no results</li>'));
+});
+
+test('Summary page - Rate shows floored, threshold and known bugs excluded', () => {
+  const html = renderSummaryPage(input({ verdict: { kind: 'NO-GO', passRate: 0.8996 } }));
+
+  assert.match(html, /class="banner no-go"[\s\S]*NO-GO ✗[\s\S]*89\.9%/);
+  assert.ok(html.includes('threshold 90%'));
+  assert.ok(html.includes('known bugs excluded'));
+  assert.ok(!html.includes('90.0%'));
+});
+
+test('Summary page - KPIs show counts and the total duration', () => {
+  const html = renderSummaryPage(input());
+
+  assert.match(html, /<div class="n">4<\/div><div class="l">Total<\/div>/);
+  assert.match(html, /<div class="n">1<\/div><div class="l">Known bugs<\/div>/);
+  assert.ok(html.includes('1h 2m 5s'));
+});
+
+test('Summary page - Failed tab is the default and lists not-triaged tests only', () => {
+  const html = renderSummaryPage(input({
+    tests: [
+      summaryTest({ title: 'Catalog - Broken', outcome: 'unexpected', status: 'failed', category: 'not-triaged' }),
+      summaryTest({ title: 'Catalog - Bugged', outcome: 'expected', status: 'failed', category: 'known-bug', knownBug: { bugId: 'issue-2026-11-25-49350', outcome: 'present' } }),
+      summaryTest({ title: 'Catalog - Fine' }),
+    ],
+  }));
+
+  assert.match(html, /<button[^>]*data-filter="not-triaged"[^>]*aria-pressed="true"/);
+  assert.match(html, /<button[^>]*data-filter="all"[^>]*aria-pressed="false"/);
+  assert.match(html, /<tr data-category="not-triaged">[\s\S]*?Catalog - Broken/);
+  assert.match(html, /<tr data-category="known-bug" hidden>[\s\S]*?Catalog - Bugged/);
+  assert.match(html, /<tr data-category="passed" hidden>[\s\S]*?Catalog - Fine/);
+  assert.ok(html.includes('issue-2026-11-25-49350'));
+});
+
+test('Summary page - Empty history and missing coverage render placeholders', () => {
+  const html = renderSummaryPage(input({ tests: [summaryTest(), summaryTest({ area: 'suite', project: 'preflight', tags: ['@suite'] })] }));
+
+  assert.ok(html.includes('No history yet'));
+  assert.match(html, /<td>Catalog<\/td>[\s\S]*?<td class="num">—<\/td>/);
+  assert.match(html, /<td>Suite<\/td>/);
+});
+
+test('Summary page - Trend note shows above the trend, and hotspots show rows covered', () => {
+  const entry: SummaryHistoryEntry = {
+    runId: '9', runUrl: 'u', date: '2026-12-13T04:00:00Z', commit: 'c', verdict: 'NO-GO', passRate: 0.8,
+    counts: COUNTS, durationMs: 1, flakyTests: ['Catalog - Wobbly'], areas: {},
+  };
+  const html = renderSummaryPage(input({ trend: [entry, { ...entry, runId: '10', flakyTests: ['Catalog - Wobbly'] }], trendNote: "main's trend; this run is not in it", coverage: COVERAGE }));
+
+  assert.ok(html.includes('main&#39;s trend; this run is not in it'));
+  assert.ok(!html.includes('No history yet'));
+  assert.match(html, /<td>Catalog<\/td>[\s\S]*?<td class="num">9 \/ 10<\/td>/);
+  assert.match(html, /Catalog - Wobbly[\s\S]*?2 runs/);
+});
+
+test('Summary page - Evidence links: screenshot under evidenceBase, trace through the trace viewer', () => {
+  const html = renderSummaryPage(input({
+    tests: [summaryTest({
+      outcome: 'unexpected', status: 'failed', category: 'not-triaged',
+      evidence: { screenshot: '12-screenshot.png', trace: '12-trace.zip' },
+    })],
+  }));
+
+  assert.ok(html.includes('<img src="evidence/12-screenshot.png"'));
+  assert.ok(html.includes(`href="https://trace.playwright.dev/?trace=${encodeURIComponent('https://site/runs/1/evidence/12-trace.zip')}"`));
+});
+
+test('Summary page - Tabs link the coverage page and both reports', () => {
+  const html = renderSummaryPage(input());
+
+  assert.match(html, /<a href="https:\/\/site\/coverage\/">Coverage<\/a>/);
+  assert.match(html, /<a href="https:\/\/site\/runs\/1\/allure\/" target="_blank" rel="noopener">Full Allure report ↗<\/a>/);
+  assert.match(html, /<a href="https:\/\/site\/runs\/1\/playwright\/" target="_blank" rel="noopener">Playwright report ↗<\/a>/);
+  assert.match(html, /aria-current="page">Run summary</);
+});
+
+test('Coverage page - Null report renders the not-measured message', () => {
+  const html = renderCoveragePage(null, [], { summary: 'https://site/latest/' });
+
+  assert.ok(html.includes('Coverage not measured yet: the daily scheduled Regression on main measures it.'));
+});
+
+test('Coverage page - Status pills and per-module lists', () => {
+  const html = renderCoveragePage(COVERAGE, [
+    { date: '2026-12-12T04:10:00Z', commit: 'a', screens: 0.4, endpoints: 1, scenarios: 0.7, ui: 0.7, api: null },
+    { date: '2026-12-13T04:10:00Z', commit: 'b', screens: 0.5, endpoints: 1, scenarios: 0.75, ui: 0.75, api: null },
+  ], { summary: 'https://site/latest/' });
+
+  assert.ok(html.includes('Measured 2026-12-13 at abc1234'));
+  assert.match(html, /<span class="pill high">High<\/span>/);
+  assert.match(html, /<span class="pill low">Low<\/span>/);
+  assert.match(html, /<span class="pill none">No catalog<\/span>/);
+  assert.match(html, /<details>[\s\S]*?webapp:\/catalog\/other[\s\S]*?not covered/);
+  assert.ok(html.includes('CATALOG-UI-X'));
+  assert.ok(html.includes('<svg'));
+  assert.match(html, /<a href="https:\/\/site\/latest\/">Run summary<\/a>/);
+});
+
+test('Badge - GO is green with the floored rate, INCOMPLETE is never produced', () => {
+  const go = renderBadge({ kind: 'GO', passRate: 0.96 });
+  const noGo = renderBadge({ kind: 'NO-GO', passRate: 0.8996 });
+  const incomplete: Verdict = { kind: 'INCOMPLETE', passRate: 1, reasons: ['Preflight did not run'] };
+
+  assert.ok(go.includes('release readiness') && go.includes('GO 96%') && go.includes('#2e7d32'));
+  assert.ok(noGo.includes('NO-GO 89.9%') && noGo.includes('#c62828'));
+  assert.throws(() => renderBadge(incomplete), /INCOMPLETE/);
+});
+
+test('Metadata - Reads versions and the run URL from the environment', () => {
+  const metadata = collectMetadata({
+    GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '42', GITHUB_SHA: 'abc123',
+    GITHUB_REF_NAME: 'feat/x', ESHOP_REF: 'eshop-sha', RUNNER_OS: 'Linux', SHARDS: '4',
+  }, '2026-12-14T04:00:00Z');
+
+  assert.equal(metadata.runUrl, 'https://github.com/o/r/actions/runs/42');
+  assert.equal(metadata.branch, 'feat/x');
+  assert.equal(metadata.suiteCommit, 'abc123');
+  assert.equal(metadata.eshopRef, 'eshop-sha');
+  assert.equal(metadata.runnerOs, 'Linux');
+  assert.equal(metadata.shards, 4);
+  assert.match(metadata.playwright, /^\d+\.\d+\.\d+/);
+  assert.match(metadata.chromium, /^\d+\./);
+  assert.equal(metadata.node, process.version);
+});
