@@ -79,3 +79,21 @@ export function evidenceFiles(index: number, result: TestResult): EvidenceFile[]
   }
   return files;
 }
+
+/** Worst first: a test that failed in any shard failed. */
+const OUTCOME_RANK: Record<Outcome, number> = { unexpected: 0, flaky: 1, expected: 2, skipped: 3 };
+
+/**
+ * One record per test. Every shard runs the projects the sharded ones depend on (preflight), so
+ * merge-reports holds those tests once per shard; counted twice they'd inflate the totals and hide
+ * tests a run lost. The worst outcome is kept, in first-seen order.
+ */
+export function mergeDuplicateRecords(records: TestRecord[]): TestRecord[] {
+  const byKey = new Map<string, TestRecord>();
+  for (const record of records) {
+    const key = `${record.project}|${record.file}|${record.line}|${record.title}`;
+    const seen = byKey.get(key);
+    if (seen === undefined || OUTCOME_RANK[record.outcome] < OUTCOME_RANK[seen.outcome]) byKey.set(key, record);
+  }
+  return [...byKey.values()];
+}

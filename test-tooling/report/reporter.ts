@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import { REPO_ROOT } from '../../config/paths';
 import { EVIDENCE_DIR, RUN_RESULTS_FILE } from '../paths';
-import { evidenceFiles, toTestRecord } from './run-results';
+import { evidenceFiles, mergeDuplicateRecords, toTestRecord } from './run-results';
 import type { Evidence, RunResults, TestRecord } from './types';
 
 /**
@@ -50,7 +50,7 @@ export default class RunResultsReporter implements Reporter {
       status: result.status,
       startTime: result.startTime.toISOString(),
       durationMs: result.duration,
-      tests,
+      tests: mergeDuplicateRecords(tests),
     };
     mkdirSync(path.dirname(RUN_RESULTS_FILE), { recursive: true });
     writeFileSync(RUN_RESULTS_FILE, `${JSON.stringify(report, null, 2)}\n`);

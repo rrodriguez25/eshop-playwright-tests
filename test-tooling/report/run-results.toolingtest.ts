@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestCase, TestResult } from '@playwright/test/reporter';
-import { evidenceFiles, toTestRecord } from './run-results';
+import { evidenceFiles, mergeDuplicateRecords, toTestRecord } from './run-results';
+import type { TestRecord } from './types';
 
 const ROOT = 'C:/repo';
 
@@ -120,4 +121,29 @@ test('Run results - Evidence names screenshot and trace by test index', () => {
     { from: '/tmp/a.png', name: '3-screenshot.png', kind: 'screenshot' },
     { from: '/tmp/t.zip', name: '3-trace.zip', kind: 'trace' },
   ]);
+});
+
+function plainRecord(overrides: Partial<TestRecord>): TestRecord {
+  return {
+    title: 'Static users › alice logs in', file: 'tests/preflight/auth.preflight.ts', line: 5, project: 'preflight', tags: ['@suite'],
+    claims: [], outcome: 'expected', status: 'passed', retries: 0, durationMs: 10, knownBug: null, error: null, steps: [],
+    evidence: {}, ...overrides,
+  };
+}
+
+test('Run results - A test every shard ran (preflight) is one record, its worst outcome kept', () => {
+  const passed = plainRecord({});
+  const failed = plainRecord({ outcome: 'unexpected', status: 'failed', error: 'no login' });
+  const other = plainRecord({ title: 'Static users › bob logs in', line: 9 });
+
+  const merged = mergeDuplicateRecords([passed, other, failed]);
+
+  assert.deepEqual(merged.map((r) => [r.title, r.outcome]), [['Static users › alice logs in', 'unexpected'], ['Static users › bob logs in', 'expected']]);
+  assert.equal(merged[0]?.error, 'no login');
+});
+
+test('Run results - The same title in two projects stays two records', () => {
+  const merged = mergeDuplicateRecords([plainRecord({ project: 'api' }), plainRecord({ project: 'chromium' })]);
+
+  assert.equal(merged.length, 2);
 });
