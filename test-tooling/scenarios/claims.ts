@@ -20,12 +20,15 @@ function asList<T>(value: T | T[] | undefined): T[] {
   return Array.isArray(value) ? value : [value];
 }
 
-/** This test checks these catalog rows on `layer`. Tags and annotations already in `details` are kept. */
-export function claims(ids: string | readonly string[], layer: Layer, details: TestDetails = {}): TestDetails {
+/**
+ * This test checks these catalog rows on `layer`. Annotations already in `details` are kept. Tags go
+ * on the test.describe (conventions §9), so details takes no tag.
+ */
+export function claims(ids: string | readonly string[], layer: Layer, details: Omit<TestDetails, 'tag'> = {}): TestDetails {
   const rows = typeof ids === 'string' ? [ids] : [...ids];
   return {
     ...details,
-    tag: [...new Set([...asList(details.tag), ...rows.map((id) => `@${id}`)])],
+    tag: [...new Set(rows.map((id) => `@${id}`))],
     annotation: [
       ...asList(details.annotation),
       ...rows.map((id) => ({ type: SCENARIO_ANNOTATION, description: `${id} ${layer}` })),
