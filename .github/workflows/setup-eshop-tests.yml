@@ -24,6 +24,10 @@ on:
         description: What kind of run this is (regression, tags, pr-<number>), in job and report names
         type: string
         required: true
+      allure:
+        description: Also publish the Allure report and the run summary, and on main the history, badge and coverage (docs/reporting.md)
+        type: boolean
+        default: false
     secrets:
       USER_PASSWORD:
         required: true
@@ -142,6 +146,15 @@ jobs:
           path: blob-report/
           retention-days: 1
 
+      # allure-playwright writes these on CI (playwright.config.ts); only runs that publish the
+      # Allure report keep them.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && inputs.allure && hashFiles('allure-results/*.json') != '' }}
+        with:
+          name: allure-results-${{ matrix.shard }}
+          path: allure-results/
+          retention-days: 1
+
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -174,11 +187,32 @@ jobs:
           path: all-blob-reports
           merge-multiple: true
 
-      # The known-bugs reporter prints the whole run's summary and writes known-bugs.json, which
-      # each shard could only do for its own tests.
+      # One subfolder per shard: Allure merges them, and the site counts which shards reported.
+      - uses: actions/download-artifact@v8
+        if: ${{ inputs.allure }}
+        with:
+          pattern: allure-results-*
+          path: all-allure-results
+          merge-multiple: false
+
+      # The known-bugs reporter prints the whole run's summary and writes known-bugs.json, and the
+      # run-results reporter writes run-results.json and the failures' evidence for the summary
+      # page: each shard could only do that for its own tests.
       - name: Merge shard reports
         if: ${{ hashFiles('all-blob-reports/*.zip') != '' }}
-        run: pnpm exec playwright merge-reports --reporter=html,./test-tooling/bugs/reporter.ts all-blob-reports
+        run: pnpm exec playwright merge-reports --reporter=html,./test-tooling/bugs/reporter.ts,./test-tooling/report/reporter.ts all-blob-reports
+
+      # What a complete run reports, so a run that lost tests shows INCOMPLETE. Needs no eShop, but
+      # playwright.config.ts reads BASE_URL when it loads: the value write-ci-env.sh writes.
+      - name: Count the suite's tests
+        id: count
+        if: ${{ inputs.allure }}
+        env:
+          BASE_URL: http://localhost:5045
+        run: |
+          expected=$(pnpm exec playwright test --list | sed -n 's/^Total: \([0-9]*\) tests\? in.*/\1/p')
+          echo "Expected tests: ${expected:?playwright test --list printed no total}"
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
 
       # The link is on the run's summary page.
       - name: Publish report to GitHub Pages
@@ -186,7 +220,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REPORT_LABEL: ${{ inputs.label }}
-        run: bash .github/scripts/publish-report.sh
+          ALLURE: ${{ inputs.allure }}
+          EXPECTED_TESTS: ${{ steps.count.outputs.expected }}
+          SHARDS: ${{ inputs.shards }}
+          ALLURE_RESULTS_DIR: all-allure-results
+        run: |
+          SHARDS_REPORTED=$(find all-blob-reports -maxdepth 1 -name '*.zip' | wc -l)
+          export SHARDS_REPORTED
+          bash .github/scripts/publish-report.sh
 
       - uses: actions/upload-artifact@v7
         if: ${{ hashFiles('playwright-report/index.html') != '' }}
@@ -195,4 +236,5 @@ jobs:
           path: |
             playwright-report/
             test-results/known-bugs.json
+            test-results/run-results.json
           retention-days: 14

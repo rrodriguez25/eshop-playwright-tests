@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Publishes the merged Playwright HTML report (playwright-report/) to the gh-pages branch, which
-# GitHub Pages serves, in a folder per run: runs/<date>-<label>-<run id>-<attempt>/, where the
-# label (REPORT_LABEL: regression, tags, pr-<number>) says what kind of run it was. Removes runs
-# older than KEEP_DAYS, rewrites the index of runs, and puts the report's link on the run's
-# summary. Needs GITHUB_TOKEN with contents: write. The site is public, like the repository.
+# Publishes the run's reports to the gh-pages branch, which GitHub Pages serves, in a folder per
+# run: runs/<date>-<label>-<run id>-<attempt>/, where the label (REPORT_LABEL: regression,
+# regression-<branch>, tags, pr-<number>) says what kind of run it was. Without ALLURE the folder
+# is the merged Playwright HTML report (playwright-report/). With ALLURE=true it holds playwright/,
+# and pnpm report:site adds allure/ and summary/ and, for main, the shared history/, latest/,
+# badge/ and coverage/ (docs/reporting.md; it reads EXPECTED_TESTS, SHARDS, SHARDS_REPORTED and
+# ALLURE_RESULTS_DIR). Removes runs older than KEEP_DAYS (only runs/), rewrites the index, and puts
+# the links on the run's summary. Needs GITHUB_TOKEN with contents: write. The site is public, like
+# the repository.
 set -euo pipefail
 
 KEEP_DAYS=${KEEP_DAYS:-14}
@@ -26,7 +30,14 @@ git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
 mkdir -p runs
-cp -r "$GITHUB_WORKSPACE/$REPORT" "runs/$folder"
+if [[ ${ALLURE:-false} == true ]]; then
+  mkdir -p "runs/$folder"
+  cp -r "$GITHUB_WORKSPACE/$REPORT" "runs/$folder/playwright"
+  SITE_DIR="$SITE" RUN_FOLDER="runs/$folder" SITE_URL="$site_url" ALLURE_RESULTS_DIR="$GITHUB_WORKSPACE/$ALLURE_RESULTS_DIR" \
+    pnpm --dir "$GITHUB_WORKSPACE" -s report:site
+else
+  cp -r "$GITHUB_WORKSPACE/$REPORT" "runs/$folder"
+fi
 
 cutoff=$(date -u -d "-$KEEP_DAYS days" +%Y-%m-%d)
 for dir in runs/*/; do
@@ -35,11 +46,15 @@ for dir in runs/*/; do
 done
 
 {
-  echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Regression reports</title></head><body>'
-  echo "<h1>Regression reports</h1><p>Playwright reports of the last ${KEEP_DAYS} days, newest first.</p><ul>"
+  echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>eShop test reports</title></head><body>'
+  echo '<h1>eShop test reports</h1><ul>'
+  if [[ -d latest/summary ]]; then echo '<li><a href="latest/summary/">Latest Regression on main</a></li>'; fi
+  if [[ -d coverage ]]; then echo '<li><a href="coverage/">Coverage</a></li>'; fi
+  echo "</ul><h2>Runs</h2><p>The last ${KEEP_DAYS} days, newest first.</p><ul>"
   for dir in $(ls -1d runs/*/ | sort -r); do
     name=$(basename "$dir")
-    echo "<li><a href=\"runs/$name/\">$name</a></li>"
+    if [[ -d runs/$name/summary ]]; then href="runs/$name/summary/"; else href="runs/$name/"; fi
+    echo "<li><a href=\"$href\">$name</a></li>"
   done
   echo '</ul></body></html>'
 } > index.html
@@ -53,7 +68,14 @@ for attempt in 1 2 3 4 5; do
   git pull --quiet --rebase origin gh-pages
 done
 
-url="$site_url/runs/$folder/"
-echo "Report: $url"
-echo "### Playwright report: $url" >> "$GITHUB_STEP_SUMMARY"
+if [[ ${ALLURE:-false} == true ]]; then
+  # report:site has already written the verdict and the summary's link to the job summary.
+  url="$site_url/runs/$folder/summary/"
+  echo "Summary: $url"
+  echo "Allure report: $site_url/runs/$folder/allure/ · Playwright report: $site_url/runs/$folder/playwright/" >> "$GITHUB_STEP_SUMMARY"
+else
+  url="$site_url/runs/$folder/"
+  echo "Report: $url"
+  echo "### Playwright report: $url" >> "$GITHUB_STEP_SUMMARY"
+fi
 echo "Pages can take a minute to publish a new report. Every report: $site_url/" >> "$GITHUB_STEP_SUMMARY"
