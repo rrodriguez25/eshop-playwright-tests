@@ -256,7 +256,7 @@ change, the script also runs `pnpm typecheck` with `check:scenarios` before it p
 The miner follows `test-scenario-discovery`'s "Harvest" section, written from the first real
 harvest run (on identity): it claims an existing row from any catalog, writes new rows only in the
 run's module, and leaves tests of the suite's own code unclaimed. The prompt asks it to note in
-`leftovers` what the procedure didn't anticipate, so the skill keeps improving from real runs.
+`notes` what the procedure didn't anticipate, so the skill keeps improving from real runs.
 
 ### Write: tests for approved rows
 
@@ -277,13 +277,28 @@ scenarios:report ─► writer: next batch ─► reviewer ─┬─ pass ──
    Rows set aside are never offered again in the run and are listed under **Needs attention**. A
    batch that only set rows aside, with no commit, goes straight back to step 1.
 3. `test-reviewer` reviews the batch's commits and runs them. It returns a verdict:
-   - `pass`: the script pushes the branch and opens the module's pull request, or updates it.
-     Then it goes back to step 1.
+   - `pass`: when the review left nits, the nit round runs first (below). Then the script pushes
+     the branch and opens the module's pull request, or updates it, and goes back to step 1.
    - `changes-needed`: the script resumes the writer's session (`--resume`) with the findings.
      Then the reviewer runs again, fresh. After 3 rounds without a pass, the run stops for a
      person.
    - `needs-human`: the run stops. Examples are a row that seems wrong, or a requirement eShop
      doesn't enforce.
+   **The nit round** (`nit_round` in `loop.sh`), at most one per batch. A passing review's nits
+   are small, but most are worth fixing, and leaving them all to the person merging cost more
+   than fixing them here (PR #45 left six; five were fixed by hand afterwards):
+   - The script resumes the writer's session with the nits (`write-writer-nits.md`). It fixes
+     each, or disputes it with a reason, changes nothing else, and commits.
+   - The script runs `pnpm typecheck` and `pnpm check:scenarios`, then a review scoped to the nit
+     commits only (`write-reviewer-nits.md`): is each nit fixed or soundly disputed, is each fix
+     correct, and does nothing go beyond the nits. It runs the specs those commits changed.
+   - The commits stay when that review passes. Anything it notices goes to the person merging as
+     a nit, never back to the writer. A dispute it disagrees with is listed the same way.
+   - Otherwise (a check fails, the review asks for changes, or a call ends early, such as at the
+     time limit) the script drops the nit commits (`git reset --hard`) and pushes the batch as it
+     passed, with the original nits listed. Nothing in the round stops the run.
+   - It records `batch-<n>-nits.outcome`: `fixed`, `all disputed` (no commit, no second review),
+     or `dropped: <why>`. The report shows it on the batch's heading in **Added**.
 4. The run stops for a person, and pushes nothing more, when a batch commits nothing and sets no
    row aside, or passes review without raising the module's covered and blocked count: it isn't
    making progress, so it can't loop forever.
@@ -292,8 +307,8 @@ After every agent call the script checks the worktree is still on the run's bran
 (`check_worktree` in `loop/lib/git.sh`). Files the agent left untracked, such as a throwaway probe
 spec it couldn't delete (`rm` is refused in a loop run), are moved into the run's folder,
 `.loop/runs/<run id>/leftovers/`, so the next step starts clean and nothing is lost; uncommitted
-changes to tracked files are left in place. Both are noted under **Needs attention**: neither is
-reviewed or pushed.
+changes to tracked files are left in place. Neither is reviewed or pushed: the moved files are
+noted under **Needs attention**, Good to know, and the uncommitted changes under To do by hand.
 
 Exit codes: 0 the run finished (no row left, or `--max-batches` reached), 1 it stopped for a
 person, 2 the command was wrong. `--local` runs everything but the push and the pull request, for
@@ -302,13 +317,32 @@ trying the loop out: the commits stay in the run's worktree.
 All the batches of a run go to the same pull request. After each batch that passes, the script
 rewrites the pull request's description as a report of the whole run so far, built from the
 writer's and the reviewer's JSON results:
+- **Tests written,** one line above Added: how many tests the batches that passed review add,
+  each test counted once, with a count per batch and the rows they claim. The description is
+  rewritten after each batch, so the total grows as batches land.
 - **Added:** each batch, with the rows its tests claim and the tests, page objects, fixtures and
   helpers it added.
 - **Issues found:** bugs logged in `data/bugs.json`, with their evidence, and rows left blocked
   by a known bug.
-- **Needs attention:** rows left unclaimed and why, findings the reviewer raised and the writer
-  disputed, rows that look wrong or should be retired, and why the run stopped if it stopped
-  early.
+- **Needs attention,** in three groups by what the person merging does with each item (an
+  empty group is left out):
+  - **Fix or decide before merging:** rows set aside and why, findings the writer disputed, the
+    nits the writer disputed in the nit round and the nit review's own nits, and a passing
+    review's nits when the nit round dropped its fixes. In Mine and Harvest: questions and
+    warnings.
+  - **To do by hand:** why the run stopped, if it stopped early; what the agents couldn't do
+    (`todo` in their answer, such as an edit outside the folders they may write); and what the
+    script found that needs a person (`attention.txt`: uncommitted changes, an inventory that
+    couldn't be regenerated).
+  - **Good to know:** information with nothing to do (`notes`), what the tests or probes leave in
+    eShop (`data`, one line per batch), files the run moved to `leftovers/` (`notes.txt`), and in
+    Mine and Harvest the gaps and tests that already check a new row.
+  Agents don't report rows left for a later batch: the run tracks them, and a later batch would
+  make the note out of date.
+  The first two groups are GitHub task lists (`- [ ]`): tick an item in the pull request once
+  it's handled, fixed or left as it is, and the pull request list shows the progress ("2 of 5
+  tasks"). When an item is left as it is, a one-line comment says why. The loop doesn't tick
+  boxes: it writes the description once, when it pushes.
 - **Checks and cost:** the checks run with their counts, the review rounds per batch, and the
   cost per step.
 

@@ -17,7 +17,7 @@ check_worktree() {
   done < <(git ls-files --others --exclude-standard)
   if (( ${#moved[@]} )); then
     echo "After $step, the run moved files the agent left untracked into its folder (leftovers/), out of the branch: ${moved[*]}" \
-      >> "$RUN_DIR/attention.txt"
+      >> "$RUN_DIR/notes.txt"
     log "$step: moved ${#moved[@]} untracked file(s) into leftovers/"
   fi
   dirty=$(git status --porcelain)

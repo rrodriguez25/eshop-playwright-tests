@@ -11,11 +11,11 @@ in the {{module}} catalog. Account for every test offered: in `claimed` with its
 a spec diff that isn't only claims(), pushes, and opens a pull request whose description is your
 answer; merging it approves the rows and the claims.
 
-Note in `leftovers` anything the skill's harvest procedure didn't anticipate.
+Note in `notes` anything the skill's harvest procedure didn't anticipate.
 
 Answer with the JSON this run asks for: `status` (done, or needs-human with a `reason`), a short
 `summary`, every row you added in `rows`, `kinds`, `suspected` defects, `claimed` and
-`not_claimed`, `gaps`, `questions`, `warnings`, `leftovers`, and the `checks` you ran with their
+`not_claimed`, `gaps`, `questions`, `warnings`, `todo`, `notes`, `data`, and the `checks` you ran with their
 counts.
 
 {{notes}}

@@ -55,10 +55,19 @@
         "required": ["finding", "why"]
       }
     },
-    "leftovers": {
+    "todo": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "Data the tests leave behind, and anything else a person should know: rows noticed outside the batch, refactors worth doing, doc updates."
+      "description": "What a person must do because you couldn't or weren't allowed to: a file outside the folders you may write, a command that was refused. Not rows left for a later batch: the run tracks those."
+    },
+    "notes": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Information only, nothing to do: what you saw in eShop, cases not tested on their own and why, a possible flake, a refactor worth doing later."
+    },
+    "data": {
+      "type": "string",
+      "description": "One line: what the tests create in eShop, and how it is cleaned up or why nothing is left."
     },
     "checks": {
       "type": "array",

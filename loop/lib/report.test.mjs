@@ -26,6 +26,9 @@ const writer = {
   added: [{ file: 'api/ordering-api-service.ts', what: 'getCardTypes()' }],
   bugs: [{ id: 'issue-2026-12-10-12345', title: 'X is accepted', evidence: 'Expected 400, got 200. Ordering.API/Apis/OrdersApi.cs:120' }],
   checks: [{ command: 'pnpm typecheck', result: '0 errors' }],
+  todo: ['Edit data/bugs.json: the title of issue-2026-12-10-12345.'],
+  notes: ['The other card types use the same code.'],
+  data: 'Each test creates a user, deleted at teardown.',
 };
 const review = (status, findings) => ({
   status,
@@ -108,6 +111,120 @@ test("body: uses the writer's last answer and the last review, and lists what ne
   assert.match(body, /Batch 1, the reviewer's checks in its last round:\n- `pnpm exec playwright test/);
   assert.match(body, /\| batch-1-review-1 \| test-reviewer \| ok \(changes-needed\) \| \$0\.50 \| 20 \| 5 min \|/);
   assert.match(body, /Total: \$2\.00\./);
+});
+
+test('nits: numbers only the nits of a review, and prints nothing when it has none', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  writeFileSync(join(dir, 'r.json'), JSON.stringify(review('pass', [{ ...finding, severity: 'nit', summary: 'A long title.' }, finding])));
+  writeFileSync(join(dir, 'none.json'), JSON.stringify(review('pass', [finding])));
+
+  assert.equal(run('nits', join(dir, 'r.json')).out, '1. **nit** `tests/api/ordering.api.spec.ts:12`: A long title. Fix: Read it back.');
+  assert.equal(run('nits', join(dir, 'none.json')).out, '');
+});
+
+test('disputed: lists what the writer disputed and why, or says none', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  writeFileSync(join(dir, 'w.json'), JSON.stringify({ ...writer, disputed: [{ finding: 'Use a number', why: 'The URL check reads a string.' }] }));
+  writeFileSync(join(dir, 'none.json'), JSON.stringify(writer));
+
+  assert.equal(run('disputed', join(dir, 'w.json')).out, '- "Use a number": The URL check reads a string.');
+  assert.equal(run('disputed', join(dir, 'none.json')).out, '(none)');
+});
+
+test('body: after a nit round that passed, its answer describes the batch and only what is still open is listed', () => {
+  const { dir, put } = runDir();
+  put('batch-1-nits.answer.json', {
+    ...writer,
+    summary: 'Two rows about card types, nits fixed.',
+    disputed: [{ finding: 'Use a number', why: 'The URL check reads a string.' }],
+  });
+  put('batch-1-nits-review.answer.json', review('pass', [{ ...finding, severity: 'nit', summary: 'A comment is stale.' }]));
+  put('batch-1-nits.outcome', 'fixed\n');
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(body, /\*\*Batch 1\*\* \(passed; 2 review rounds; nits fixed and reviewed\): Two rows about card types, nits fixed\./);
+  assert.doesNotMatch(body, /left by the passing review/, 'the fixed nits are no longer listed');
+  assert.match(body, /- \[ \] Batch 1: the writer disputed a nit, "Use a number": The URL check reads a string\./);
+  assert.match(body, /- \[ \] Batch 1, left by the nit review: \*\*nit\*\* .*A comment is stale\./);
+  assert.match(body, /- Batch 1: the writer fixed the passing review's nits, and a review of just those fixes passed\./);
+});
+
+test('body: after a nit round that was dropped, the passing review\'s nits are listed with why', () => {
+  const { dir, put } = runDir();
+  put('batch-1-nits.answer.json', { ...writer, summary: 'Dropped version.' });
+  put('batch-1-nits.outcome', "dropped: the nit review's verdict was changes-needed\n");
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(body, /\(passed; 2 review rounds; nit fixes dropped\): Two rows about card types\./, 'the batch as it passed review');
+  assert.doesNotMatch(body, /Dropped version/);
+  assert.match(body, /- \[ \] Batch 1, left by the passing review: \*\*nit\*\* .*A long title\./);
+  assert.match(body, /the nit fixes were dropped, so its nits are listed as the review left them\. Why: the nit review's verdict was changes-needed/);
+});
+
+test('body: counts the tests the passed batches wrote, once each, with a count per batch', () => {
+  const { dir, put } = runDir();
+  put('batch-2-write.prompt.md', '…');
+  put('batch-3-write.prompt.md', '…');
+  put('batch-2-write.answer.json', {
+    ...writer,
+    rows: [
+      { id: 'ORD-READ-CARD-NAMES', result: 'covered', tests: ['Ordering - Card types are Amex, Visa and MasterCard'] },
+      { id: 'ORD-READ-Y', result: 'covered', tests: ['Ordering - Y is listed', 'Ordering - Y is sorted'] },
+    ],
+  });
+  put('batch-2.outcome', 'passed\n');
+  put('batch-3-write.answer.json', { ...writer, rows: [{ id: 'ORD-READ-Z', result: 'covered', tests: ['Ordering - Z'] }] });
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+
+  assert.match(
+    body,
+    /\*\*Tests written:\*\* 4 tests in 2 batches \(batch 1: 2, batch 2: 3\), claiming 4 rows\./,
+    'the test batch 2 changed again counts once; batch 3 did not pass, so it is not counted',
+  );
+  assert.ok(body.indexOf('**Tests written:**') < body.indexOf('### Added'), 'the count sits above Added');
+  assert.doesNotMatch(body, /stopped early/, 'a run still going, with no stop.txt, has not stopped');
+});
+
+test('body: before any batch passes, says no test is pushed yet', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
+  writeFileSync(join(dir, 'run-info.tsv'), 'run_id\tr\nmodule\tbasket\n');
+
+  run('body', dir, join(dir, 'report.md'));
+
+  assert.match(readFileSync(join(dir, 'report.md'), 'utf8'), /\*\*Tests written:\*\* none pushed yet\./);
+});
+
+test('body: Needs attention groups what to fix or decide, what to do by hand and what to know', () => {
+  const { dir, put } = runDir();
+  put('stop.txt', 'Stopped at batch-2-review-1: the run\'s time limit ran out.');
+  put('attention.txt', 'After batch-1-write, the worktree had uncommitted changes.\n');
+  put('notes.txt', 'After batch-1-write, the run moved files the agent left untracked into its folder (leftovers/), out of the branch: x.spec.ts\n');
+
+  run('body', dir, join(dir, 'report.md'));
+  const body = readFileSync(join(dir, 'report.md'), 'utf8');
+  const section = (title) => body.split(`#### ${title}\n\n`)[1]?.split('\n\n')[0] ?? '';
+
+  const decide = section('Fix or decide before merging');
+  assert.match(decide, /ORD-FX-PAYMENT-FAILED was set aside/);
+  assert.match(decide, /the writer disputed "Rename the test"/);
+  assert.match(decide, /left by the passing review: \*\*nit\*\*/);
+  const todo = section('To do by hand');
+  assert.match(todo, /^- \[ \] The run stopped early: Stopped at batch-2-review-1/, 'the early stop comes first');
+  assert.match(todo, /Batch 1: Edit data\/bugs\.json/);
+  assert.match(todo, /the worktree had uncommitted changes/);
+  const know = section('Good to know');
+  assert.match(know, /Batch 1: The other card types use the same code\./);
+  assert.match(know, /Batch 1, test data: Each test creates a user, deleted at teardown\./);
+  assert.match(know, /moved files the agent left untracked/);
+  assert.doesNotMatch(todo + decide, /moved files the agent left untracked/);
+  for (const line of `${decide}\n${todo}`.split('\n')) assert.match(line, /^- \[ \] /, 'items to act on are boxes to tick');
+  for (const line of know.split('\n')) assert.match(line, /^- (?!\[ \])/, 'information is a plain list');
 });
 
 test('body: a run that finished has no early-stop note, and one with no batch says nothing was added', () => {

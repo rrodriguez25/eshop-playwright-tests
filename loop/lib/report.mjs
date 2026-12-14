@@ -3,12 +3,15 @@
 //   node report.mjs batch <writer-answer.json>      What the writer says a batch does, for the reviewer's prompt.
 //   node report.mjs findings <review-answer.json>   The reviewer's findings, for the writer's fix prompt.
 //   node report.mjs set-aside <writer-answer.json>  The ids of rows the writer set aside, one per line.
+//   node report.mjs nits <review-answer.json>       A passing review's nits, numbered; nothing when there are none.
+//   node report.mjs disputed <writer-answer.json>   The findings the writer disputed, with its reasons.
 //   node report.mjs body <run-dir> <out.md>          The run's report: the pull request's description and summary.md.
 //
 // `body` reads what loop.sh leaves in the run's folder: run-info.tsv (key, value), steps.tsv (one
 // line per agent call, from run-agent.sh), attention.txt (the script's own notes) and stop.txt
 // (why the run stopped). Write: batch-<n>-write / -fix-<r> / -review-<r>.answer.json and
-// batch-<n>.outcome (pass, or why the batch stopped). Mine and Harvest: <mode>.answer.json,
+// batch-<n>.outcome (pass, or why the batch stopped); after a nit round, batch-<n>-nits /
+// -nits-review.answer.json and batch-<n>-nits.outcome (fixed, all disputed, or dropped: why). Mine and Harvest: <mode>.answer.json,
 // <mode>-fix.answer.json after a fix round, and checks.txt (the script's checks).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,6 +21,8 @@ const [command, ...args] = process.argv.slice(2);
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const readLines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => l.trim()) : []);
 const list = (items) => items.map((i) => `- ${i}`).join('\n');
+// A GitHub task list: each item gets a box the person merging ticks once it's handled.
+const tasks = (items) => items.map((i) => `- [ ] ${i}`).join('\n');
 const quoted = (titles) => titles.map((t) => `"${t}"`).join(', ');
 
 function rowLine(row) {
@@ -46,6 +51,53 @@ function findingLine(f) {
   return `**${f.severity}**${unsure} \`${where}\`: ${f.summary}${scenario} Fix: ${f.fix}`;
 }
 
+/**
+ * How many tests the pull request adds, from the batches that passed review (the ones pushed):
+ * unique test titles, so a test claiming two rows, or changed again in a later batch, counts once.
+ * The description is rewritten after each batch, so the total grows as batches land.
+ */
+function testsWrittenLine(added) {
+  const passed = added.filter((b) => b.outcome === 'passed');
+  if (passed.length === 0) return '**Tests written:** none pushed yet.';
+  const claimed = (b) => (b.writer.rows ?? []).filter((r) => r.result !== 'set-aside');
+  const titles = (b) => new Set(claimed(b).flatMap((r) => r.tests ?? []));
+  const tests = new Set(passed.flatMap((b) => [...titles(b)]));
+  const rows = new Set(passed.flatMap((b) => claimed(b).map((r) => r.id)));
+  const perBatch = passed.map((b) => `batch ${b.n}: ${titles(b).size}`).join(', ');
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  return `**Tests written:** ${count(tests.size, 'test', 'tests')} in ${count(passed.length, 'batch', 'batches')} (${perBatch}), claiming ${count(rows.size, 'row', 'rows')}.`;
+}
+
+/** How a batch's nit round ended, for its heading in Added; nothing when it had none. */
+function nitNote(nits) {
+  if (!nits.outcome) return nits.writer ? '; nit round not finished' : '';
+  if (nits.outcome === 'fixed') return '; nits fixed and reviewed';
+  if (nits.outcome === 'all disputed') return '; nits disputed';
+  return '; nit fixes dropped';
+}
+
+/**
+ * The early-stop line, when the run didn't finish. It leads "To do by hand". A run still going
+ * (the description is updated after each batch) hasn't stopped, so it gets none.
+ */
+function stoppedEarly(stop) {
+  return stop && !/^Done/.test(stop) && stop !== 'still running' ? [`The run stopped early: ${stop}`] : [];
+}
+
+/**
+ * "Needs attention", split by what the person merging does with each item: fix or decide
+ * before merging, do by hand (what the agents couldn't), or just know. The first two are task
+ * lists, so each item can be ticked once it's handled; empty groups are left out.
+ */
+function attentionMarkdown(decide, todo, know) {
+  if (!decide.length && !todo.length && !know.length) return ['Nothing.', ''];
+  const out = [];
+  if (decide.length) out.push('#### Fix or decide before merging', '', tasks(decide), '');
+  if (todo.length) out.push('#### To do by hand', '', tasks(todo), '');
+  if (know.length) out.push('#### Good to know', '', list(know), '');
+  return out;
+}
+
 function findingsMarkdown(review) {
   const findings = review.findings ?? [];
   return findings.length ? findings.map((f, i) => `${i + 1}. ${findingLine(f)}`).join('\n') : '(none)';
@@ -59,8 +111,17 @@ function batchFiles(dir, n) {
   const reviews = files.filter((f) => !Number.isNaN(round(f, 'review'))).sort((a, b) => round(a, 'review') - round(b, 'review'));
   const first = `batch-${n}-write.answer.json`;
   const writer = fixes.at(-1) ?? (files.includes(first) ? first : undefined);
+  const answer = (name) => (files.includes(name) ? readJson(join(dir, name)) : undefined);
+  const nits = {
+    outcome: readLines(join(dir, `batch-${n}-nits.outcome`))[0],
+    writer: answer(`batch-${n}-nits.answer.json`),
+    review: answer(`batch-${n}-nits-review.answer.json`),
+  };
+  // After a nit round that kept its commits (or committed nothing), its answer describes the batch.
+  const nitsKept = nits.writer && (nits.outcome === 'fixed' || nits.outcome === 'all disputed');
   return {
-    writer: writer ? readJson(join(dir, writer)) : undefined,
+    writer: nitsKept ? nits.writer : writer ? readJson(join(dir, writer)) : undefined,
+    nits,
     writerAnswers: [first, ...fixes].filter((f) => files.includes(f)).map((f) => readJson(join(dir, f))),
     reviews: reviews.map((f) => readJson(join(dir, f))),
     outcome: readLines(join(dir, `batch-${n}.outcome`))[0] ?? 'not finished',
@@ -86,12 +147,14 @@ function body(dir) {
   if (info.rows && info.rows !== '-') out.push('', `Rows asked for: \`${info.rows}\``);
   if (info.notes) out.push('', `The requester's notes for this run are in \`${info.notes}\` on the machine that ran it.`);
 
-  out.push('', '### Added', '');
   const added = batches.filter((b) => b.writer);
+  out.push('', testsWrittenLine(added));
+
+  out.push('', '### Added', '');
   if (added.length === 0) out.push('Nothing yet.');
   for (const b of added) {
     const rounds = b.reviews.length;
-    out.push(`**Batch ${b.n}** (${b.outcome}; ${rounds} review round${rounds === 1 ? '' : 's'}): ${b.writer.summary}`, '');
+    out.push(`**Batch ${b.n}** (${b.outcome}; ${rounds} review round${rounds === 1 ? '' : 's'}${nitNote(b.nits)}): ${b.writer.summary}`, '');
     out.push(list((b.writer.rows ?? []).filter((r) => r.result !== 'set-aside').map(rowLine)) || '- No row claimed.');
     if (b.writer.added?.length) out.push('', list(b.writer.added.map((a) => `\`${a.file}\`: ${a.what}`)));
     out.push('');
@@ -105,23 +168,38 @@ function body(dir) {
   if (!bugs.length && !blocked.length) out.push('None.', '');
 
   out.push('### Needs attention', '');
-  const attention = [];
+  const decide = [];
+  const todo = stoppedEarly(stop);
+  const know = [];
   for (const b of added) {
     for (const r of (b.writer.rows ?? []).filter((x) => x.result === 'set-aside')) {
-      attention.push(`${r.id} was set aside, unclaimed: ${r.note ?? 'no reason given'}`);
+      decide.push(`${r.id} was set aside, unclaimed: ${r.note ?? 'no reason given'}`);
     }
     for (const d of b.writerAnswers.flatMap((a) => a.disputed ?? [])) {
-      attention.push(`Batch ${b.n}: the writer disputed "${d.finding}": ${d.why}`);
+      decide.push(`Batch ${b.n}: the writer disputed "${d.finding}": ${d.why}`);
     }
     const last = b.reviews.at(-1);
     if (last?.status === 'pass') {
-      for (const f of last.findings ?? []) attention.push(`Batch ${b.n}, left by the passing review: ${findingLine(f)}`);
+      const outcome = b.nits.outcome ?? '';
+      const handled = outcome === 'fixed' || outcome === 'all disputed';
+      const findings = (last.findings ?? []).filter((f) => !handled || f.severity !== 'nit');
+      for (const f of findings) decide.push(`Batch ${b.n}, left by the passing review: ${findingLine(f)}`);
+      if (handled) {
+        for (const d of b.nits.writer?.disputed ?? []) decide.push(`Batch ${b.n}: the writer disputed a nit, "${d.finding}": ${d.why}`);
+        for (const f of b.nits.review?.findings ?? []) decide.push(`Batch ${b.n}, left by the nit review: ${findingLine(f)}`);
+      }
+      if (outcome === 'fixed') know.push(`Batch ${b.n}: the writer fixed the passing review's nits, and a review of just those fixes passed.`);
+      if (outcome.startsWith('dropped')) {
+        know.push(`Batch ${b.n}: the nit fixes were dropped, so its nits are listed as the review left them. Why: ${outcome.replace(/^dropped: /, '')}`);
+      }
     }
-    for (const l of b.writer.leftovers ?? []) attention.push(`Batch ${b.n}: ${l}`);
+    for (const t of b.writer.todo ?? []) todo.push(`Batch ${b.n}: ${t}`);
+    for (const n of [...(b.writer.notes ?? []), ...(b.writer.leftovers ?? [])]) know.push(`Batch ${b.n}: ${n}`);
+    if (b.writer.data) know.push(`Batch ${b.n}, test data: ${b.writer.data}`);
   }
-  attention.push(...readLines(join(dir, 'attention.txt')));
-  if (stop && !/^Done/.test(stop)) attention.push(`The run stopped early: ${stop}`);
-  out.push(attention.length ? list(attention) : 'Nothing.', '');
+  todo.push(...readLines(join(dir, 'attention.txt')));
+  know.push(...readLines(join(dir, 'notes.txt')));
+  out.push(...attentionMarkdown(decide, todo, know));
 
   out.push('### Checks and cost', '');
   for (const b of added) {
@@ -187,16 +265,20 @@ function mineBody(dir, info) {
   out.push(a?.suspected?.length ? list(a.suspected.map((s) => `${s.row}: ${s.evidence}${s.seen ? ` Seen: ${s.seen}` : ''}`)) : 'None.', '');
 
   out.push('### Needs attention', '');
-  const attention = [
-    ...(a?.claimable ?? []).map((c) => `Already checks a new row, for the test writer to claim: ${c.test} (${c.rows.join(', ')})`),
-    ...(a?.gaps ?? []).map((g) => `Gap: ${g}`),
+  const decide = [
     ...(a?.questions ?? []).map((q) => `Question: ${q}`),
     ...(a?.warnings ?? []).map((w) => `Warning: ${w.warning}. ${w.why}`),
-    ...(a?.leftovers ?? []),
-    ...readLines(join(dir, 'attention.txt')),
   ];
-  if (!/^Done/.test(stop)) attention.push(`The run stopped early: ${stop}`);
-  out.push(attention.length ? list(attention) : 'Nothing.', '');
+  const todo = [...stoppedEarly(stop), ...(a?.todo ?? []), ...readLines(join(dir, 'attention.txt'))];
+  const know = [
+    ...(a?.claimable ?? []).map((c) => `Already checks a new row, for the test writer to claim: ${c.test} (${c.rows.join(', ')})`),
+    ...(a?.gaps ?? []).map((g) => `Gap: ${g}`),
+    ...(a?.notes ?? []),
+    ...(a?.leftovers ?? []),
+    ...(a?.data ? [`Probe data: ${a.data}`] : []),
+    ...readLines(join(dir, 'notes.txt')),
+  ];
+  out.push(...attentionMarkdown(decide, todo, know));
 
   out.push('### Checks and cost', '');
   const scriptChecks = readLines(join(dir, 'checks.txt'));
@@ -213,9 +295,15 @@ if (command === 'batch') {
 } else if (command === 'set-aside') {
   const rows = readJson(args[0]).rows ?? [];
   for (const r of rows.filter((x) => x.result === 'set-aside')) console.log(r.id);
+} else if (command === 'nits') {
+  const nits = (readJson(args[0]).findings ?? []).filter((f) => f.severity === 'nit');
+  if (nits.length) console.log(nits.map((f, i) => `${i + 1}. ${findingLine(f)}`).join('\n'));
+} else if (command === 'disputed') {
+  const disputed = readJson(args[0]).disputed ?? [];
+  console.log(disputed.length ? list(disputed.map((d) => `"${d.finding}": ${d.why}`)) : '(none)');
 } else if (command === 'body') {
   writeFileSync(args[1], body(args[0]));
 } else {
-  console.error('usage: report.mjs batch|findings|set-aside|body ...');
+  console.error('usage: report.mjs batch|findings|set-aside|nits|disputed|body ...');
   process.exit(2);
 }
