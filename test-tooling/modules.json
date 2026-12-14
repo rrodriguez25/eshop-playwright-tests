@@ -40,7 +40,7 @@
       "endpointPrefixes": ["/api/webhooks"]
     },
     {
-      "id": "assistant",
+      "id": "assistant-bot",
       "name": "Shopping assistant",
       "prefix": "AST",
       "screenSources": [],

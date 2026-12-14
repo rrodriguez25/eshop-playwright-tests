@@ -2,10 +2,10 @@
  * Finds every `claims()` call in the specs by parsing their source with the TypeScript compiler, so
  * the check and the report know which tests claim which rows without running anything.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { repoRelative } from '../paths';
+import { describeVariant, isFunction, specFiles, testVariant, titleText } from '../spec-ast';
 import { LAYERS, type Layer, type Problem } from '../types';
 
 export interface Claim {
@@ -33,60 +33,12 @@ export interface UnclaimedTest {
 }
 
 const LAYER_FOLDERS: Readonly<Record<Layer, string>> = { ui: 'tests/ui/', api: 'tests/api/' };
-const TEST_VARIANTS = new Set(['fail', 'skip', 'fixme', 'only']);
-const DESCRIBE_VARIANTS = new Set(['serial', 'parallel', 'only', 'skip', 'fixme']);
 
 /** The layer a spec's folder proves: `tests/ui` → `ui`, `tests/api` → `api`, anything else → null. */
 export function layerOfSpec(file: string): Layer | null {
   const normalised = file.replace(/\\/g, '/');
   return LAYERS.find((layer) => normalised.startsWith(LAYER_FOLDERS[layer])) ?? null;
 }
-
-function specFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return specFiles(full);
-    return entry.name.endsWith('.ts') ? [full] : [];
-  });
-}
-
-const isTestIdentifier = (node: ts.Node) => ts.isIdentifier(node) && node.text === 'test';
-
-/** `test(...)` → '', `test.fail(...)` → 'fail', and so on; null for anything that isn't a test call. */
-function testVariant(call: ts.CallExpression): string | null {
-  const callee = call.expression;
-  if (isTestIdentifier(callee)) return '';
-  if (ts.isPropertyAccessExpression(callee) && isTestIdentifier(callee.expression) && TEST_VARIANTS.has(callee.name.text)) {
-    return callee.name.text;
-  }
-  return null;
-}
-
-/** `test.describe(...)` → '', `test.describe.skip(...)` → 'skip', and so on; null for anything else. */
-function describeVariant(call: ts.CallExpression): string | null {
-  let callee = call.expression;
-  let variant = '';
-  if (ts.isPropertyAccessExpression(callee) && DESCRIBE_VARIANTS.has(callee.name.text)) {
-    variant = callee.name.text;
-    callee = callee.expression;
-  }
-  const isDescribe = ts.isPropertyAccessExpression(callee) && isTestIdentifier(callee.expression) && callee.name.text === 'describe';
-  return isDescribe ? variant : null;
-}
-
-/**
- * A title argument's text: a string's value, a template's source between the backticks, or the
- * source of any other expression (a variable's name), so a claim's test can still be named.
- */
-function titleText(node: ts.Node | undefined, source: ts.SourceFile): string | null {
-  if (!node) return null;
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
-  if (ts.isTemplateExpression(node)) return node.getText(source).slice(1, -1);
-  return node.getText(source);
-}
-
-const isFunction = (node: ts.Node | undefined): node is ts.ArrowFunction | ts.FunctionExpression =>
-  node !== undefined && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
 
 /** What a test inherits from the describes around it. */
 interface Context {

@@ -256,8 +256,8 @@ nit_round() {
     log "Batch $n: the writer disputed every nit"
     return 0
   fi
-  if ! { pnpm -s typecheck && pnpm -s check:scenarios; } > "$RUN_DIR/batch-$n-nits.checks.log" 2>&1; then
-    drop_nit_fixes "$n" "$before" "typecheck or check:scenarios failed after them (batch-$n-nits.checks.log)"
+  if ! { pnpm -s typecheck && pnpm -s check:scenarios && pnpm -s check:tags; } > "$RUN_DIR/batch-$n-nits.checks.log" 2>&1; then
+    drop_nit_fixes "$n" "$before" "typecheck, check:scenarios or check:tags failed after them (batch-$n-nits.checks.log)"
     return 0
   fi
 
@@ -359,6 +359,12 @@ check_mined() {
   else
     echo "\`pnpm check:scenarios\`: failed" >> "$RUN_DIR/checks.txt"
     { echo '`pnpm check:scenarios` failed:'; echo '```'; echo "$out" | head -n 60; echo '```'; echo; } >> "$problems"
+  fi
+  if out=$(pnpm -s check:tags 2>&1); then
+    echo "\`pnpm check:tags\`: $(echo "$out" | tail -n 1)" >> "$RUN_DIR/checks.txt"
+  else
+    echo "\`pnpm check:tags\`: failed" >> "$RUN_DIR/checks.txt"
+    { echo '`pnpm check:tags` failed:'; echo '```'; echo "$out" | head -n 60; echo '```'; echo; } >> "$problems"
   fi
   if [[ $MODE == harvest ]]; then
     if out=$(pnpm -s typecheck 2>&1); then

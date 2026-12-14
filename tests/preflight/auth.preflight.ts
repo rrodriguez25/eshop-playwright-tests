@@ -3,7 +3,7 @@ import { staticCredentials, staticUserKeys } from '../../helpers/setup/static-us
 
 // Runs before the UI tests, once per run and without retries: a wrong password then costs each
 // static user one failed attempt, far from Identity's lockout after five.
-test.describe('Static users', () => {
+test.describe('Static users', { tag: '@suite' }, () => {
   for (const key of staticUserKeys) {
     test(`Static users - ${key} logs in with USER_PASSWORD`, async ({ identity }) => {
       await expect(

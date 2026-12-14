@@ -9,7 +9,7 @@ function signal(): { promise: Promise<void>; resolve: () => void } {
   return { promise, resolve };
 }
 
-test.describe('Database locking', () => {
+test.describe('Database locking', { tag: '@suite' }, () => {
   test('Database - A write waiting on a locked row fails with a lock timeout', async ({ db }) => {
     const user = await createTestUser(db.identity);
     try {

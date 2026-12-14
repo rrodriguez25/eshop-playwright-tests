@@ -16,7 +16,7 @@
     "test:preflight": "playwright test --project=preflight",
     "bugs:sync": "tsx scripts/sync-bugs.ts",
     "bugs:add": "tsx scripts/add-bug.ts",
-    "test:contract": "playwright test --project=api --grep @contract",
+    "test:contract": "playwright test --project=api --grep @api-contract",
     "test:headed": "playwright test --project=chromium --headed",
     "typecheck": "tsc --noEmit",
     "report": "playwright show-report",
@@ -24,6 +24,7 @@
     "test:tooling": "node --import tsx --test \"test-tooling/**/*.toolingtest.ts\"",
     "test:loop": "node --test \"loop/**/*.test.mjs\"",
     "check:scenarios": "tsx scripts/check-scenarios.ts",
+    "check:tags": "tsx scripts/check-tags.ts",
     "scenarios:report": "tsx scripts/scenarios-report.ts",
     "inventory:generate": "tsx scripts/generate-inventory.ts"
   },

@@ -29,7 +29,7 @@ tests/  ──►  helpers/  ──►  pages/   api/   auth/   db/  ──►  
 | `data/` | Static test data as JSON, such as `users.json`, and `bugs.json`: every known eShop bug, open or fixed, kept here so it's easy to find. No secrets. | Nothing |
 | `fixtures/test.ts` | The `test`, `expect`, `claims` and `knownBug` every spec imports. Only what needs setup, teardown or per-test or per-worker state is a fixture; a plain lookup is a helper function. | Everything above |
 | `config/env.ts` | Every environment variable the suite reads. | `process.env` |
-| `test-tooling/` | The scenario catalog (`scenarios/`, `inventory/`: modules, inventories, catalogs, `claims()`, the code behind `check:scenarios` and `scenarios:report`; see [`scenario-catalog.md`](scenario-catalog.md)) and the code for known eShop bugs (`bugs/`: `knownBug()`, the known-bugs reporter, the code behind `bugs:add` and `bugs:sync`; the list itself is `data/bugs.json`). Never imported by page objects, services or helpers. | `config/paths.ts`, `data/bugs.json`, Node built-ins, `typescript`, `ajv`, `@playwright/test` |
+| `test-tooling/` | The scenario catalog (`scenarios/`, `inventory/`: modules, inventories, catalogs, `claims()`, the code behind `check:scenarios` and `scenarios:report`; see [`scenario-catalog.md`](scenario-catalog.md)) and the code for known eShop bugs (`bugs/`: `knownBug()`, the known-bugs reporter, the code behind `bugs:add` and `bugs:sync`; the list itself is `data/bugs.json`), and the tag registry (`tags/`: `tags.json` and the code behind `check:tags`). Never imported by page objects, services or helpers. | `config/paths.ts`, `data/bugs.json`, Node built-ins, `typescript`, `ajv`, `@playwright/test` |
 
 - Specs contain no raw selectors, URLs, SQL or `process.env`.
 - Only `helpers/db` contains SQL or eShop table and column names. Why: they are eShop's internal
@@ -43,8 +43,10 @@ tests/  ──►  helpers/  ──►  pages/   api/   auth/   db/  ──►  
 
 ### Before the suite
 
-- `tests/preflight` holds checks that must pass before any UI test runs, such as every static user
-  logging in. It runs in the `preflight` project, which `chromium` depends on, with no retries.
+- `tests/preflight` holds checks that must pass before any UI or API test runs: every static user
+  logs in, and every eShop database answers. It runs in the `preflight` project, which `chromium`
+  and `api` depend on, with no retries. Playwright runs a dependency in full even when a run is
+  filtered by tag or by changed files, so scoped runs are gated too.
   Why: a check that retries a wrong password counts toward Identity's lockout.
 - A preflight check verifies a precondition and fails with what to fix. It never changes eShop.
 
@@ -361,8 +363,16 @@ export class CheckoutPage extends BasePage {
 - Use `beforeEach` for navigation or setup shared by every test in a `describe`. Data a test
   needs comes from fixtures, not hooks.
 - Comments only for logic that isn't obvious from the names.
-- Tags go on the `describe` (`{ tag: '@smoke' }`), not in the title. `@smoke` marks the fast checks
-  that prove the system is up.
+- Tags go only on the `test.describe`: never on a test, in `claims()` or in the title, and every
+  test sits inside its feature's describe. Every test has exactly one **area tag**: its module
+  (`@<module id>` from `test-tooling/modules.json`) or `@suite` (tests of the suite's own machinery
+  and environment, not of eShop). It may add any **cross tags** from `test-tooling/tags/tags.json`:
+  `@smoke` (the fast checks that prove the system is up) and `@api-contract` (API responses against
+  eShop's OpenAPI documents). A test that claims rows has their module as its area tag. Example:
+  `test.describe('Catalog API contract', { tag: ['@catalog', '@api-contract'] }, …)`. A new tag is
+  registered in `tags.json` and gets its Scoped tests checkbox, or `pnpm check:tags` fails. Why:
+  `--grep` and the coming report group by these tags, so a test with none, or a typo, silently
+  drops out of every scoped run.
 - A test in `tests/ui` or `tests/api` names the scenario-catalog rows it checks with `claims()` in
   its details argument: `test('Catalog - Item list filters by name prefix', claims('CAT-READ-FILTER-NAME-PREFIX', 'api'), ...)`.
   It is the one per-test tag. Claim only what the assertions check. A test written from
@@ -414,6 +424,7 @@ export class CheckoutPage extends BasePage {
 | Helper | `helpers/<layer>/<area>.ts` | `helpers/db/catalog.ts` |
 | Fixture | Registered in `fixtures/test.ts`, built with a factory from `fixtures/factory.ts` when one fits, named by its kind (below) | `homePage: pageFixture(HomePage)` |
 | Doc | `docs/<topic>.md` | `docs/playwright-conventions.md` |
+| Tag registry | `test-tooling/tags/tags.json` for `@suite` and the cross tags; module tags come from `test-tooling/modules.json` | `@suite`, `@smoke`, `@api-contract` |
 | Scenario catalog | `test-tooling/scenarios/<module>.scenarios.json`, `<module>` an id in `test-tooling/modules.json` | `test-tooling/scenarios/catalog.scenarios.json` |
 | Scenario row id | `<PREFIX>-<GROUP>-<SLUG>`, permanent | `CAT-READ-FILTER-NAME-PREFIX` |
 | Tooling code | `test-tooling/<area>/<name>.ts` by feature (`scenarios/`, `inventory/`); shared files at `test-tooling/` root | `test-tooling/scenarios/scan.ts` |
@@ -461,8 +472,10 @@ export class CheckoutPage extends BasePage {
 ## 11. Configuration
 
 - Every environment variable is read in `config/env.ts`, nowhere else.
-- Settings only some projects need (such as the database) are read lazily. Why: UI and API runs
-  must work without database credentials.
+- Settings only some commands need (such as the database) are read lazily. Why: the tooling and
+  checks that need no eShop (`typecheck`, `check:scenarios`, `check:tags`, `test:tooling`) must run
+  without `.env`. UI and API runs do need the database settings: preflight checks every eShop
+  database before them.
 - No URLs, ports, usernames or passwords outside `config/` and `.env`.
 - New variables go in `.env.example` with a placeholder and where to find the value; real values
   stay in `.env`, which is never committed.
@@ -472,6 +485,7 @@ export class CheckoutPage extends BasePage {
 ```powershell
 pnpm typecheck
 pnpm check:scenarios              # catalogs and claims
+pnpm check:tags                   # every test's tags and the Scoped tests checkboxes
 pnpm test:tooling                 # when test-tooling/ changed
 pnpm exec playwright test <spec> --repeat-each=2   # each new or changed spec, headless
 ```
@@ -481,6 +495,6 @@ whole project (`pnpm test:<layer>`), even when a shared fixture, helper or page 
 CI does the rest: the Scoped tests workflow runs on every pull request that changes test code,
 with the specs it changed and every spec that imports a file it changed (`--only-changed`), so a
 change to shared code runs the whole suite. It passes before the pull request merges. The
-Regression workflow runs the whole suite, by hand. Why: a local full run is slow and loads the
+Regression workflow runs the whole suite, daily on `main` and by hand. Why: a local full run is slow and loads the
 one shared eShop enough that tests in other modules fail and pass on a rerun (seen in the first
 real loop Write run); CI runs each shard against its own eShop.

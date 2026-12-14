@@ -10,17 +10,52 @@ name: Scoped tests
 
 on:
   workflow_dispatch:
-    # One checkbox per tag the specs use; the ticked ones are combined with |. A new tag gets a
-    # checkbox here and a line in plan-scoped-tests.sh.
+    # One checkbox per registered tag (test-tooling/tags/tags.json and the modules); the ticked ones
+    # are combined with |. pnpm check:tags fails until the checkboxes match the registry.
     inputs:
+      # Tests of the Catalog module.
+      catalog:
+        description: '@catalog'
+        type: boolean
+        default: false
+      # Tests of the Basket module.
+      basket:
+        description: '@basket'
+        type: boolean
+        default: false
+      # Tests of the Ordering module.
+      ordering:
+        description: '@ordering'
+        type: boolean
+        default: false
+      # Tests of the Identity module.
+      identity:
+        description: '@identity'
+        type: boolean
+        default: false
+      # Tests of the Webhooks (partner notifications) module.
+      webhooks:
+        description: '@webhooks'
+        type: boolean
+        default: false
+      # Tests of the Shopping assistant module.
+      assistant-bot:
+        description: '@assistant-bot'
+        type: boolean
+        default: false
+      # Tests of the suite's own machinery and environment, not of eShop.
+      suite:
+        description: '@suite'
+        type: boolean
+        default: false
       # The fast checks that prove the system is up.
       smoke:
         description: '@smoke'
         type: boolean
         default: true
       # API responses against eShop's OpenAPI documents.
-      contract:
-        description: '@contract'
+      api-contract:
+        description: '@api-contract'
         type: boolean
         default: false
       other:
@@ -79,8 +114,7 @@ jobs:
         id: plan
         env:
           EVENT: ${{ github.event_name }}
-          TAG_SMOKE: ${{ inputs.smoke }}
-          TAG_CONTRACT: ${{ inputs.contract }}
+          TAG_INPUTS: ${{ toJSON(inputs) }}
           OTHER: ${{ inputs.other }}
           BASE_REF: ${{ github.base_ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

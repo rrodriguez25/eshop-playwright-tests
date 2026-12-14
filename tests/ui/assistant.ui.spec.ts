@@ -6,7 +6,7 @@ import { Chatbot } from '../../pages/components/chatbot';
 // The assistant shows on every page, so each test uses whichever page fits it. eShop runs with no
 // AI provider configured, so the panel shows its missing-configuration notice.
 // Opening and closing work the same on every page, and don't depend on the notice; these use the catalog.
-test.describe('Assistant opening and closing', () => {
+test.describe('Assistant opening and closing', { tag: '@assistant-bot' }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.goto();
     await homePage.chatbot.waitUntilLoaded();
@@ -66,7 +66,7 @@ test.describe('Assistant opening and closing', () => {
 });
 
 // The layout every page uses renders the button, so one page per kind of visitor stands for the rest.
-test.describe('Assistant button for an anonymous visitor', () => {
+test.describe('Assistant button for an anonymous visitor', { tag: '@assistant-bot' }, () => {
   test('Assistant - Ask the assistant shows on an item page to an anonymous visitor', claims('AST-UI-BUTTON-EVERY-PAGE', 'ui'), async ({ itemPage, catalogApi }) => {
     const item = await findSeededCatalogItem(catalogApi);
 
@@ -77,7 +77,7 @@ test.describe('Assistant button for an anonymous visitor', () => {
   });
 });
 
-test.describe('Assistant for a logged-in user', () => {
+test.describe('Assistant for a logged-in user', { tag: '@assistant-bot' }, () => {
   // Viewing the cart and the assistant changes nothing alice owns, so the shared static user is safe.
   test.use({ user: 'alice' });
 
@@ -98,7 +98,7 @@ test.describe('Assistant for a logged-in user', () => {
 });
 
 // eShop runs with no AI provider configured; these tests check what the assistant does then.
-test.describe('Assistant with no AI provider', () => {
+test.describe('Assistant with no AI provider', { tag: '@assistant-bot' }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.goto();
     await homePage.chatbot.open();
@@ -126,7 +126,7 @@ test.describe('Assistant with no AI provider', () => {
   });
 });
 
-test.describe('Assistant while moving between pages', () => {
+test.describe('Assistant while moving between pages', { tag: '@assistant-bot' }, () => {
   test('Assistant - Stays open when a new page loads in the same tab', claims('AST-UI-OPEN-ACROSS-PAGES', 'ui'), async ({ homePage, itemPage, catalogApi }) => {
     const item = await findSeededCatalogItem(catalogApi);
     await homePage.goto();
@@ -156,7 +156,7 @@ test.describe('Assistant while moving between pages', () => {
 });
 
 // The suite's 1920x1080 window is wide enough for the full wide view (Chatbot.PANEL_WIDTHS).
-test.describe('Assistant wide view', () => {
+test.describe('Assistant wide view', { tag: '@assistant-bot' }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.goto();
     await homePage.chatbot.open();
@@ -224,7 +224,7 @@ test.describe('Assistant wide view', () => {
 
 // A common laptop window: the wide view's preset height and bottom offset (ShowChatbotButton.razor.css)
 // leave less room above it than in the suite's 1080px-tall window.
-test.describe('Assistant wide view in a 720px-tall window', () => {
+test.describe('Assistant wide view in a 720px-tall window', { tag: '@assistant-bot' }, () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
   test('Assistant - Wide view keeps its header controls inside a 720px-tall window and clickable', claims('AST-UI-WIDE-FITS-WINDOW', 'ui'), async ({ homePage }) => {
@@ -243,7 +243,7 @@ test.describe('Assistant wide view in a 720px-tall window', () => {
 });
 
 // 768px is the widest window eShop lays the assistant out as a sheet in (Chatbot.razor.css).
-test.describe('Assistant in a 768px-wide window', () => {
+test.describe('Assistant in a 768px-wide window', { tag: '@assistant-bot' }, () => {
   test.use({ viewport: { width: 768, height: 1024 } });
 
   test('Assistant - Offers no wide view in a 768px-wide window', claims('AST-UI-WIDE-NOT-ON-NARROW', 'ui'), async ({ homePage }) => {
@@ -255,7 +255,7 @@ test.describe('Assistant in a 768px-wide window', () => {
   });
 });
 
-test.describe('Assistant in a 769px-wide window', () => {
+test.describe('Assistant in a 769px-wide window', { tag: '@assistant-bot' }, () => {
   test.use({ viewport: { width: 769, height: 1024 } });
 
   test('Assistant - Offers wide view in a window just wider than 768px', claims('AST-UI-WIDE-NOT-ON-NARROW', 'ui'), async ({ homePage }) => {
@@ -269,7 +269,7 @@ test.describe('Assistant in a 769px-wide window', () => {
 
 // Dragging works in the suite's 1920x1080 window, wider than the 768px where eShop turns it off.
 // The panel opens anchored to the bottom-right corner, so these distances keep it in the window.
-test.describe('Assistant dragging', () => {
+test.describe('Assistant dragging', { tag: '@assistant-bot' }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.goto();
     await homePage.chatbot.open();
@@ -309,7 +309,7 @@ test.describe('Assistant dragging', () => {
 
 // The panel opens anchored to the bottom-right corner, so these tests grow it up and to the left,
 // where the suite's 1920x1080 window has room.
-test.describe('Assistant resizing', () => {
+test.describe('Assistant resizing', { tag: '@assistant-bot' }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.goto();
     await homePage.chatbot.open();
@@ -348,7 +348,7 @@ test.describe('Assistant resizing', () => {
   });
 });
 
-test.describe('Assistant position and size after a reload', () => {
+test.describe('Assistant position and size after a reload', { tag: '@assistant-bot' }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.goto();
     await homePage.chatbot.open();
@@ -377,7 +377,7 @@ test.describe('Assistant position and size after a reload', () => {
   });
 });
 
-test.describe('Links that ask for the assistant', () => {
+test.describe('Links that ask for the assistant', { tag: '@assistant-bot' }, () => {
   test('Assistant - A link asking for the assistant opens the page with it open', claims('AST-ROUTE-LINK-OPENS', 'ui'), async ({ homePage }) => {
     await homePage.gotoWithQuery(Chatbot.DEEP_LINK_QUERY);
     await homePage.verifyPageIsOpen();

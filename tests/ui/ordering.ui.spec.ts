@@ -15,7 +15,7 @@ function dateNumbers(text: string): number[] {
   return (text.match(/\d+/g) ?? []).slice(0, 3).map(Number).sort((a, b) => a - b);
 }
 
-test.describe('Orders page', () => {
+test.describe('Orders page', { tag: '@ordering' }, () => {
   // A user of its own, so the order list starts empty.
   test.use({ user: 'new' });
 
@@ -36,7 +36,7 @@ test.describe('Orders page', () => {
   });
 });
 
-test.describe('User menu', () => {
+test.describe('User menu', { tag: '@ordering' }, () => {
   // Opening the orders page only reads, so a static user will do.
   test.use({ user: 'alice' });
 
@@ -51,7 +51,7 @@ test.describe('User menu', () => {
   });
 });
 
-test.describe('Ordering pages, logged out', () => {
+test.describe('Ordering pages, logged out', { tag: '@ordering' }, () => {
   test('Ordering - Checkout page sends a logged-out visitor to the login page', claims('ORD-AUTHZ-CHECKOUT-LOGIN', 'ui'), async ({ checkoutPage, loginPage }) => {
     await checkoutPage.goto();
 
@@ -65,7 +65,7 @@ test.describe('Ordering pages, logged out', () => {
   });
 });
 
-test.describe('Checkout form', () => {
+test.describe('Checkout form', { tag: '@ordering' }, () => {
   // A user of its own, so the bag holds only what the test adds.
   test.use({ user: 'new' });
 
@@ -119,7 +119,7 @@ test.describe('Checkout form', () => {
   });
 });
 
-test.describe('Placing an order', () => {
+test.describe('Placing an order', { tag: '@ordering' }, () => {
   // A user of its own, so the order placed is the user's only one.
   test.use({ user: 'new' });
 
@@ -195,7 +195,7 @@ test.describe('Placing an order', () => {
   });
 });
 
-test.describe('Orders page with orders', () => {
+test.describe('Orders page with orders', { tag: '@ordering' }, () => {
   // A user of its own, so the orders seeded are the user's only ones.
   test.use({ user: 'new' });
 
@@ -276,7 +276,7 @@ test.describe('Orders page with orders', () => {
   });
 });
 
-test.describe('Order status over time', () => {
+test.describe('Order status over time', { tag: '@ordering' }, () => {
   // A user of its own, so the orders seeded are the user's only ones.
   test.use({ user: 'new' });
   // eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
@@ -341,7 +341,7 @@ test.describe('Order status over time', () => {
   });
 });
 
-test.describe('Checkout form, prefilled', () => {
+test.describe('Checkout form, prefilled', { tag: '@ordering' }, () => {
   // Every test user gets the same default address, so this user gets one of its own: a value the
   // form could only have taken from this user's profile.
   const PROFILE: Address = { street: '742 Evergreen Terrace', city: 'Springfield', state: 'OR', zipCode: '97403', country: 'United States' };

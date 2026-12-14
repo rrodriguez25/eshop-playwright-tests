@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Decides what a Scoped tests run runs (.github/workflows/scoped-tests.yml) and writes grep,
 # only_changed, shards, label and count to GITHUB_OUTPUT:
-# - started by hand: --grep with the ticked tags (TAG_SMOKE, TAG_CONTRACT: true or false) and the
-#   OTHER pattern, joined with |; nothing selected fails the run;
+# - started by hand: --grep with the ticked tags (each checkbox in TAG_INPUTS is a tag: input x-y is
+#   @x-y) and the OTHER pattern, joined with |; nothing selected fails the run;
 # - a pull request: --only-changed against its base branch (the specs it changed and every spec
 #   that imports a file it changed); a pull request that changes the CI workflows or their scripts
 #   changes no test code, so it runs @smoke in 2 shards instead, to exercise the whole pipeline.
 # It lists the selection to count it: no test skips eShop entirely, and up to MAX_ONE_SHARD tests
 # run in one shard (a second shard costs its own eShop start, about 2.5 minutes).
-# Reads EVENT, TAG_SMOKE, TAG_CONTRACT, OTHER, BASE_REF and PR_NUMBER. Needs the base branch's history (fetch-depth: 0).
+# Reads EVENT, TAG_INPUTS (the workflow's inputs as JSON), OTHER, BASE_REF and PR_NUMBER. Needs the base branch's history (fetch-depth: 0).
 set -euo pipefail
 
 MAX_ONE_SHARD=${MAX_ONE_SHARD:-60}
@@ -27,10 +27,12 @@ if [[ $EVENT == pull_request ]]; then
   fi
 else
   label="tags"
-  # One line per checkbox in scoped-tests.yml; the ticked tags and OTHER are joined with |.
-  selected=()
-  if [[ ${TAG_SMOKE:-false} == true ]]; then selected+=("@smoke"); fi
-  if [[ ${TAG_CONTRACT:-false} == true ]]; then selected+=("@contract"); fi
+  # Every ticked checkbox in scoped-tests.yml is a tag: input x-y → @x-y. `other` is the free-text
+  # pattern. The ticked tags and OTHER are joined with |.
+  mapfile -t selected < <(node -e '
+    const inputs = JSON.parse(process.argv[1]) ?? {};
+    for (const [key, value] of Object.entries(inputs)) if (key !== "other" && value === true) console.log(`@${key}`);
+  ' "${TAG_INPUTS:-null}")
   if [[ -n ${OTHER:-} ]]; then selected+=("$OTHER"); fi
   if (( ${#selected[@]} == 0 )); then
     echo "::error::No tag ticked and no pattern given: tick at least one tag, or fill in other."

@@ -1,6 +1,6 @@
 import { claims, expect, test } from '../../fixtures/test';
 
-test.describe('Home page', { tag: '@smoke' }, () => {
+test.describe('Home page', { tag: ['@catalog', '@smoke'] }, () => {
   test('Catalog - Home page loads', claims('CAT-UI-HOME-OPENS', 'ui'), async ({ homePage }) => {
     const response = await homePage.goto();
 
@@ -9,7 +9,7 @@ test.describe('Home page', { tag: '@smoke' }, () => {
   });
 });
 
-test.describe('Item page', { tag: '@smoke' }, () => {
+test.describe('Item page', { tag: ['@catalog', '@smoke'] }, () => {
   test('Catalog - Item page loads for an existing item', claims('CAT-UI-ITEM-OPENS', 'ui'), async ({ itemPage, testData }) => {
     const item = await testData.catalogItems.create();
 
@@ -20,7 +20,7 @@ test.describe('Item page', { tag: '@smoke' }, () => {
   });
 });
 
-test.describe('Cart page', { tag: '@smoke' }, () => {
+test.describe('Cart page', { tag: ['@basket', '@smoke'] }, () => {
   // Opening the cart only reads alice's basket, so the shared static user is safe here.
   test.use({ user: 'alice' });
 

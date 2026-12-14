@@ -32,7 +32,7 @@ function expectRefused(status: number): void {
 /** Two lines whose total (27.00) no single line can make. */
 const TWO_LINES = [{ price: 12.5, quantity: 1 }, { price: 7.25, quantity: 2 }];
 
-test.describe('Ordering API, no token', () => {
+test.describe('Ordering API, no token', { tag: '@ordering' }, () => {
   // A body eShop never reads: the token is checked first.
   const anyOrder = orderRequest(
     { id: randomUUID(), username: 'no-one', street: '1 Main St', city: 'Springfield', state: 'OR', zipCode: '97403', country: 'United States' },
@@ -68,7 +68,7 @@ test.describe('Ordering API, no token', () => {
   });
 });
 
-test.describe('Ordering API, reads', () => {
+test.describe('Ordering API, reads', { tag: '@ordering' }, () => {
   // Reading card types and a missing order changes nothing, so a static user will do.
   test.use({ user: 'alice' });
 
@@ -96,7 +96,7 @@ test.describe('Ordering API, reads', () => {
   });
 });
 
-test.describe('Ordering API, a buyer of its own', () => {
+test.describe('Ordering API, a buyer of its own', { tag: '@ordering' }, () => {
   test('Ordering - GET /api/orders is empty for a user with no orders', claims('ORD-READ-LIST-EMPTY', 'api'), async ({ orderingApi, testData }) => {
     const buyer = await testData.users.create();
 
@@ -141,7 +141,7 @@ test.describe('Ordering API, a buyer of its own', () => {
   });
 });
 
-test.describe('Ordering API, one order', () => {
+test.describe('Ordering API, one order', { tag: '@ordering' }, () => {
   // Every test reads its order within eShop's one-minute grace period, before it moves on by itself.
 
   test('Ordering - POST /api/orders creates an order that starts Submitted', claims('ORD-WRITE-PLACE-ORDER-SUBMITTED', 'api'), async ({ orderingApi, testData }) => {
@@ -289,7 +289,7 @@ test.describe('Ordering API, one order', () => {
   });
 });
 
-test.describe("Ordering API, another buyer's order", () => {
+test.describe("Ordering API, another buyer's order", { tag: '@ordering' }, () => {
   // Every test reads its order within eShop's one-minute grace period, before it moves on by itself.
 
   test("Ordering - GET /api/orders/{orderId} refuses another buyer's order", claims('ORD-AUTHZ-DETAIL-OWN', 'api'), async ({ orderingApi, testData }) => {
@@ -337,7 +337,7 @@ test.describe("Ordering API, another buyer's order", () => {
   });
 });
 
-test.describe('Ordering API, orders eShop moves on', () => {
+test.describe('Ordering API, orders eShop moves on', { tag: '@ordering' }, () => {
   // eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
   // then 10 s per stock and payment step on Ordering's one event queue, shared by every order in
   // the pipeline. Two describes let orders run: this one (9 steps: four paid at 2 each, one
@@ -475,7 +475,7 @@ async function postInvalidOrder(
   return { status, orders: await asBuyer.getOrders() };
 }
 
-test.describe('Ordering API, invalid orders', () => {
+test.describe('Ordering API, invalid orders', { tag: '@ordering' }, () => {
   for (const { what, change } of INVALID.noItems) {
     test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-NO-ITEMS', 'api'), async ({ orderingApi, testData }) => {
       const { status, orders } = await postInvalidOrder({ orderingApi, testData }, change);

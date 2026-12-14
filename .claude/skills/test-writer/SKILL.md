@@ -121,7 +121,8 @@ written like any other row.
    A row that isn't eShop's fault but can't be tested (a layer the suite can't reach) is left
    unclaimed and reported.
 
-9. **Check coverage.** `pnpm typecheck`, `pnpm check:scenarios` (0 errors) and
+9. **Check coverage.** `pnpm typecheck`, `pnpm check:scenarios` (0 errors), `pnpm check:tags`
+   (0 errors: each describe carries its area tag, conventions §9) and
    `pnpm scenarios:report <module>`: each row given is covered or blocked by a known bug.
 
 10. **Stay in scope.** Change what these rows need: their spec, and the page objects, fixtures and
