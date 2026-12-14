@@ -23,14 +23,16 @@ export default defineConfig({
     {
       name: 'api',
       testDir: './tests/api',
+      dependencies: ['preflight'],
     },
     {
       name: 'db',
       testDir: './tests/db',
     },
     {
-      // Checks run before the suite. No retries: each retry of a wrong password counts toward
-      // Identity's lockout of a static user.
+      // Checks run before the UI and API tests: every static user logs in, every eShop database
+      // answers. No retries: each retry of a wrong password counts toward Identity's lockout of a
+      // static user.
       name: 'preflight',
       testDir: './tests/preflight',
       testMatch: /.*\.preflight\.ts/,
