@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Decides what a Scoped tests run runs (.github/workflows/scoped-tests.yml) and writes grep,
 # only_changed, shards, label and count to GITHUB_OUTPUT:
-# - started by hand: --grep with TAGS (default @smoke);
+# - started by hand: --grep with the ticked tags (TAG_SMOKE, TAG_CONTRACT: true or false) and the
+#   OTHER pattern, joined with |; nothing selected fails the run;
 # - a pull request: --only-changed against its base branch (the specs it changed and every spec
 #   that imports a file it changed); a pull request that changes the CI workflows or their scripts
 #   changes no test code, so it runs @smoke in 2 shards instead, to exercise the whole pipeline.
 # It lists the selection to count it: no test skips eShop entirely, and up to MAX_ONE_SHARD tests
 # run in one shard (a second shard costs its own eShop start, about 2.5 minutes).
-# Reads EVENT, TAGS, BASE_REF and PR_NUMBER. Needs the base branch's history (fetch-depth: 0).
+# Reads EVENT, TAG_SMOKE, TAG_CONTRACT, OTHER, BASE_REF and PR_NUMBER. Needs the base branch's history (fetch-depth: 0).
 set -euo pipefail
 
 MAX_ONE_SHARD=${MAX_ONE_SHARD:-60}
@@ -26,7 +27,16 @@ if [[ $EVENT == pull_request ]]; then
   fi
 else
   label="tags"
-  grep="${TAGS:-@smoke}"
+  # One line per checkbox in scoped-tests.yml; the ticked tags and OTHER are joined with |.
+  selected=()
+  if [[ ${TAG_SMOKE:-false} == true ]]; then selected+=("@smoke"); fi
+  if [[ ${TAG_CONTRACT:-false} == true ]]; then selected+=("@contract"); fi
+  if [[ -n ${OTHER:-} ]]; then selected+=("$OTHER"); fi
+  if (( ${#selected[@]} == 0 )); then
+    echo "::error::No tag ticked and no pattern given: tick at least one tag, or fill in other."
+    exit 1
+  fi
+  grep=$(IFS='|'; echo "${selected[*]}")
 fi
 
 args=(--list)
