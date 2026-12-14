@@ -145,7 +145,7 @@ pnpm test:loop                 # the loop scripts' own tests
   full runs only.
 - **Scoped tests** (`.github/workflows/scoped-tests.yml`): part of the suite.
   - By hand from the Actions tab: tick the tags to run, one checkbox per registered tag: each
-    module (`catalog`, `basket`, `ordering`, `identity`, `webhooks`, `assistant`), `suite`,
+    module (`catalog`, `basket`, `ordering`, `identity`, `webhooks`, `assistant-bot`), `suite`,
     `smoke` (ticked by default) and `api-contract`. Optionally type another tag or pattern in
     `other`, such as a catalog row's id. The selection is joined into one `--grep`; nothing selected fails the run.
   - On every pull request that changes test code: the specs it changed and every spec that imports

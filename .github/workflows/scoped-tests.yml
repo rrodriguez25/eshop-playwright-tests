@@ -39,8 +39,8 @@ on:
         type: boolean
         default: false
       # Tests of the Shopping assistant module.
-      assistant:
-        description: '@assistant'
+      assistant-bot:
+        description: '@assistant-bot'
         type: boolean
         default: false
       # Tests of the suite's own machinery and environment, not of eShop.

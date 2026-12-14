@@ -1,6 +1,6 @@
 {
   "$schema": "./scenario.schema.json",
-  "module": "assistant",
+  "module": "assistant-bot",
   "prefix": "AST",
   "scenarios": [
     {
