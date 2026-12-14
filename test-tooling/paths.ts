@@ -27,6 +27,10 @@ export const BUGS_DIR = path.join(TOOLING_DIR, 'bugs');
 export const BUGS_FILE = path.join(REPO_ROOT, 'data', 'bugs.json');
 /** Known-bug outcomes of the last run, written by the known-bugs reporter and read by `pnpm bugs:sync`. */
 export const KNOWN_BUGS_REPORT = path.join(REPO_ROOT, 'test-results', 'known-bugs.json');
+/** Every test's final result in a run, written by the run-results reporter (test-tooling/report). */
+export const RUN_RESULTS_FILE = path.join(REPO_ROOT, 'test-results', 'run-results.json');
+/** Screenshots and traces of the run's failures, copied there by the same reporter. */
+export const EVIDENCE_DIR = path.join(REPO_ROOT, 'test-results', 'evidence');
 
 export const TESTS_DIR = path.join(REPO_ROOT, 'tests');
 
