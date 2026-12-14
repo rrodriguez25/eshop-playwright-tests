@@ -472,8 +472,10 @@ export class CheckoutPage extends BasePage {
 ## 11. Configuration
 
 - Every environment variable is read in `config/env.ts`, nowhere else.
-- Settings only some projects need (such as the database) are read lazily. Why: UI and API runs
-  must work without database credentials.
+- Settings only some commands need (such as the database) are read lazily. Why: the tooling and
+  checks that need no eShop (`typecheck`, `check:scenarios`, `check:tags`, `test:tooling`) must run
+  without `.env`. UI and API runs do need the database settings: preflight checks every eShop
+  database before them.
 - No URLs, ports, usernames or passwords outside `config/` and `.env`.
 - New variables go in `.env.example` with a placeholder and where to find the value; real values
   stay in `.env`, which is never committed.
@@ -493,6 +495,6 @@ whole project (`pnpm test:<layer>`), even when a shared fixture, helper or page 
 CI does the rest: the Scoped tests workflow runs on every pull request that changes test code,
 with the specs it changed and every spec that imports a file it changed (`--only-changed`), so a
 change to shared code runs the whole suite. It passes before the pull request merges. The
-Regression workflow runs the whole suite, by hand. Why: a local full run is slow and loads the
+Regression workflow runs the whole suite, daily on `main` and by hand. Why: a local full run is slow and loads the
 one shared eShop enough that tests in other modules fail and pass on a rerun (seen in the first
 real loop Write run); CI runs each shard against its own eShop.

@@ -29,7 +29,7 @@ and in CI.
 | `tests/preflight` | Checks that run before the browser and API tests: every user in `data/users.json` logs in, and every eShop database answers. |
 | `tests/ui` | Browser tests (Chromium project). |
 | `tests/api` | API tests (no browser). |
-| `tests/db` | Database tests, including a sanity check that each eShop database is reachable and readable. |
+| `tests/db` | Database tests: the suite's own database code (transactions, locking, test users). Whether each eShop database answers is a preflight check. |
 | `test-tooling/` | The scenario catalog: per-module lists of eShop behaviours, the screens and endpoints discovered from eShop's source, and the check and report that show which behaviours each test layer covers. See [`docs/scenario-catalog.md`](docs/scenario-catalog.md). |
 | `scripts/` | The commands behind the `pnpm` scripts: saving eShop's OpenAPI documents, generating the inventory, checking and reporting on the catalog. |
 | `loop/` | The loop scripts that run the AI agents unattended (Loop A: Write, Mine, Harvest), with each agent's permissions and the hooks that keep it in bounds. See [`docs/loop-system.md`](docs/loop-system.md). |
@@ -90,8 +90,9 @@ docker exec -it <container> sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U postg
 From a GUI client (for example Microsoft's PostgreSQL extension for VS Code), connect to
 `127.0.0.1` on the host port above as user `postgres`, with SSL disabled.
 
-The database tests read the same values from `.env`: set `DB_PORT` to the host port and
-`DB_PASSWORD` to the password. Both change if the PostgreSQL container is recreated.
+The tests read the same values from `.env`: set `DB_PORT` to the host port and `DB_PASSWORD` to
+the password. The database tests need them, and so do the browser and API tests, because the
+preflight checks every eShop database before they run. Both change if the PostgreSQL container is recreated.
 
 ### Run the tests
 
@@ -101,7 +102,7 @@ pnpm exec playwright install chromium
 Copy-Item .env.example .env
 ```
 
-The defaults in `.env.example` match the URLs above. Browser tests also need `USER_PASSWORD`, the
+The defaults in `.env.example` match the URLs above. Browser and API tests also need `DB_PORT` and `DB_PASSWORD` (above) and `USER_PASSWORD`, the
 password of the users in `data/users.json`. eShop seeds `alice` and `bob` with `Pass123$` (see its
 `src/Identity.API/UsersSeed.cs`). Then:
 
