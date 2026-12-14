@@ -33,6 +33,8 @@ export const TESTS_DIR = path.join(REPO_ROOT, 'tests');
 export const TAGS_DIR = path.join(TOOLING_DIR, 'tags');
 /** The tags specs may use besides the module tags. Kept by hand. */
 export const TAGS_FILE = path.join(TAGS_DIR, 'tags.json');
+/** The Scoped tests workflow, whose checkboxes `check:tags` compares with the tag registry. */
+export const SCOPED_TESTS_WORKFLOW = path.join(REPO_ROOT, '.github', 'workflows', 'scoped-tests.yml');
 
 /** eShop's Blazor pages, relative to the eShop clone. */
 export const WEBAPP_PAGES_DIR = path.join('src', 'WebApp', 'Components', 'Pages');

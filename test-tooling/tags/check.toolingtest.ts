@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkTestTags } from './check';
+import { checkTestTags, checkWorkflowTags } from './check';
 import type { RegisteredTag } from './registry';
 import type { TaggedTest } from './scan';
+import type { WorkflowInput } from './workflow';
 import type { ModuleEntry } from '../types';
 
 const MODULES: ModuleEntry[] = [
@@ -78,4 +79,68 @@ test('Tag check - Tag on a test is a problem', () => {
 
 test('Tag check - Row of an unknown prefix is left to check:scenarios', () => {
   assert.deepEqual(messages(tagged({ claimedIds: ['ZZZ-READ-X'] })), []);
+});
+
+const WHERE = '.github/workflows/scoped-tests.yml';
+
+/** A checkbox exactly as the registry wants it for `tag`. */
+function checkbox(tag: RegisteredTag): WorkflowInput {
+  return {
+    id: tag.tag.slice(1), description: tag.tag, type: 'boolean',
+    default: tag.tag === '@smoke' ? 'true' : 'false', comment: tag.description, line: 1,
+  };
+}
+
+const OTHER: WorkflowInput = { id: 'other', description: 'Optional.', type: 'string', default: '', comment: null, line: 99 };
+const ALL = TAGS.map(checkbox);
+
+function workflowMessages(inputs: WorkflowInput[]): string[] {
+  return checkWorkflowTags(inputs, TAGS, WHERE).map((p) => p.message);
+}
+
+function changed(id: string, change: Partial<WorkflowInput>): WorkflowInput[] {
+  return ALL.map((i) => (i.id === id ? { ...i, ...change } : i));
+}
+
+test('Workflow tags - Matching checkboxes pass', () => {
+  assert.deepEqual(workflowMessages([...ALL, OTHER]), []);
+});
+
+test('Workflow tags - Registered tag without a checkbox', () => {
+  assert.deepEqual(workflowMessages(ALL.filter((i) => i.id !== 'basket')), [
+    "'@basket' has no checkbox: add input 'basket' (description '@basket')",
+  ]);
+});
+
+test('Workflow tags - Checkbox without a registered tag', () => {
+  const contract: WorkflowInput = { id: 'contract', description: '@contract', type: 'boolean', default: 'false', comment: null, line: 5 };
+  assert.deepEqual(workflowMessages([...ALL, contract]), [
+    "input 'contract' is not a registered tag (@contract); remove it or register the tag",
+  ]);
+});
+
+test('Workflow tags - Wrong description', () => {
+  assert.deepEqual(workflowMessages(changed('smoke', { description: '@smoke checks' })), [
+    "input 'smoke' description must be '@smoke'",
+  ]);
+});
+
+test('Workflow tags - Wrong or missing comment', () => {
+  assert.deepEqual(workflowMessages(changed('smoke', { comment: null })), [
+    "input 'smoke' needs the comment '# Fast checks.' directly above it",
+  ]);
+});
+
+test('Workflow tags - Not boolean', () => {
+  assert.deepEqual(workflowMessages(changed('smoke', { type: 'string' })), ["input 'smoke' must be type: boolean"]);
+});
+
+test('Workflow tags - Wrong default', () => {
+  assert.deepEqual(workflowMessages(changed('catalog', { default: 'true' })), ["input 'catalog' default must be false"]);
+});
+
+test('Workflow tags - Too many inputs', () => {
+  const extra = Array.from({ length: 22 }, (_, n): WorkflowInput => ({ ...OTHER, id: `other${n}` }));
+  const counted = workflowMessages([...ALL, OTHER, ...extra]).filter((m) => m.includes('GitHub allows'));
+  assert.deepEqual(counted, ['27 inputs: GitHub allows at most 25 workflow_dispatch inputs']);
 });
