@@ -3,7 +3,7 @@ import { addItemToBag } from '../../helpers/ui/basket';
 import { HeaderBar } from '../../pages/components/header-bar';
 import { ItemPage } from '../../pages/item-page';
 
-test.describe('Shopping bag', () => {
+test.describe('Shopping bag', { tag: '@basket' }, () => {
   // Each test is logged in as a user of its own, so the bag starts empty and no other test sees it.
   test.use({ user: 'new' });
 
@@ -330,7 +330,7 @@ test.describe('Shopping bag', () => {
   });
 });
 
-test.describe('Shopping bag, logged out', () => {
+test.describe('Shopping bag, logged out', { tag: '@basket' }, () => {
   test('Basket - Cart sends a logged-out visitor to the login page', claims('BSK-AUTHZ-CART-LOGIN', 'ui'), async ({ cartPage, loginPage }) => {
     await cartPage.goto();
 

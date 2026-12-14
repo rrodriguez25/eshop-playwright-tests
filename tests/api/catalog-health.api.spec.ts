@@ -1,6 +1,6 @@
 import { expect, test } from '../../fixtures/test';
 
-test.describe('Health', { tag: '@smoke' }, () => {
+test.describe('Health', { tag: ['@catalog', '@smoke'] }, () => {
   test('Catalog - Health check reports healthy', async ({ catalogApi }) => {
     const status = await catalogApi.getHealthStatus();
 

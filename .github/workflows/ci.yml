@@ -20,3 +20,4 @@ jobs:
       - run: pnpm run test:tooling
       - run: pnpm run test:loop
       - run: pnpm run check:scenarios
+      - run: pnpm run check:tags

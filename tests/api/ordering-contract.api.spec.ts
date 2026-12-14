@@ -6,7 +6,7 @@ const NO_SUCH_ORDER = 2_147_483_647;
 // OrderingApiService validates every response against eShop's OpenAPI document. Its cancel and ship
 // `…Status` methods accept one undocumented status of a known bug, so the behaviour tests can run;
 // these tests keep the contract check on it.
-test.describe('Ordering API contract', { tag: '@contract' }, () => {
+test.describe('Ordering API contract', { tag: ['@ordering', '@api-contract'] }, () => {
   // Refusing an unknown order changes nothing, so a static user will do.
   test.use({ user: 'alice' });
 

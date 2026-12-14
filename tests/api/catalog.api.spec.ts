@@ -2,7 +2,7 @@ import { claims, expect, test } from '../../fixtures/test';
 import type { NewCatalogItem } from '../../api/catalog-api-service';
 import { createCatalogItem } from '../../helpers/api/catalog';
 
-test.describe('Catalog API', () => {
+test.describe('Catalog API', { tag: '@catalog' }, () => {
 
   test.describe('GET /api/catalog/items', () => {
     test('Catalog - Item list is paginated with the documented shape', claims('CAT-READ-LIST-PAGINATED', 'api'), async ({ catalogApi }) => {

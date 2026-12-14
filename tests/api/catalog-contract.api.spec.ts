@@ -6,7 +6,7 @@ import { createCatalogItem } from '../../helpers/api/catalog';
 // CatalogApiService validates every response against eShop's OpenAPI document, so each call below
 // fails with a ContractError if the response breaks the contract.
 
-test.describe('Catalog API contract', { tag: '@contract' }, () => {
+test.describe('Catalog API contract', { tag: ['@catalog', '@api-contract'] }, () => {
   test.describe('success responses', () => {
     test('Catalog - GET /items (v2) response matches the contract', async ({ catalogApi }) => {
       const page = await catalogApi.getItems({ pageSize: 5 });
@@ -66,7 +66,7 @@ test.describe('Catalog API contract', { tag: '@contract' }, () => {
   });
 });
 
-test.describe('Contract validator', { tag: '@contract' }, () => {
+test.describe('Contract validator', { tag: ['@suite', '@api-contract'] }, () => {
   const validator = new ContractValidator('catalog-v1', catalogV1 as unknown as OpenApiDocument);
   const getItem = { method: 'get', path: '/api/catalog/items/{id}' } as const;
   const validItem = {

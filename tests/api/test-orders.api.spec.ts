@@ -3,7 +3,7 @@ import { cancelSubmittedOrders } from '../../helpers/setup/test-users';
 
 // Proves `testData.orders` and the user-bound `orderingApi` fixture, not eShop's ordering rows:
 // those are claimed by the ordering specs.
-test.describe('Test orders', () => {
+test.describe('Test orders', { tag: '@suite' }, () => {
   test.describe('for the logged-in new user', () => {
     test.use({ user: 'new' });
 
