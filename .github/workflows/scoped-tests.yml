@@ -13,12 +13,14 @@ on:
     # One checkbox per tag the specs use; the ticked ones are combined with |. A new tag gets a
     # checkbox here and a line in plan-scoped-tests.sh.
     inputs:
+      # The fast checks that prove the system is up.
       smoke:
-        description: '@smoke: the fast checks that prove the system is up'
+        description: '@smoke'
         type: boolean
         default: true
+      # API responses against eShop's OpenAPI documents.
       contract:
-        description: '@contract: API responses against eShop''s OpenAPI documents'
+        description: '@contract'
         type: boolean
         default: false
       other:
