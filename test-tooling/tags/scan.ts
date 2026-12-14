@@ -27,6 +27,19 @@ export interface TaggedTest {
 }
 
 const NON_LITERAL = 'tags must be string literals (or an array of them) so check:tags can read them';
+const UNREADABLE =
+  'details must be an object literal with plain keys (no variable, spread, shorthand or computed key) so check:tags can read its tags';
+
+/**
+ * True when a details argument could carry a tag the scan can't see: anything but an object
+ * literal whose keys are all written out. A `claims()` call is read on its own and never counts.
+ */
+function unreadableDetails(node: ts.Node): boolean {
+  if (isClaimsCall(node)) return false;
+  if (!ts.isObjectLiteralExpression(node)) return true;
+  return node.properties.some((p) =>
+    !(ts.isPropertyAssignment(p) || ts.isMethodDeclaration(p)) || ts.isComputedPropertyName(p.name));
+}
 
 const isStringish = (node: ts.Node): node is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral =>
   ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
@@ -73,6 +86,10 @@ function scanFile(file: string, repoRoot: string, tests: TaggedTest[], problems:
       if (describeVariant(node) !== null && title !== null) {
         const tags = [...(context?.tags ?? [])];
         for (const argument of node.arguments.slice(1, -1)) {
+          if (unreadableDetails(argument)) {
+            problems.push({ level: 'error', where: `${relativeFile}:${lineOf(node)}`, message: UNREADABLE });
+            continue;
+          }
           const property = tagProperty(argument);
           if (!property) continue;
           const read = literalTags(property.initializer);
@@ -88,6 +105,9 @@ function scanFile(file: string, repoRoot: string, tests: TaggedTest[], problems:
       }
       if (testVariant(node) !== null && title !== null && isFunction(last)) {
         const middle = node.arguments.slice(1, -1);
+        if (middle.some(unreadableDetails)) {
+          problems.push({ level: 'error', where: `${relativeFile}:${lineOf(node)}`, message: UNREADABLE });
+        }
         const claims = middle.find(isClaimsCall);
         const ownTag = middle.some((argument) => tagProperty(argument) !== undefined)
           || (claims !== undefined && tagProperty(claims.arguments[2]) !== undefined);

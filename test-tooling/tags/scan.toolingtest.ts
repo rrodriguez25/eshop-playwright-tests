@@ -109,3 +109,46 @@ test.describe('A', { tag: TAG }, () => {
     message: 'tags must be string literals (or an array of them) so check:tags can read them',
   }]);
 });
+
+const UNREADABLE = 'details must be an object literal with plain keys (no variable, spread, shorthand or computed key) so check:tags can read its tags';
+
+test('Tag scan - Describe details the scan cannot read are a problem', () => {
+  const { problems } = scan({ [FILE]: `${HEADER}
+const OPTS = { tag: '@basket' };
+const tag = '@basket';
+test.describe('A', { tag: '@catalog' }, () => {
+  test.describe('spread', { ...OPTS }, () => {
+    test('one', async () => {});
+  });
+  test.describe('variable', OPTS, () => {
+    test('two', async () => {});
+  });
+  test.describe('shorthand', { tag }, () => {
+    test('three', async () => {});
+  });
+});
+` });
+
+  assert.deepEqual(problems.map((p) => [p.where, p.message]), [
+    [`${FILE}:6`, UNREADABLE],
+    [`${FILE}:9`, UNREADABLE],
+    [`${FILE}:12`, UNREADABLE],
+  ]);
+});
+
+test('Tag scan - Test details the scan cannot read are a problem, claims() is not', () => {
+  const { problems } = scan({ [FILE]: `${HEADER}
+const OPTS = { tag: '@smoke' };
+const DETAILS = { annotation: { type: 'x', description: 'y' } };
+test.describe('A', { tag: '@catalog' }, () => {
+  test('variable', OPTS, async () => {});
+  test('spread', { ...OPTS }, async () => {});
+  test('claims', claims('CAT-READ-LIST', 'api', DETAILS), async () => {});
+});
+` });
+
+  assert.deepEqual(problems.map((p) => [p.where, p.message]), [
+    [`${FILE}:6`, UNREADABLE],
+    [`${FILE}:7`, UNREADABLE],
+  ]);
+});
