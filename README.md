@@ -26,7 +26,7 @@ and in CI.
 | `helpers/db`, `helpers/api`, `helpers/ui` | Reusable steps built on the database layer, the API services and page objects. Only `helpers/db` contains SQL. |
 | `helpers/` root | General utilities with no eShop ties. |
 | `config/` | Environment configuration, read from `.env`. In CI the shared setup workflow writes `.env` from the running eShop and the `USER_PASSWORD` secret. |
-| `tests/preflight` | Checks that run before the browser tests, such as every user in `data/users.json` logging in. |
+| `tests/preflight` | Checks that run before the browser and API tests: every user in `data/users.json` logs in, and every eShop database answers. |
 | `tests/ui` | Browser tests (Chromium project). |
 | `tests/api` | API tests (no browser). |
 | `tests/db` | Database tests, including a sanity check that each eShop database is reachable and readable. |
@@ -107,9 +107,9 @@ password of the users in `data/users.json`. eShop seeds `alice` and `bob` with `
 
 ```powershell
 pnpm test            # everything
-pnpm test:preflight  # checks that run before the browser tests
+pnpm test:preflight  # checks that run before the browser and API tests
 pnpm test:ui         # browser tests (runs preflight first)
-pnpm test:api        # API tests
+pnpm test:api        # API tests (runs preflight first)
 pnpm test:db         # database tests
 pnpm test:contract   # API responses checked against eShop's OpenAPI documents
 pnpm report          # open the HTML report
@@ -127,6 +127,7 @@ reads your eShop clone from `ESHOP_SOURCE_DIR`:
 
 ```powershell
 pnpm check:scenarios           # check the catalogs and every claims() in the specs
+pnpm check:tags                # check every test's tags and the Scoped tests checkboxes
 pnpm scenarios:report catalog  # rows, claiming tests, covered/blocked/missing per layer
 pnpm scenarios:report catalog --unclaimed  # also the tests that claim no row
 pnpm inventory:generate        # rebuild the screen and endpoint lists from eShop's source
@@ -137,14 +138,15 @@ pnpm test:loop                 # the loop scripts' own tests
 ### CI
 
 - **CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request: typecheck,
-  the tooling and loop tests, and `check:scenarios`. It needs no eShop.
-- **Regression** (`.github/workflows/regression.yml`), by hand from the Actions tab (Run
-  workflow: pick the branch): always the whole suite, in 2 shards. Its history and reports are
+  the tooling and loop tests, `check:scenarios` and `check:tags`. It needs no eShop.
+- **Regression** (`.github/workflows/regression.yml`), daily at 04:00 UTC on `main`, and by hand
+  from the Actions tab (Run workflow: pick the branch): always the whole suite, in 2 shards. Its history and reports are
   full runs only.
 - **Scoped tests** (`.github/workflows/scoped-tests.yml`): part of the suite.
-  - By hand from the Actions tab: tick the tags to run (`smoke`, ticked by default, and
-    `contract`), and optionally type another tag or pattern in `other`, such as a catalog row's
-    id. The selection is joined into one `--grep`; nothing selected fails the run.
+  - By hand from the Actions tab: tick the tags to run, one checkbox per registered tag: each
+    module (`catalog`, `basket`, `ordering`, `identity`, `webhooks`, `assistant`), `suite`,
+    `smoke` (ticked by default) and `api-contract`. Optionally type another tag or pattern in
+    `other`, such as a catalog row's id. The selection is joined into one `--grep`; nothing selected fails the run.
   - On every pull request that changes test code: the specs it changed and every spec that imports
     a file it changed (`--only-changed`), so a change to shared code runs the whole suite. A pull
     request that changes the CI workflows runs `@smoke` in 2 shards instead.
@@ -222,8 +224,11 @@ Scenario catalog rows per module, and how many have tests.
   test code, only the specs it affects (`--only-changed`), in 1 or 2 shards by size
 - [x] One shared setup workflow (Setup eShop tests) behind both, so eShop's start, the shards
   and the report are written once
-- [ ] Nightly scheduled Regression run
-- [ ] Tags for scoped runs beyond `@smoke` and `@contract` (by module or feature)
+- [x] Daily scheduled Regression run on `main`
+- [x] Area tags (one per test: its module, or `@suite`) and cross tags (`@smoke`,
+  `@api-contract`), checked by `check:tags`, with a Scoped tests checkbox per tag
+- [x] Preflight gates the browser and API tests: static users log in, eShop's databases answer
+- [ ] A layer choice (ui / api / db) in Scoped tests, or an `@api` tag
 - [ ] Allure report: run history, trends and flaky tests (also the test history Loop B needs)
 - [ ] Test-results view in GitHub, decided once Allure is in place
 

@@ -16,6 +16,8 @@ read it before changing anything.
 
 - Node 26 (`.nvmrc`), pnpm (version pinned in `package.json`). Use pnpm, never npm or yarn.
 - `pnpm test`, `pnpm test:ui`, `pnpm test:api`, `pnpm typecheck`, `pnpm report`.
+- Tags: `pnpm check:tags` (every test's tags and the Scoped tests checkboxes against
+  `test-tooling/tags/tags.json` and the modules).
 - Scenario catalog: `pnpm check:scenarios`, `pnpm scenarios:report [module] [--unclaimed]`,
   `pnpm inventory:generate` (needs `ESHOP_SOURCE_DIR` in `.env`), `pnpm test:tooling`. Scripts in
   `scripts/*.ts` run with `tsx`.
@@ -38,15 +40,19 @@ read it before changing anything.
   helper goes is decided by the Helpers section of the conventions.
 - `tests/ui` runs in the `chromium` project, `tests/api` in `api`, `tests/db` in `db`
   (`pnpm test:db`). Database tests need `DB_PORT` and `DB_PASSWORD` in `.env`.
-- `tests/preflight` runs in `preflight` (`pnpm test:preflight`), which `chromium` depends on. UI
-  tests need `USER_PASSWORD` in `.env`; a spec logs in with `test.use({ user: 'alice' })`.
+- `tests/preflight` runs in `preflight` (`pnpm test:preflight`), which `chromium` and `api` depend
+  on: every static user logs in and every eShop database answers. UI and API tests therefore need
+  `USER_PASSWORD` and the database settings in `.env`; a spec logs in with
+  `test.use({ user: 'alice' })`.
+- Every test's `test.describe` carries exactly one area tag (its module, or `@suite`) plus any
+  cross tags (`@smoke`, `@api-contract`): conventions §9.
 - Specs import `test` and `expect` from `fixtures/test`, never from `@playwright/test`.
 - `test-tooling/`: the scenario catalog. `modules.json` (the module list), `scenarios/` (one
   `<module>.scenarios.json` of behaviour rows per module), `inventory/` (screens and endpoints
   generated from eShop, plus a hand-kept supplement), and the code behind the check and report.
   Tests name the rows they check with `claims()` from `fixtures/test`. Rules:
   `docs/scenario-catalog.md`.
-- `tests/api/<api>-contract.api.spec.ts` (`@contract`, `pnpm test:contract`): how every API
+- `tests/api/<api>-contract.api.spec.ts` (`@api-contract`, `pnpm test:contract`): how every API
   response is checked against eShop's OpenAPI documents, and the few exceptions. Rules:
   `docs/api-contract-testing.md`; read it before changing an API service or its contract spec.
 

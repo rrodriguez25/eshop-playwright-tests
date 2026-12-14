@@ -5,7 +5,7 @@ written stays in [`playwright-conventions.md`](playwright-conventions.md) (§6).
 
 ```powershell
 pnpm generate:api-types   # save eShop's OpenAPI documents to api/generated/ and generate types
-pnpm test:contract        # the @contract specs only
+pnpm test:contract        # the @api-contract specs only
 ```
 
 ## Every call is a contract check
@@ -29,7 +29,8 @@ pnpm test:contract        # the @contract specs only
 ## Contract specs
 
 - Each API has `tests/api/<api>-contract.api.spec.ts` next to its behaviour spec, tagged
-  `@contract`. It covers each endpoint's documented success and error responses.
+  `@api-contract` and with its module (`{ tag: ['@catalog', '@api-contract'] }`). It covers each
+  endpoint's documented success and error responses.
 - Behaviour specs test what a call does; contract specs test what it is allowed to answer. A
   contract finding goes in the contract spec, even when a behaviour test found it.
 
@@ -44,7 +45,7 @@ says why in the code that makes it:
   (a refusal answered with a status the contract doesn't list):
   - only that status, only on the methods whose tests need it, behind a named constant that
     cites the bug;
-  - one `@contract` test keeps the check on it, inside `knownBug`, so the fix is reported;
+  - one `@api-contract` test keeps the check on it, inside `knownBug`, so the fix is reported;
   - every test relying on the exception carries a `pending-bug-fix` annotation saying what to
     tighten once the bug is fixed;
   - the constant and the annotations are removed with the fix.

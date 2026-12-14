@@ -4,6 +4,7 @@
       "Skill(test-reviewer)",
       "Bash(pnpm typecheck)",
       "Bash(pnpm check:scenarios)",
+      "Bash(pnpm check:tags)",
       "Bash(pnpm scenarios:report *)",
       "Bash(pnpm test:tooling)",
       "Bash(pnpm exec playwright test *)"

@@ -6,6 +6,7 @@
       "Edit(tests/**)",
       "Bash(pnpm typecheck)",
       "Bash(pnpm check:scenarios)",
+      "Bash(pnpm check:tags)",
       "Bash(pnpm scenarios:report *)",
       "Bash(pnpm inventory:generate)",
       "Bash(pnpm exec playwright test *)",
