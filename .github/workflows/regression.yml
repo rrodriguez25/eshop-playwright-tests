@@ -2,11 +2,15 @@ name: Regression
 
 # The whole suite against eShop started in the runner, in 2 shards, with one merged report on
 # GitHub Pages. Always the whole suite, so this workflow's history and reports are full runs only;
-# partial runs (tags, a pull request's changed specs) are Scoped tests. Started by hand from the
-# Actions tab, on any branch.
+# partial runs (tags, a pull request's changed specs) are Scoped tests. Started daily on main, and
+# by hand from the Actions tab on any branch.
 
 on:
   workflow_dispatch:
+  # Daily at 04:00 UTC, on the default branch (GitHub runs schedules only there). GitHub pauses
+  # schedules in a repository with no activity for 60 days.
+  schedule:
+    - cron: '0 4 * * *'
 
 concurrency:
   group: regression-${{ github.ref }}
