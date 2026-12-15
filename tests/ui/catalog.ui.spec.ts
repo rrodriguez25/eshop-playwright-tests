@@ -1,7 +1,7 @@
 import { claims, expect, test } from '../../fixtures/test';
-import type { CatalogApiService, PaginatedCatalogItems } from '../../api/catalog-api-service';
+import type { PaginatedCatalogItems } from '../../api/catalog-api-service';
 import { HomePage } from '../../pages/home-page';
-import { itemCountsByBrand, itemCountsByType, seededTypesAndBrands, type NamedId } from '../../helpers/api/catalog';
+import { itemCountsByBrand, itemCountsByType, seededTypesAndBrands, typeAndBrandWithNoProducts, type NamedId } from '../../helpers/api/catalog';
 
 /**
  * These tests read the shared catalog, so they filter by types and brands only seeded items have
@@ -145,6 +145,8 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
     expect(Number(ofBrand.count), `products of ${brand.name}`).toBeGreaterThan(HomePage.PAGE_SIZE);
     await homePage.gotoWithQuery({ brand: brand.id, page: 2 });
     await homePage.verifyPageIsOpen();
+    // Precondition: the test starts from a later page, so page 1 below is the filter's doing.
+    await expect(homePage.currentPage).toHaveText('2');
 
     await homePage.chooseBrand(otherBrand.name);
 
@@ -173,20 +175,18 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
     await expect(homePage.brandFilter(brand.name)).toHaveAccessibleName(`${brand.name} 0`);
     await expect(homePage.brandFilter(brand.name)).toBeEnabled();
   });
-});
 
-/**
- * A type and a brand, of those only seeded items have, that share no product, so their counts stay
- * zero while other tests create items.
- */
-async function typeAndBrandWithNoProducts(catalogApi: CatalogApiService): Promise<{ type: NamedId; brand: NamedId }> {
-  const { types, brands } = await seededTypesAndBrands(catalogApi);
-  const pairs = types.flatMap(type => brands.map(brand => ({ type, brand })));
-  const counts = await Promise.all(pairs.map(({ type, brand }) => catalogApi.getItems({ type: [type.id], brand: [brand.id], pageSize: 1 })));
-  const empty = pairs.find((_, index) => Number(counts[index]?.count) === 0);
-  if (!empty) throw new Error('No seeded type and brand without shared products: is eShop seeded?');
-  return empty;
-}
+  test('Catalog - A type with no products of the chosen brand is unavailable', claims('CAT-UI-FILTER-EMPTY-OPTION', 'ui'), async ({ homePage, catalogApi }) => {
+    const { type, brand } = await typeAndBrandWithNoProducts(catalogApi);
+    await homePage.goto();
+    await homePage.verifyPageIsOpen();
+
+    await homePage.chooseBrand(brand.name);
+
+    await expect(homePage.typeFilter(type.name)).toHaveAccessibleName(`${type.name} 0`);
+    await expect(homePage.typeFilter(type.name)).toBeDisabled();
+  });
+});
 
 /**
  * The name and brand name of each item on an item list page. Throws when an item isn't of one of

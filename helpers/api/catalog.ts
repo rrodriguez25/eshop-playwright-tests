@@ -95,6 +95,21 @@ export async function seededTypesAndBrands(catalog: CatalogApiService): Promise<
   return { types: [typeA, typeB], brands: [brandA, brandB] };
 }
 
+/**
+ * A type and a brand, of those `seededTypesAndBrands` gives, that share no product, so filtering by
+ * both stays empty while other tests create items.
+ */
+export async function typeAndBrandWithNoProducts(catalog: CatalogApiService): Promise<{ type: NamedId; brand: NamedId }> {
+  const { types, brands } = await seededTypesAndBrands(catalog);
+  const pairs = types.flatMap(type => brands.map(brand => ({ type, brand })));
+  const counts = await Promise.all(
+    pairs.map(({ type, brand }) => catalog.getItems({ type: [type.id], brand: [brand.id], pageSize: 1 })),
+  );
+  const empty = pairs.find((_, index) => Number(counts[index]?.count) === 0);
+  if (!empty) throw new Error('typeAndBrandWithNoProducts: every seeded type and brand share a product; is eShop seeded?');
+  return empty;
+}
+
 /** How many items of a type or brand the item list has. */
 export interface ItemCount extends NamedId {
   count: number;
