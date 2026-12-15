@@ -54,7 +54,7 @@ function windowColumn(daily: CoverageHistoryEntry[], days: WindowDays): string {
   const change = windowChange(daily, days);
   const title = `<h3>Last ${days} days</h3>`;
   if (change === null) return `<div>${title}<p class="placeholder small">No earlier measurement</p></div>`;
-  const baseline = change.sinceFirst ? `since ${dayLabel(change.from)} (first)` : `vs ${dayLabel(change.from)}`;
+  const baseline = e(change.sinceFirst ? `since ${dayLabel(change.from)} (first)` : `vs ${dayLabel(change.from)}`);
   return `<div>${title}<div class="pts">${ptsChange(change.pts)}</div>
 ${countLine('Covered', change.covered)}${countLine('Owed', change.owed)}
 ${change.note === null ? '' : `<div class="small muted">${e(change.note)}</div>`}<div class="small muted">${baseline}</div></div>`;

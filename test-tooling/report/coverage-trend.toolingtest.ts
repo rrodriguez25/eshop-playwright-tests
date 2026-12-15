@@ -43,6 +43,11 @@ test('Coverage trend - Changes are whole percentage points', () => {
   assert.equal(windowChange([day('2026-12-08', 0.5), day('2026-12-15', 0.46)], 7)?.pts, -4);
 });
 
+test('Coverage trend - pts match the rounded percents a reader sees', () => {
+  // 44.4% shows as 44%, 45.6% as 46%: the change must read +2, not the +1 of the raw difference.
+  assert.equal(windowChange([day('2026-12-08', 0.444), day('2026-12-15', 0.456)], 7)?.pts, 2);
+});
+
 test('Coverage trend - The change is null when either percent is null', () => {
   assert.equal(windowChange([day('2026-12-08', null), day('2026-12-15', 0.46)], 7)?.pts, null);
   assert.equal(windowChange([day('2026-12-08', 0.4), day('2026-12-15', null)], 7)?.pts, null);

@@ -30,7 +30,7 @@ export interface WindowChange {
   to: CoverageHistoryEntry;
   /** True when the history doesn't reach back `days`, so `from` is the oldest day. */
   sinceFirst: boolean;
-  /** Percentage points, rounded to a whole number; null when either percent is null. */
+  /** Percentage points between the two rounded percents; null when either percent is null. */
   pts: number | null;
   /** Null when either entry was written before the counts were recorded. */
   covered: Counts | null;
@@ -65,7 +65,8 @@ export function windowChange(daily: CoverageHistoryEntry[], days: WindowDays): W
   const cutoff = timeOf(to) - days * DAY_MS;
   const reaching = daily.filter((entry) => timeOf(entry) <= cutoff).at(-1);
   const from = reaching ?? oldest;
-  const pts = from.scenarios === null || to.scenarios === null ? null : Math.round((to.scenarios - from.scenarios) * 100);
+  // From the rounded percents, so the change always matches the two figures a reader sees.
+  const pts = from.scenarios === null || to.scenarios === null ? null : Math.round(to.scenarios * 100) - Math.round(from.scenarios * 100);
   const covered = counts(from.scenariosCovered, to.scenariosCovered);
   const owed = counts(from.scenariosOwed, to.scenariosOwed);
   return {

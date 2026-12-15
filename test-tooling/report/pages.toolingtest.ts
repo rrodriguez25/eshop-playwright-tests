@@ -309,6 +309,13 @@ test('Coverage page - No change is 0 pts, uncoloured', () => {
   assert.match(card, /<span>0 pts<\/span>/);
 });
 
+test('Coverage page - A baseline date from the history file is escaped', () => {
+  const card = trendCard(renderCoveragePage(COVERAGE, [{ ...coverageEntry('2026-12-01', 0.4), date: '<b>x</b>' }, coverageEntry('2026-12-15', 0.46)], LINKS));
+
+  assert.doesNotMatch(card, /<b>x/);
+  assert.match(card, /&lt;b&gt;x/);
+});
+
 test('Coverage page - One measurement says No earlier measurement', () => {
   const card = trendCard(renderCoveragePage(COVERAGE, [coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS));
 
