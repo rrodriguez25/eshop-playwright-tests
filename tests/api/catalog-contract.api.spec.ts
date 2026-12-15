@@ -211,4 +211,10 @@ test.describe('Contract validator', { tag: ['@suite', '@api-contract'] }, () => 
   test('Contract validator - Rejects an undocumented content type', () => {
     expect(check(200, validItem, 'text/html')).toThrow('content type "text/html" is not in the contract');
   });
+
+  test('Contract validator - Accepts a binary body under a documented image content type', () => {
+    const getPicture = { method: 'get', path: '/api/catalog/items/{id}/pic' } as const;
+
+    expect(() => validator.check(getPicture, 200, 'image/webp', 'RIFF\u0000\u0000\u0000\u0000WEBPVP8 ')).not.toThrow();
+  });
 });

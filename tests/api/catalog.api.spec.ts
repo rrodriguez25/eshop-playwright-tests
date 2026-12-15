@@ -6,6 +6,12 @@ import { uniqueName } from '../../helpers/setup/unique';
 /** A page large enough to hold every item of one type or brand, or the whole catalog. */
 const WHOLE_LIST = { pageSize: 1000 };
 
+/** A picture file eShop ships in its Catalog API's Pics folder, the only pictures it serves. */
+const PICTURE_FILE = '7.webp';
+
+/** An id no item has: created items get ids from 10000 to 99999 (`CatalogApiService.createItem`). */
+const MISSING_ITEM_ID = 999_999_997;
+
 /** Titles of the Catalog API's version refusals (its API versioning library's problem details). */
 const UNSPECIFIED_VERSION = 'Unspecified API version';
 const UNSUPPORTED_VERSION = 'Unsupported API version';
@@ -254,6 +260,53 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
       expect(item.id).toBe(1);
       expect(item.name).toBeTruthy();
       expect(item.price).toBeGreaterThan(0);
+    });
+  });
+
+  test.describe('GET /api/catalog/items/:id/pic', () => {
+    test("Catalog - Item picture is returned as an image of its file's type", claims('CAT-READ-PICTURE', 'api'), async ({ catalogApi, testData }) => {
+      const item = await testData.catalogItems.create({ pictureFileName: PICTURE_FILE });
+
+      const picture = await catalogApi.getItemPicture(item.id);
+
+      expect(picture.status).toBe(200);
+      expect(picture.contentType).toBe('image/webp');
+      // A WebP file is a RIFF container: 'RIFF', four bytes of size, then 'WEBP'.
+      expect(picture.body.subarray(0, 4).toString('latin1'), 'RIFF signature').toBe('RIFF');
+      expect(picture.body.subarray(8, 12).toString('latin1'), 'WebP signature').toBe('WEBP');
+    });
+
+    test('Catalog - Picture of an item with no picture name returns 404', claims('CAT-VAL-PICTURE-NONE', 'api'), async ({ catalogApi, testData }) => {
+      const item = await testData.catalogItems.create({ pictureFileName: undefined });
+
+      const picture = await catalogApi.getItemPicture(item.id);
+
+      expect(picture.status).toBe(404);
+    });
+
+    test("Catalog - Picture of an item whose picture file doesn't exist returns 404", claims('CAT-VAL-PICTURE-NONE', 'api'), async ({ catalogApi, testData }) => {
+      const item = await testData.catalogItems.create({ pictureFileName: `${uniqueName('no-such-picture')}.webp` });
+
+      const picture = await catalogApi.getItemPicture(item.id);
+
+      expect(picture.status).toBe(404);
+    });
+
+    test("Catalog - Picture of an item that doesn't exist returns 404", claims('CAT-VAL-PICTURE-MISSING-ITEM', 'api'), async ({ catalogApi }) => {
+      const picture = await catalogApi.getItemPicture(MISSING_ITEM_ID);
+
+      expect(picture.status).toBe(404);
+    });
+
+    test('Catalog - Picture of an item whose picture name points outside the pictures folder returns 404 and no file', claims('CAT-VAL-PICTURE-OUTSIDE-FOLDER', 'api'), async ({ catalogApi, testData }) => {
+      // The Catalog API's settings file sits one folder above its pictures (eShop's own test uses this name).
+      const item = await testData.catalogItems.create({ pictureFileName: '../appsettings.json' });
+
+      const picture = await catalogApi.getItemPicture(item.id);
+
+      expect(picture.status).toBe(404);
+      // The service has already checked that a problem details body is well formed.
+      expect(picture.contentType, 'a problem details body, not the settings file').toMatch(/^application\/problem\+json/);
     });
   });
 
