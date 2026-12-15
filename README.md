@@ -143,7 +143,7 @@ pnpm test:loop                 # the loop scripts' own tests
 
 - **CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request: typecheck,
   the tooling and loop tests, `check:scenarios` and `check:tags`. It needs no eShop.
-- **Regression** (`.github/workflows/regression.yml`), daily at 04:00 UTC on `main`, and by hand
+- **Regression** (`.github/workflows/regression.yml`), daily at 09:05 UTC (4:05 am EST) on `main`, and by hand
   from the Actions tab (Run workflow: pick the branch): always the whole suite, in 2 shards. Its history and reports are
   full runs only. Each run publishes an Allure report and a run summary with a go/no-go verdict
   (GO at a 90% pass rate, known eShop bugs excluded). Main's runs feed the trend, the

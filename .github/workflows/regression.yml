@@ -10,10 +10,14 @@ name: Regression
 
 on:
   workflow_dispatch:
-  # Daily at 04:00 UTC, on the default branch (GitHub runs schedules only there). GitHub pauses
-  # schedules in a repository with no activity for 60 days.
+  # Daily at 09:05 UTC: 4:05 am EST (5:05 am during daylight saving; cron is always UTC). Five
+  # minutes past the hour because GitHub delays or drops scheduled runs at the top of the hour
+  # when it is busy. Runs on the default branch only (GitHub runs schedules only there). GitHub
+  # pauses schedules in a repository with no activity for 60 days.
   schedule:
-    - cron: '0 4 * * *'
+    # TEMPORARY: hourly at :35, so the first scheduled run (the one that measures coverage) comes
+    # soon after merging. Set back to '5 9 * * *' once it has run.
+    - cron: '35 * * * *'
 
 concurrency:
   group: regression-${{ github.ref }}
