@@ -50,8 +50,10 @@ write_index() {
 }
 
 # Playwright's report follows the system theme, and its dark mode greys the tag colours: open it
-# in light mode unless the reader picked a theme in its settings (kept in localStorage.theme).
-sed -i 's|<head>|<head><script>try{if(!localStorage.theme)localStorage.theme="light-mode"}catch(e){}</script>|' \
+# in light mode unless the reader picked Dark in its settings (localStorage.theme). The report
+# saves its default, "system", on first open, and every report on the site shares the storage, so
+# "system" counts as no choice.
+sed -i 's|<head>|<head><script>try{if(localStorage.theme!=="dark-mode")localStorage.theme="light-mode"}catch(e){}</script>|' \
   "$GITHUB_WORKSPACE/$REPORT/index.html"
 
 site_built=false

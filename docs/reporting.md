@@ -17,7 +17,7 @@ in `runs/<date>-<label>-<run id>-<attempt>/`:
 | --- | --- |
 | `summary/` | The run summary, in light or dark mode (the system's, until the reader picks one with the toggle; the choice is remembered): the verdict, the run's numbers, the trend, hotspots per module, the failures by category, and every test with its error, screenshot, trace and Allure link. |
 | `allure/` | The full Allure report: every test, step and attachment, grouped by module, with Allure's own history and flaky detection. A test's page gets an "All tests" button back to the list (`allure-page.ts`), since Allure 3 has no setting for one. |
-| `playwright/` | Playwright's HTML report. It opens in light mode, whatever the system's theme, until the reader picks one in its settings: its dark mode greys the tag colours. |
+| `playwright/` | Playwright's HTML report. It opens in light mode, whatever the system's theme, unless the reader picked Dark in its settings: its dark mode greys the tag colours. |
 
 A run on `main` also updates the shared folders:
 
