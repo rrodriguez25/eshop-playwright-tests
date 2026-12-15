@@ -31,7 +31,7 @@ scripts orchestrate, and the agents never push or open pull requests.
 | Agents | `.claude/agents/<name>.md` | One per role: its instructions and the tools it has. Its model and turn limit come from `loop/config.sh` |
 | Permissions | `loop/permissions/<agent>.json` | Each agent's command and path rules and the push-blocking hook, passed to its calls with `--settings` |
 | Hook | `loop/hooks/guard.mjs` | In loop sessions, refuses `git push`, `git remote` and `gh`, a package manager run outside the run's checkout, and file edits outside it (`pnpm test:loop` checks it) |
-| Run record | `.loop/runs/<run id>/` (gitignored) | `run-info.tsv` (the settings the run used), `run.log`, every call's task, prompt, JSON result and answer, `steps.tsv` (status, cost, turns and time per call), the coverage report before and after each batch, `stop.txt` (why it ended), `summary.md` |
+| Run record | `.loop/runs/<run id>/` (gitignored) | `run-info.tsv` (the settings the run used), `run.log`, every call's task, prompt, JSON result and answer, `steps.tsv` (status, cost, turns and time per call), the coverage report before and after each batch, `usage-<label>.json` (each reading of Claude's usage), `state.tsv` (a Write run's place, for a resume), `stop.txt` (why it ended), `stops.txt` (a resumed run's earlier stops), `summary.md` |
 
 ## Agents
 
@@ -149,6 +149,7 @@ LOOP_TIMEOUT_MIN=120         # --timeout: time limit for the whole run, in minut
 LOOP_MAX_ROUNDS=3            # --max-rounds: Write, review rounds per batch before stopping
 LOOP_MAX_BATCHES=0           # --max-batches: Write, batches that pass before stopping; 0 = no limit
 LOOP_REPEAT_EACH=2           # --repeat-each: how many times the reviewer runs each changed spec
+LOOP_USAGE_STOP_PCT=85       # --usage-stop-pct: Write, skip a batch when Claude's 5-hour or weekly usage is at or above it; 0 = off
 LOOP_BASE_BRANCH=main        # branch each run starts from and opens its pull request against
 
 # Model and turn limit per agent (--model and --max-turns on each call).
@@ -178,8 +179,9 @@ The turn limits above are starting guesses, tuned from the first runs' records.
 | `--rows <ids or patterns>` | Write: only these rows (`ORD-READ-*`). Mine: only these inventory screens and endpoints (`webapp:/user/*, POST /Account/Login`). Harvest: only the tests in these spec files (`tests/ui/login*`). Commas separate patterns, and so do spaces, except inside an endpoint id. Default: everything |
 | `--base-branch <branch>` | The branch the run starts from and opens its pull request against (`LOOP_BASE_BRANCH`). To try a loop change from a pushed branch before it's merged |
 | `--notes <file>` | The requester's details, added to every agent's prompt |
-| `--timeout`, `--max-rounds`, `--max-batches`, `--repeat-each`, `--budget-usd` | Override the setting of the same name in `loop/config.sh` for this run |
+| `--timeout`, `--max-rounds`, `--max-batches`, `--repeat-each`, `--budget-usd`, `--usage-stop-pct` | Override the setting of the same name in `loop/config.sh` for this run |
 | `--local` | Don't push or open a pull request; the commits stay in the run's worktree. For trying the loop out |
+| `--resume <run id>` | In place of the mode and module: carry a stopped Write run on from the step that stopped ([Resuming a run](#resuming-a-run)). Takes the limits above; keeps the run's own rows, notes, base branch and `--local` |
 
 ## Loop A
 
@@ -348,6 +350,66 @@ writer's and the reviewer's JSON results:
 
 The pull request still needs a person's review and merge. The loop never merges.
 
+### Claude's usage limit
+
+Loop runs use the same Claude subscription as everything else on the machine, so a long run can
+use up the 5-hour or the weekly window.
+
+- **A call the limit refuses** comes back with `api_error: "usage_limit_reached"`. The run stops
+  with `Stopped at <step>: Claude's usage limit was reached (You've hit your 5-hour limit · resets
+  4am (America/Toronto))`, followed by the resume command for Write (`Start the run again after
+  the reset` for Mine and Harvest). That line is in `stop.txt`, `summary.md` and the pull
+  request's description. In a nit round, the limit stops the run too, instead of dropping the
+  fixes as other failures there do: running out of quota says nothing about the nits.
+- **Before each Write batch** the script reads the quota with a headless `claude -p "/usage"`
+  (free: it runs no model; `usage.mjs` reads it) and logs both windows to `run.log`. At or above
+  `LOOP_USAGE_STOP_PCT` (85) on either window it stops before the batch, between two pushed
+  batches: `Stopped before batch 6: Claude's 5-hour usage is at 88% (limit 85%), resets 4am
+  (America/Toronto)`. One batch can use a good part of a 5-hour window, so a batch started below
+  the limit can still hit it; the resume covers that. The `/usage` text isn't a documented format,
+  so the script stops only on a clear reading (a percentage of 0 to 100 on a "Current session" or
+  "Current week" line); anything else is logged and the run goes on. `0` turns the check off. Mine
+  and Harvest only log the reading at the start: they are one miner call, with no batch to skip.
+
+### Resuming a run
+
+`loop/loop.sh --resume <run id>` carries a stopped Write run on: same record, worktree, branch and
+pull request, the run's own rows, notes, base branch and `--local`, and its limits unless the
+command gives new ones. The time limit starts again, and batch counts carry on, so
+`--max-batches` covers the whole run. The `loop-launch` skill writes the launch files
+(`launch-files.mjs resume <run id>`).
+
+- **The run's place:** Write keeps `state.tsv` in the run record (`state.mjs`), updated after
+  every step: the batch, its base commit, the writer's session and last answer, the last review's
+  answer and the commit it saw, the commit before the nit round, the batches passed, and the last
+  step that finished (`write-started`, `write`, `review-<r>:<verdict>`, `fix-<r>`, `nits`,
+  `nits-review`, `pushed`).
+- **Where it picks up** (`state.mjs next`):
+
+  | Last step | The resume |
+  | --- | --- |
+  | `pushed`, or none | Starts the next batch, as usual |
+  | `write-started` (the writer's first pass was cut off) | Resets to the batch's base and writes the batch again, in a new session |
+  | `write` | Review round 1 |
+  | `review-<r>:changes-needed` | Fix round r, in the writer's session, from the commit that review saw |
+  | `fix-<r>` | Review round r+1 |
+  | `review-<r>:pass` | The nit round, from the commit the review saw |
+  | `nits` | The nits' review |
+  | `nits-review` | Coverage, push and pull request |
+
+  A step a stop cut off starts again from the commit it started from, so a half-finished call's
+  commits are never reviewed or pushed. A step run again keeps its name (`batch-5-review-1`); its
+  earlier record files are replaced, and `steps.tsv` keeps a line for each call.
+- **What it refuses** (exit 2, nothing changed): a run that isn't Write, a run that finished
+  (`stop.txt` starts with `Done`), a record without `state.tsv` (runs started before resume
+  existed), and a run whose worktree is gone. A run still going holds the run lock, so its resume
+  exits 1.
+- **The record:** the stop being resumed moves from `stop.txt` to `stops.txt`, with its time, and
+  `run-info.tsv` gets a `resumed` line with the settings in force (the last value of a key wins).
+  The report lists earlier stops under the last one.
+- A stop for a person can be resumed once the cause is dealt with. After a stop for the review
+  round limit, the resume stops again unless it's given a higher `--max-rounds`.
+
 ## The agent call
 
 `run-agent.sh` makes every call the same way:
@@ -378,6 +440,7 @@ It stores the result, then classifies it, in this order:
 
 | Result | Means |
 | --- | --- |
+| `api_error` is `usage_limit_reached` (HTTP 429; `result` holds Claude's message with the reset time) | Claude's usage limit refused the call: stop, saying so with the reset time and, for Write, the resume command ([Claude's usage limit](#claudes-usage-limit)) |
 | Exit code 124 | The run's time ran out: stop for a person |
 | `subtype` is `error_max_turns` (the CLI exits 1 and still writes the JSON) | The call's turn limit was hit: stop for a person |
 | `subtype` is `success`, `is_error` is false, and `structured_output` is present | ok: the script reads the agent's answer from `structured_output`, including a `needs-human` status the agent sets itself |
