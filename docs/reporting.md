@@ -28,7 +28,11 @@ A run on `main` also updates the shared folders:
 | `coverage/` | The coverage page and `coverage.json`, from the last scheduled run. |
 | `history/` | `summary-history.jsonl` (the trend), `coverage-history.jsonl` and Allure's `history.jsonl`, the last 100 runs each. |
 
-Scoped tests publish only Playwright's report, as before. Runs older than 14 days are removed from
+Scoped tests publish the same three folders for their selection: the verdict and the expected
+count cover only the tests they selected, and the page is titled `Scoped tests on <branch>`. A
+scoped run never changes a shared folder, even when started by hand on main. Why: a selection
+says nothing about the whole suite, so it mustn't move the trend, the badge or `latest/`. Runs
+older than 14 days are removed from
 `runs/`; the shared folders are never pruned.
 
 ## The gate

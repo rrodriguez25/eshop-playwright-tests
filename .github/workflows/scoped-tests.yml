@@ -131,5 +131,6 @@ jobs:
       only_changed: ${{ needs.plan.outputs.only_changed }}
       shards: ${{ fromJSON(needs.plan.outputs.shards) }}
       label: ${{ needs.plan.outputs.label }}
+      allure: true # the Allure report and run summary; a scoped run changes no shared history
     secrets:
       USER_PASSWORD: ${{ secrets.USER_PASSWORD }}

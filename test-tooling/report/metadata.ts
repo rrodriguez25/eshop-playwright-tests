@@ -66,9 +66,10 @@ export function collectMetadata(env: NodeJS.ProcessEnv, startedAt: string, versi
   const server = env.GITHUB_SERVER_URL ?? 'https://github.com';
   const runUrl = env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID
     ? `${server}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : '';
-  const branch = env.GITHUB_REF_NAME ?? 'local';
+  // On a pull request GITHUB_REF_NAME is <number>/merge; GITHUB_HEAD_REF is its branch.
+  const branch = env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || 'local';
   return {
-    title: `Regression on ${branch}`,
+    title: `${env.SCOPED === 'true' ? 'Scoped tests' : 'Regression'} on ${branch}`,
     startedAt,
     branch,
     eshopRef: env.ESHOP_REF ?? 'unknown',

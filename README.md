@@ -162,6 +162,8 @@ pnpm test:loop                 # the loop scripts' own tests
     request that changes the CI workflows runs `@smoke` in 2 shards instead.
   - A first job lists the selection: no test means eShop never starts, and up to 60 tests run in
     one shard.
+  - Publishes the Allure report and a run summary with a verdict for the tests it selected, like
+    Regression, but never touches the trend, badge, `latest/` or coverage.
 - Both call **Setup eShop tests** (`.github/workflows/setup-eshop-tests.yml`), which holds the
   shared steps. Each shard typechecks the suite, checks out eShop at the commit pinned there,
   starts its AppHost with `ESHOP_USE_HTTP_ENDPOINTS=1` (every service on its http port, no

@@ -90,6 +90,7 @@ const outcome = buildSite({
   shardsReported: count('SHARDS_REPORTED'),
   isMain: process.env.GITHUB_REF === 'refs/heads/main',
   isScheduled: process.env.GITHUB_EVENT_NAME === 'schedule',
+  isScoped: process.env.SCOPED === 'true',
   env: process.env,
   generateAllure,
   coverage: () => computeCoverage(checkRepository(), new Date().toISOString(), sha.slice(0, 7)),

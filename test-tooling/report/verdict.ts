@@ -110,7 +110,9 @@ export interface PublishPlan {
  * Only complete runs on main (scheduled or by hand) feed history, latest and the badge; only the
  * scheduled run on main measures coverage, even when INCOMPLETE.
  */
-export function publishPlan(input: { isMain: boolean; isScheduled: boolean; verdict: Verdict }): PublishPlan {
-  const counts = input.isMain && input.verdict.kind !== 'INCOMPLETE';
-  return { appendHistory: counts, updateLatest: counts, updateBadge: counts, measureCoverage: input.isMain && input.isScheduled };
+export function publishPlan(input: { isMain: boolean; isScheduled: boolean; isScoped?: boolean; verdict: Verdict }): PublishPlan {
+  // A scoped run tests a selection, so it says nothing about the whole suite: it changes nothing shared.
+  const main = input.isMain && !input.isScoped;
+  const counts = main && input.verdict.kind !== 'INCOMPLETE';
+  return { appendHistory: counts, updateLatest: counts, updateBadge: counts, measureCoverage: main && input.isScheduled };
 }

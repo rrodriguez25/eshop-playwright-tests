@@ -25,7 +25,7 @@ on:
         type: string
         required: true
       allure:
-        description: Also publish the Allure report and the run summary, and on main the history, badge and coverage (docs/reporting.md)
+        description: Also publish the Allure report and the run summary, and for a Regression on main the history, badge and coverage (docs/reporting.md)
         type: boolean
         default: false
     secrets:
@@ -173,7 +173,10 @@ jobs:
     permissions:
       contents: write # publish-report.sh pushes the HTML report to the gh-pages branch
     steps:
+      # The count step lists the tests with --only-changed too, which needs the history.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.allure && inputs.only_changed != '' && '0' || '1' }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -202,15 +205,21 @@ jobs:
         if: ${{ hashFiles('all-blob-reports/*.zip') != '' }}
         run: pnpm exec playwright merge-reports --reporter=html,./test-tooling/bugs/reporter.ts,./test-tooling/report/reporter.ts all-blob-reports
 
-      # What a complete run reports, so a run that lost tests shows INCOMPLETE. Needs no eShop, but
-      # playwright.config.ts reads BASE_URL when it loads: the value write-ci-env.sh writes.
-      - name: Count the suite's tests
+      # What a complete run reports, so a run that lost tests shows INCOMPLETE: the same selection
+      # the shards ran (all of it for Regression). Needs no eShop, but playwright.config.ts reads
+      # BASE_URL when it loads: the value write-ci-env.sh writes.
+      - name: Count the selected tests
         id: count
         if: ${{ inputs.allure }}
         env:
           BASE_URL: http://localhost:5045
+          GREP: ${{ inputs.grep }}
+          ONLY_CHANGED: ${{ inputs.only_changed }}
         run: |
-          expected=$(pnpm exec playwright test --list | sed -n 's/^Total: \([0-9]*\) tests\? in.*/\1/p')
+          args=(--list --pass-with-no-tests)
+          if [[ -n $GREP ]]; then args+=(--grep "$GREP"); fi
+          if [[ -n $ONLY_CHANGED ]]; then args+=(--only-changed="$ONLY_CHANGED"); fi
+          expected=$(pnpm exec playwright test "${args[@]}" | sed -n 's/^Total: \([0-9]*\) tests\? in.*/\1/p')
           echo "Expected tests: ${expected:?playwright test --list printed no total}"
           echo "expected=$expected" >> "$GITHUB_OUTPUT"
 
@@ -221,6 +230,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           REPORT_LABEL: ${{ inputs.label }}
           ALLURE: ${{ inputs.allure }}
+          # A run with a selection is a Scoped tests run: it changes no shared history, even on main.
+          SCOPED: ${{ inputs.grep != '' || inputs.only_changed != '' }}
           EXPECTED_TESTS: ${{ steps.count.outputs.expected }}
           SHARDS: ${{ inputs.shards }}
           ALLURE_RESULTS_DIR: all-allure-results

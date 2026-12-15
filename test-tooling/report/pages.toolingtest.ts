@@ -213,6 +213,16 @@ test('Badge - GO is green with the floored rate, INCOMPLETE is never produced', 
   assert.throws(() => renderBadge(incomplete), /INCOMPLETE/);
 });
 
+test('Metadata - A scoped run is titled Scoped tests, with the pull request branch', () => {
+  const versions = { playwright: '1', chromium: '1' };
+  const scoped = collectMetadata({ SCOPED: 'true', GITHUB_REF_NAME: '51/merge', GITHUB_HEAD_REF: 'feat/x' }, '2026-12-14T04:00:00Z', versions);
+  const regression = collectMetadata({ GITHUB_REF_NAME: 'main' }, '2026-12-14T04:00:00Z', versions);
+
+  assert.equal(scoped.title, 'Scoped tests on feat/x');
+  assert.equal(scoped.branch, 'feat/x');
+  assert.equal(regression.title, 'Regression on main');
+});
+
 test('Metadata - Reads versions and the run URL from the environment', () => {
   const metadata = collectMetadata({
     GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '42', GITHUB_SHA: 'abc123',
