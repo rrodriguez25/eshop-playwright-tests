@@ -47,10 +47,18 @@ export abstract class BasePage<TParams extends RouteParams | void = void> {
 
   /**
    * Opens the page like `goto()`, with a query string, such as a catalog filter
-   * (`{ type: 3 }`) or a link that asks for the assistant (`Chatbot.DEEP_LINK_QUERY`).
+   * (`{ type: 3 }`) or a link that asks for the assistant (`Chatbot.DEEP_LINK_QUERY`). An array
+   * repeats its parameter once per value (`{ brand: [3, 5] }` is `brand=3&brand=5`).
    */
-  async gotoWithQuery(query: Record<string, string | number>, ...args: GotoArgs<TParams>): Promise<Response | null> {
-    const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]));
+  async gotoWithQuery(
+    query: Record<string, string | number | readonly (string | number)[]>,
+    ...args: GotoArgs<TParams>
+  ): Promise<Response | null> {
+    const search = new URLSearchParams(
+      Object.entries(query).flatMap(([key, value]) =>
+        (Array.isArray(value) ? value : [value]).map((one): [string, string] => [key, String(one)]),
+      ),
+    );
     const path = `${this.resolvePath(args[0])}?${search.toString()}`;
     return test.step(`Open ${this.constructor.name} at ${path}`, () => this.page.goto(path));
   }

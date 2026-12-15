@@ -61,6 +61,10 @@ export class HomePage extends BasePage {
   readonly typeFilterGroup: Locator;
   readonly allBrandsLink: Locator;
   readonly allTypesLink: Locator;
+  /** The selected brand options, or "All" when no brand is selected. */
+  readonly selectedBrandFilters: Locator;
+  /** The selected type options, or "All" when no type is selected. */
+  readonly selectedTypeFilters: Locator;
 
   // Results
   /** "101 products", "1 product". Rendered only when there are results. */
@@ -103,6 +107,9 @@ export class HomePage extends BasePage {
       .filter({ has: page.getByRole('heading', { name: HomePage.TEXTS.typeHeading }) });
     this.allBrandsLink = this.brandFilter(HomePage.TEXTS.allOption);
     this.allTypesLink = this.typeFilter(HomePage.TEXTS.allOption);
+    // Selection shows only as the "active" class; no attribute or role exposes it.
+    this.selectedBrandFilters = this.brandFilterGroup.getByRole('link').and(page.locator('.active'));
+    this.selectedTypeFilters = this.typeFilterGroup.getByRole('link').and(page.locator('.active'));
 
     this.productCount = page.getByText(/^\d+ products?$/);
     this.sortCombobox = page.getByRole('combobox', { name: new RegExp(`^${HomePage.TEXTS.sortLabel} `) });
@@ -172,6 +179,43 @@ export class HomePage extends BasePage {
   /** Chooses a type in the filters, adding it to the selection or removing it when selected. */
   async chooseType(type: string): Promise<void> {
     await test.step(`Choose type ${type} in the filters`, () => this.chooseFilter(this.typeFilter(type)));
+  }
+
+  /** Chooses "All" in the brand filters, clearing the brand selection. */
+  async chooseAllBrands(): Promise<void> {
+    await test.step('Choose All brands in the filters', () => this.chooseFilter(this.allBrandsLink));
+  }
+
+  /** Follows "Clear all filters" in the filters panel and waits for the unfiltered catalog. */
+  async clearAllFilters(): Promise<void> {
+    await test.step('Clear all filters', async () => {
+      const href = await this.filtersClearAllLink.getAttribute('href');
+      if (!href) throw new Error('"Clear all filters" has no link');
+      await this.filtersClearAllLink.click();
+      await expect(this.page).toHaveURL(href);
+      await expect(this.filtersClearAllLink).toBeHidden();
+    });
+  }
+
+  /**
+   * Asserts exactly these brands and types are selected in the filters; an empty list means the
+   * group's "All" option is the selected one.
+   */
+  async verifySelectedFilters(selected: { brands: string[]; types: string[] }): Promise<void> {
+    const label = (names: string[]) => (names.length ? names.join(', ') : HomePage.TEXTS.allOption);
+    await test.step(`Verify brands ${label(selected.brands)} and types ${label(selected.types)} are selected`, async () => {
+      const groups = [
+        { selectedOptions: this.selectedBrandFilters, option: (name: string) => this.brandFilter(name), names: selected.brands },
+        { selectedOptions: this.selectedTypeFilters, option: (name: string) => this.typeFilter(name), names: selected.types },
+      ];
+      for (const { selectedOptions, option, names } of groups) {
+        const expected = names.length ? names : [HomePage.TEXTS.allOption];
+        await expect(selectedOptions).toHaveCount(expected.length);
+        for (const name of expected) {
+          await expect(option(name), `${name} is selected`).toHaveClass(/\bactive\b/);
+        }
+      }
+    });
   }
 
   /**
