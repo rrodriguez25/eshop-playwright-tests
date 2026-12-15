@@ -1,7 +1,7 @@
 import { claims, expect, test } from '../../fixtures/test';
 import type { PaginatedCatalogItems } from '../../api/catalog-api-service';
 import { HomePage } from '../../pages/home-page';
-import { itemCountsByBrand, itemCountsByType, seededTypesAndBrands, typeAndBrandWithNoProducts, type NamedId } from '../../helpers/api/catalog';
+import { itemCountsByBrand, itemCountsByType, seededTypesAndBrands, typeAndBrandWithNoProducts, typeAndBrandWithOneProduct, type NamedId } from '../../helpers/api/catalog';
 
 /**
  * These tests read the shared catalog, so they filter by types and brands only seeded items have
@@ -187,6 +187,171 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
     await expect(homePage.typeFilter(type.name)).toBeDisabled();
   });
 });
+
+/**
+ * Like the filters' tests, these read the shared catalog through types and brands only seeded items
+ * have, so their counts and pages stay put while other tests create items. The one test that pages
+ * the whole catalog takes its page count from the count the same page shows.
+ */
+test.describe('Catalog list', { tag: '@catalog' }, () => {
+  test('Catalog - A page lists 9 products under the number of matching products', claims('CAT-UI-CATALOG-PAGE-SIZE', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
+    const matching = await catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageSize: 1 });
+    // Precondition: more products match than one page holds, so the page size is what limits it.
+    expect(Number(matching.count), `products of ${brand.name} or ${otherBrand.name}`).toBeGreaterThan(HomePage.PAGE_SIZE);
+
+    await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id] });
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.productCount).toHaveText(`${matching.count} products`);
+    await expect(homePage.productLinks).toHaveCount(HomePage.PAGE_SIZE);
+  });
+
+  test('Catalog - The count reads 1 product when one product matches', claims('CAT-UI-CATALOG-COUNT-ONE', 'ui'), async ({ homePage, catalogApi }) => {
+    const { type, brand } = await typeAndBrandWithOneProduct(catalogApi);
+
+    await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.productCount).toHaveText('1 product');
+    await expect(homePage.productLinks).toHaveCount(1);
+  });
+
+  test('Catalog - Next opens the next page and keeps the selected filters', claims('CAT-UI-CATALOG-PAGING', 'ui'), async ({ page, homePage, catalogApi }) => {
+    const { brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
+    const brands = [brand, otherBrand];
+    const secondPage = await catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageIndex: 1, pageSize: HomePage.PAGE_SIZE });
+    await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id] });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.nextPageLink.click();
+
+    await expect(page).toHaveURL(pageAddress(brands, 2));
+    await expect(homePage.currentPage).toHaveText('2');
+    await homePage.verifySelectedFilters({ brands: [brand.name, otherBrand.name], types: [] });
+    await homePage.verifyProducts(productsOf(secondPage, brands));
+  });
+
+  test('Catalog - Prev opens the previous page and keeps the selected filters', claims('CAT-UI-CATALOG-PAGING', 'ui'), async ({ page, homePage, catalogApi }) => {
+    const { brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
+    const brands = [brand, otherBrand];
+    const firstPage = await catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageIndex: 0, pageSize: HomePage.PAGE_SIZE });
+    await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id], page: 2 });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.previousPageLink.click();
+
+    await expect(page).toHaveURL(pageAddress(brands, 1));
+    await expect(homePage.currentPage).toHaveText('1');
+    await homePage.verifySelectedFilters({ brands: [brand.name, otherBrand.name], types: [] });
+    await homePage.verifyProducts(productsOf(firstPage, brands));
+  });
+
+  test('Catalog - A page number opens that page and keeps the selected filters', claims('CAT-UI-CATALOG-PAGING', 'ui'), async ({ page, homePage, catalogApi }) => {
+    const { brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
+    const brands = [brand, otherBrand];
+    const thirdPage = await catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageIndex: 2, pageSize: HomePage.PAGE_SIZE });
+    // Precondition: page 3 has products, so the page number links somewhere Next alone wouldn't reach.
+    expect(thirdPage.data.length, `products on page 3 of ${brand.name} or ${otherBrand.name}`).toBeGreaterThan(0);
+    await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id] });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.pageLink(3).click();
+
+    await expect(page).toHaveURL(pageAddress(brands, 3));
+    await expect(homePage.currentPage).toHaveText('3');
+    await homePage.verifySelectedFilters({ brands: [brand.name, otherBrand.name], types: [] });
+    await homePage.verifyProducts(productsOf(thirdPage, brands));
+  });
+
+  test('Catalog - Prev is disabled on the first page', claims('CAT-UI-CATALOG-PAGING-ENDS', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
+
+    await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id] });
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.currentPage).toHaveText('1');
+    await expect(homePage.previousPageControl).toHaveAttribute('aria-disabled', 'true');
+    await expect(homePage.previousPageLink).toHaveCount(0);
+  });
+
+  test('Catalog - Next is disabled on the last page', claims('CAT-UI-CATALOG-PAGING-ENDS', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
+    const matching = await catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageSize: 1 });
+    const lastPage = Math.ceil(Number(matching.count) / HomePage.PAGE_SIZE);
+
+    await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id], page: lastPage });
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.currentPage).toHaveText(String(lastPage));
+    await expect(homePage.nextPageControl).toHaveAttribute('aria-disabled', 'true');
+    await expect(homePage.nextPageLink).toHaveCount(0);
+  });
+
+  test('Catalog - Page numbers show the first, last and neighbouring pages with gaps between', claims('CAT-UI-CATALOG-PAGING-NUMBERS', 'ui'), async ({ homePage }) => {
+    const current = 5;
+
+    await homePage.gotoWithQuery({ page: current });
+
+    await homePage.verifyPageIsOpen();
+    // The last page follows from the count this same page shows, so items other tests create
+    // or delete can't make the two disagree.
+    const shown = Number((await homePage.productCount.textContent())?.match(/^(\d+)/)?.[1]);
+    const lastPage = Math.ceil(shown / HomePage.PAGE_SIZE);
+    expect(lastPage, 'pages in the whole catalog, enough for a gap after page 6').toBeGreaterThanOrEqual(current + 3);
+    const gap = HomePage.TEXTS.pageGap;
+    await expect(homePage.pageNumbers).toHaveText(['1', gap, '4', '5', '6', gap, String(lastPage)]);
+    await expect(homePage.currentPage).toHaveText(String(current));
+  });
+
+  test('Catalog - A result that fits on one page shows no page navigation', claims('CAT-UI-CATALOG-ONE-PAGE', 'ui'), async ({ homePage, catalogApi }) => {
+    const { types: [, type] } = await seededTypesAndBrands(catalogApi);
+    const ofType = await catalogApi.getItems({ type: [type.id], pageSize: 1 });
+    // Precondition: the type's products fit on one page.
+    expect(Number(ofType.count), `products of type ${type.name}`).toBeLessThanOrEqual(HomePage.PAGE_SIZE);
+
+    await homePage.gotoWithQuery({ type: type.id });
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.productLinks).toHaveCount(Number(ofType.count));
+    await expect(homePage.pagination).toBeHidden();
+  });
+
+  test('Catalog - With no matching product the catalog says so and offers Clear all filters', claims('CAT-UI-CATALOG-EMPTY', 'ui'), async ({ homePage, catalogApi }) => {
+    const { type, brand } = await typeAndBrandWithNoProducts(catalogApi);
+
+    await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.emptyHeading).toBeVisible();
+    await expect(homePage.emptyClearFiltersLink).toBeVisible();
+    await expect(homePage.productCount).toBeHidden();
+  });
+
+  test('Catalog - Clear all filters on the empty catalog shows the whole catalog', claims('CAT-UI-CATALOG-EMPTY', 'ui'), async ({ page, homePage, catalogApi }) => {
+    const { type, brand } = await typeAndBrandWithNoProducts(catalogApi);
+    await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.emptyClearFiltersLink.click();
+
+    await expect(page, 'the catalog address carries no filter').toHaveURL(url => url.pathname === '/' && url.search === '');
+    await homePage.verifySelectedFilters({ brands: [], types: [] });
+    await expect(homePage.productLinks).toHaveCount(HomePage.PAGE_SIZE);
+    await expect(homePage.pagination, 'the whole catalog spans several pages').toBeVisible();
+  });
+});
+
+/** The catalog's address for a page of these brands: no `page` value on the first page. */
+function pageAddress(brands: NamedId[], pageNumber: number): (url: URL) => boolean {
+  return url => {
+    const brandIds = url.searchParams.getAll('brand').map(Number);
+    const pageValue = url.searchParams.get('page');
+    return brandIds.length === brands.length
+      && brands.every(brand => brandIds.includes(brand.id))
+      && (pageNumber === 1 ? pageValue === null : pageValue === String(pageNumber));
+  };
+}
 
 /**
  * The name and brand name of each item on an item list page. Throws when an item isn't of one of

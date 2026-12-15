@@ -37,6 +37,9 @@ export class HomePage extends BasePage {
     pagination: 'Catalog pages',
     previousPage: 'Previous page',
     nextPage: 'Next page',
+    prev: 'Prev',
+    next: 'Next',
+    pageGap: '…',
     emptyHeading: 'No products match these filters',
     emptyMessage: 'Try removing a filter, or start over with the full collection.',
   } as const;
@@ -81,6 +84,12 @@ export class HomePage extends BasePage {
   readonly previousPageLink: Locator;
   /** Absent on the last page, where "Next" is plain text. */
   readonly nextPageLink: Locator;
+  /** "Prev": the previous page link, or on the first page plain text marked `aria-disabled`. */
+  readonly previousPageControl: Locator;
+  /** "Next": the next page link, or on the last page plain text marked `aria-disabled`. */
+  readonly nextPageControl: Locator;
+  /** The page numbers and the "…" gaps between them, in order. */
+  readonly pageNumbers: Locator;
   readonly currentPage: Locator;
   readonly emptyHeading: Locator;
   readonly emptyMessage: Locator;
@@ -120,6 +129,11 @@ export class HomePage extends BasePage {
     this.pagination = page.getByRole('navigation', { name: HomePage.TEXTS.pagination });
     this.previousPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.previousPage });
     this.nextPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.nextPage });
+    this.previousPageControl = this.pagination.getByText(HomePage.TEXTS.prev, { exact: true });
+    this.nextPageControl = this.pagination.getByText(HomePage.TEXTS.next, { exact: true });
+    // The gaps are aria-hidden and the current page has no role, so no role locator lists all three
+    // kinds in order; the page-numbers wrapper's children are exactly them.
+    this.pageNumbers = this.pagination.locator('.page-numbers > *');
     // The current page number is a span with aria-current but no role, so the accessibility tree doesn't expose it.
     this.currentPage = this.pagination.locator('[aria-current="page"]');
     this.emptyHeading = page.getByRole('heading', { name: HomePage.TEXTS.emptyHeading });
