@@ -8,7 +8,8 @@
 # Saves to $RUN_DIR: <step>.prompt.md, <step>.json (the raw result), <step>.stderr,
 # <step>.answer.json (the agent's answer), and one line in steps.tsv.
 # Sets:
-#   AGENT_STATUS   ok | needs-human | time | turns | failed
+#   AGENT_STATUS   ok | needs-human | time | turns | usage-limit | failed
+#   AGENT_LIMIT_TEXT  with usage-limit, Claude's message ("You've hit your 5-hour limit · resets …")
 #   AGENT_SESSION  the session id, to resume it later
 #   AGENT_ANSWER   the path of <step>.answer.json
 # Returns 0 when AGENT_STATUS is ok, 1 otherwise.
@@ -37,7 +38,7 @@ agent_uses_browser() { [[ $1 == scenario-miner || $1 == test-writer ]]; }
 
 run_agent() {
   local agent=$1 step=$2 schema=$3 prompt_file=$4 resume=${5:-}
-  AGENT_STATUS=failed
+  AGENT_STATUS=failed AGENT_LIMIT_TEXT=""
   AGENT_ANSWER="$RUN_DIR/$step.answer.json"
 
   local skill
@@ -90,11 +91,14 @@ run_agent() {
     timeout "${left}s" claude "${args[@]}" -- "$prompt" \
     > "$RUN_DIR/$step.json" 2> "$RUN_DIR/$step.stderr" || code=$?
 
-  local subtype is_error answer_status cost turns denied
-  IFS=$'\t' read -r subtype is_error answer_status cost turns denied \
+  local subtype is_error answer_status cost turns denied api_error
+  IFS=$'\t' read -r subtype is_error answer_status cost turns denied api_error \
     < <(node "$LOOP_LIB/json.mjs" result "$RUN_DIR/$step.json" "$AGENT_ANSWER")
 
-  if (( code == 124 )); then
+  if [[ $api_error == usage_limit_reached ]]; then
+    AGENT_STATUS=usage-limit
+    AGENT_LIMIT_TEXT=$(node "$LOOP_LIB/json.mjs" get "$RUN_DIR/$step.json" result)
+  elif (( code == 124 )); then
     AGENT_STATUS=time
   elif [[ $subtype == error_max_turns ]]; then
     AGENT_STATUS=turns

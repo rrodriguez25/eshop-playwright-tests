@@ -3,7 +3,8 @@
 //   node json.mjs result <result.json> <answer.json>
 //     Reads a `claude -p --output-format json` result, writes its structured_output to
 //     <answer.json> when there is one, and prints one tab-separated line:
-//     subtype, is_error, answer status (or "-"), total_cost_usd, num_turns, denied calls.
+//     subtype, is_error, answer status (or "-"), total_cost_usd, num_turns, denied calls, and
+//     api_error ("usage_limit_reached" when Claude's usage limit refused the call) or "-".
 //   node json.mjs render <template.md> <out.md> KEY=VALUE|KEY=@file ...
 //     Replaces each {{KEY}} in the template; @file inserts the file's text. A placeholder left
 //     unfilled is an error, so a prompt never goes out with a gap in it.
@@ -19,7 +20,7 @@ if (command === 'result') {
   try {
     result = JSON.parse(readFileSync(resultFile, 'utf8'));
   } catch {
-    console.log(['no-json', 'true', '-', '0', '0', '0'].join('\t'));
+    console.log(['no-json', 'true', '-', '0', '0', '0', '-'].join('\t'));
     process.exit(0);
   }
   const answer = result.structured_output;
@@ -32,6 +33,7 @@ if (command === 'result') {
       String(result.total_cost_usd ?? 0),
       String(result.num_turns ?? 0),
       String(result.permission_denials?.length ?? 0),
+      typeof result.api_error === 'string' && result.api_error ? result.api_error : '-',
     ].join('\t'),
   );
 } else if (command === 'render') {

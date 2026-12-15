@@ -23,7 +23,7 @@ test('result: a success with an answer writes the answer and prints its status',
     subtype: 'success', is_error: false, total_cost_usd: 0.5, num_turns: 12,
     permission_denials: [{}], structured_output: { status: 'pass', findings: [] },
   }));
-  assert.equal(run('result', file, answer).out, 'success\tfalse\tpass\t0.5\t12\t1');
+  assert.equal(run('result', file, answer).out, 'success\tfalse\tpass\t0.5\t12\t1\t-');
   assert.deepEqual(JSON.parse(readFileSync(answer, 'utf8')), { status: 'pass', findings: [] });
 });
 
@@ -31,14 +31,24 @@ test('result: a turn limit has no answer and keeps its subtype', () => {
   const file = join(dir, 'turns.json');
   const answer = join(dir, 'turns.answer.json');
   writeFileSync(file, JSON.stringify({ subtype: 'error_max_turns', is_error: true, num_turns: 3, permission_denials: [] }));
-  assert.equal(run('result', file, answer).out, 'error_max_turns\ttrue\t-\t0\t3\t0');
+  assert.equal(run('result', file, answer).out, 'error_max_turns\ttrue\t-\t0\t3\t0\t-');
   assert.equal(existsSync(answer), false);
 });
 
 test('result: output that is not JSON reads as no-json', () => {
   const file = join(dir, 'empty.json');
   writeFileSync(file, '');
-  assert.equal(run('result', file, join(dir, 'empty.answer.json')).out, 'no-json\ttrue\t-\t0\t0\t0');
+  assert.equal(run('result', file, join(dir, 'empty.answer.json')).out, 'no-json\ttrue\t-\t0\t0\t0\t-');
+});
+
+test('result: a usage-limit refusal prints usage_limit_reached', () => {
+  const file = join(dir, 'limit.json');
+  writeFileSync(file, JSON.stringify({
+    subtype: 'success', is_error: true, api_error_status: 429, api_error: 'usage_limit_reached',
+    result: "You've hit your 5-hour limit · resets 4am (America/Toronto)",
+    num_turns: 21, total_cost_usd: 0.59, permission_denials: [{}],
+  }));
+  assert.equal(run('result', file, join(dir, 'limit.answer.json')).out, 'success\ttrue\t-\t0.59\t21\t1\tusage_limit_reached');
 });
 
 test('render: fills values and @file contents', () => {

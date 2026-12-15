@@ -145,6 +145,12 @@ trap 'echo "Interrupted." > "$RUN_DIR/stop.txt"; exit 1' INT TERM
 finish_run() { echo "$1" > "$RUN_DIR/stop.txt"; exit 0; }
 stop_run() { echo "$1" > "$RUN_DIR/stop.txt"; exit 1; }
 
+# What to do once Claude's usage resets: Write runs resume, Mine and Harvest start again.
+after_reset() {
+  if [[ $MODE == write ]]; then echo "Resume after the reset: loop/loop.sh --resume $RUN_ID"
+  else echo "Start the run again after the reset."; fi
+}
+
 # Stops after an agent call that didn't end ok, saying why.
 stop_after_agent() {
   local step=$1 reason
@@ -154,6 +160,8 @@ stop_after_agent() {
       stop_run "Stopped for a person at $step: the agent needs a person. ${reason:-It gave no reason.}" ;;
     time) stop_run "Stopped at $step: the run's time limit ($LOOP_TIMEOUT_MIN min) ran out." ;;
     turns) stop_run "Stopped at $step: the call hit its turn limit; see $step.json." ;;
+    usage-limit)
+      stop_run "Stopped at $step: Claude's usage limit was reached (${AGENT_LIMIT_TEXT:-no message}). $(after_reset)" ;;
     *) stop_run "Stopped at $step: the call failed; see $step.stderr and $step.json in the run record." ;;
   esac
 }
@@ -245,6 +253,8 @@ nit_round() {
   render "$LOOP_HOME/loop/prompts/write-writer-nits.md" "$RUN_DIR/batch-$n-nits.task.md" \
     findings="@$RUN_DIR/batch-$n-nits.findings.md" repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
   if ! run_agent test-writer "batch-$n-nits" write "$RUN_DIR/batch-$n-nits.task.md" "$writer_session"; then
+    # Out of quota is a pause, not a verdict on the nits: stop where a resume can pick them up.
+    [[ $AGENT_STATUS == usage-limit ]] && stop_after_agent "batch-$n-nits"
     drop_nit_fixes "$n" "$before" "the writer's call ended with status $AGENT_STATUS"
     return 0
   fi
@@ -267,6 +277,7 @@ nit_round() {
     findings="@$RUN_DIR/batch-$n-nits.findings.md" disputed="@$RUN_DIR/batch-$n-nits.disputed.md" \
     repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
   if ! run_agent test-reviewer "batch-$n-nits-review" review "$RUN_DIR/batch-$n-nits-review.task.md"; then
+    [[ $AGENT_STATUS == usage-limit ]] && stop_after_agent "batch-$n-nits-review"
     drop_nit_fixes "$n" "$before" "the nit review's call ended with status $AGENT_STATUS"
     return 0
   fi
