@@ -74,7 +74,8 @@ test.describe('Item page', { tag: '@catalog' }, () => {
     await itemPage.zoomImageButton.click();
 
     await expect(itemPage.imageDialog).toBeVisible();
-    await expect(itemPage.imageDialog.getByRole('img', { name: item.name })).toBeVisible();
+    await expect(itemPage.enlargedImage).toBeVisible();
+    await expect(itemPage.enlargedImage).toHaveAccessibleName(item.name);
   });
 
   test('Catalog - Close image closes the enlarged item picture', claims('CAT-UI-ITEM-ZOOM', 'ui'), async ({ itemPage, testData }) => {
