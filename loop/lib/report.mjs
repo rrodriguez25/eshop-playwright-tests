@@ -149,7 +149,12 @@ function body(dir) {
   if (info.rows && info.rows !== '-') out.push('', `Rows asked for: \`${info.rows}\``);
   if (info.notes) out.push('', `The requester's notes for this run are in \`${info.notes}\` on the machine that ran it.`);
 
-  const added = batches.filter((b) => b.writer);
+  // Only batches that passed (or set their rows aside without a commit) are pushed: a batch that
+  // stopped is in the run's worktree, not in the pull request, so nothing it says is reported.
+  const written = batches.filter((b) => b.writer);
+  const pushed = (b) => b.outcome === 'passed' || b.outcome.startsWith('nothing committed');
+  const added = written.filter(pushed);
+  const unpushed = written.filter((b) => !pushed(b));
   out.push('', testsWrittenLine(added));
 
   out.push('', '### Added', '');
@@ -172,6 +177,9 @@ function body(dir) {
   out.push('### Needs attention', '');
   const decide = [];
   const todo = stoppedEarly(stop);
+  for (const b of unpushed) {
+    todo.push(`Batch ${b.n} isn't in this pull request (${b.outcome}): its commits stay in the run's worktree, and its notes are left out of this description.`);
+  }
   const know = [];
   for (const b of added) {
     for (const r of (b.writer.rows ?? []).filter((x) => x.result === 'set-aside')) {
