@@ -158,5 +158,25 @@
     "expected": "400 'Item id must be provided in the request body.', as the handler's check and the version 1.0 OpenAPI document say",
     "actual": "404 'Item with id 0 not found.': Id is an int that defaults to 0, so the null check never fires",
     "source": "src/Catalog.API/Apis/CatalogApi.cs:364-369; src/Catalog.API/Model/CatalogItem.cs:7"
+  },
+  "issue-2026-12-15-41111": {
+    "title": "GET /api/catalog/items with a negative page size or page index fails in the database and returns an undocumented 500",
+    "priority": "low",
+    "status": "open",
+    "module": "catalog",
+    "found": "writing",
+    "expected": "400, as the item list documents in both API versions and as the same API refuses an invalid item id (CatalogApi.cs:222-227)",
+    "actual": "500 'LIMIT must not be negative' for PageSize=-1, 500 'OFFSET must not be negative' for PageIndex=-1",
+    "source": "src/Catalog.API/Apis/CatalogApi.cs:162-163"
+  },
+  "issue-2026-12-15-36587": {
+    "title": "GET /api/catalog/items/withsemanticrelevance (version 2.0) with empty search text answers 200 with the whole catalog instead of 400",
+    "priority": "low",
+    "status": "open",
+    "module": "catalog",
+    "found": "writing",
+    "expected": "400: text is declared [Required, MinLength(1)], the version 2.0 OpenAPI document gives it minLength 1, and version 1.0 enforces it in its route ({text:minlength(1)}, CatalogApi.cs:60)",
+    "actual": "text= answers 200 with every item (count 101 with AI off); Catalog.API registers no validation for the query value (src/Catalog.API/Program.cs)",
+    "source": "src/Catalog.API/Apis/CatalogApi.cs:289"
   }
 }

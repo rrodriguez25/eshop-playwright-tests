@@ -55,18 +55,36 @@ export class CatalogApiService {
   ) {}
 
   async getItems(params: GetItemsParams = {}): Promise<PaginatedCatalogItems> {
-    const { pageIndex, pageSize, name, type, brand } = params;
-    const qs = new URLSearchParams();
-    qs.set('api-version', '2.0');
-    if (pageIndex !== undefined) qs.set('PageIndex', String(pageIndex));
-    if (pageSize !== undefined) qs.set('PageSize', String(pageSize));
-    if (name !== undefined) qs.set('name', name);
-    type?.forEach(t => qs.append('type', String(t)));
-    brand?.forEach(b => qs.append('brand', String(b)));
-
-    const response = await this.send('2.0', { method: 'get', path: '/api/catalog/items' },
-      () => this.request.get(`${this.baseUrl}/api/catalog/items?${qs.toString()}`));
+    const response = await this.requestItems(params);
     expectOk(response, 'GET /api/catalog/items');
+    return response.json() as Promise<PaginatedCatalogItems>;
+  }
+
+  /** Status of the version 2.0 item list, for tests that check a refusal (a negative page size). */
+  async getItemsStatus(params: GetItemsParams): Promise<number> {
+    const response = await this.requestItems(params);
+    return response.status();
+  }
+
+  /** Version 2.0 relevance search, with the text as a query value, a page at a time. */
+  async searchItems(text: string, page: PageParams = {}): Promise<PaginatedCatalogItems> {
+    const response = await this.requestSearch(text, page);
+    expectOk(response, 'GET /api/catalog/items/withsemanticrelevance');
+    return response.json() as Promise<PaginatedCatalogItems>;
+  }
+
+  /** Status of the version 2.0 relevance search; with `text` left out, the request carries none. */
+  async searchItemsStatus(text?: string): Promise<number> {
+    const response = await this.requestSearch(text, {});
+    return response.status();
+  }
+
+  /** Version 1.0 relevance search, with the text in the address, a page at a time. */
+  async searchItemsV1(text: string, page: PageParams = {}): Promise<PaginatedCatalogItems> {
+    const path = `/api/catalog/items/withsemanticrelevance/${encodeURIComponent(text)}`;
+    const response = await this.send('1.0', { method: 'get', path: '/api/catalog/items/withsemanticrelevance/{text}' },
+      () => this.request.get(`${this.baseUrl}${path}`, { params: v1PageParams(page) }));
+    expectOk(response, `GET ${path}`);
     return response.json() as Promise<PaginatedCatalogItems>;
   }
 
@@ -195,6 +213,30 @@ export class CatalogApiService {
   async getHealthStatus(): Promise<number> {
     const response = await this.request.get(`${this.baseUrl}/health`);
     return response.status();
+  }
+
+  private requestItems({ pageIndex, pageSize, name, type, brand }: GetItemsParams): Promise<APIResponse> {
+    const qs = new URLSearchParams();
+    qs.set('api-version', '2.0');
+    if (pageIndex !== undefined) qs.set('PageIndex', String(pageIndex));
+    if (pageSize !== undefined) qs.set('PageSize', String(pageSize));
+    if (name !== undefined) qs.set('name', name);
+    type?.forEach(t => qs.append('type', String(t)));
+    brand?.forEach(b => qs.append('brand', String(b)));
+
+    return this.send('2.0', { method: 'get', path: '/api/catalog/items' },
+      () => this.request.get(`${this.baseUrl}/api/catalog/items?${qs.toString()}`));
+  }
+
+  private requestSearch(text: string | undefined, { pageIndex, pageSize }: PageParams): Promise<APIResponse> {
+    const params: Record<string, string | number> = {
+      'api-version': '2.0',
+      ...(text === undefined ? {} : { text }),
+      ...(pageIndex === undefined ? {} : { PageIndex: pageIndex }),
+      ...(pageSize === undefined ? {} : { PageSize: pageSize }),
+    };
+    return this.send('2.0', { method: 'get', path: '/api/catalog/items/withsemanticrelevance' },
+      () => this.request.get(`${this.baseUrl}/api/catalog/items/withsemanticrelevance`, { params }));
   }
 
   private requestItemsByTypeAndBrand(typeId: number | string, brandId: number | undefined, page: PageParams): Promise<APIResponse> {

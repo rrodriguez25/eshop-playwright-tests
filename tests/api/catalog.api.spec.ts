@@ -46,6 +46,47 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
       });
       expect(result).toMatchObject({ pageIndex: 0, data: expect.any(Array) });
     });
+
+    test('Catalog - Item list pages through items in name order without repeating one', claims('CAT-READ-LIST-NAME-ORDER', 'api'), async ({ catalogApi, testData }) => {
+      const prefix = uniqueName('Ridge Lantern');
+      await Promise.all(['Delta', 'Alpha', 'Charlie'].map(model => testData.catalogItems.create({ name: `${prefix} ${model}` })));
+
+      const pages = await Promise.all([0, 1, 2].map(pageIndex => catalogApi.getItems({ name: prefix, pageSize: 1, pageIndex })));
+
+      const names = pages.flatMap(page => page.data.map(item => item.name));
+      expect(names).toEqual([`${prefix} Alpha`, `${prefix} Charlie`, `${prefix} Delta`]);
+    });
+
+    test('Catalog - Item list page past the last one is empty and still gives the total count', claims('CAT-READ-LIST-PAST-LAST-PAGE', 'api'), async ({ catalogApi, testData }) => {
+      const prefix = uniqueName('Ridge Lantern');
+      await Promise.all(['Classic', 'Compact'].map(model => testData.catalogItems.create({ name: `${prefix} ${model}` })));
+
+      // Two matching items fill page 0 of size 2, so page 1 is the first past the last.
+      const result = await catalogApi.getItems({ name: prefix, pageSize: 2, pageIndex: 1 });
+
+      expect(result.data).toEqual([]);
+      expect(result.count, 'items whose names start with the prefix').toBe(2);
+    });
+  });
+
+  test.describe('GET /api/catalog/items/withsemanticrelevance', () => {
+    for (const version of ['1.0', '2.0'] as const) {
+      test(`Catalog - Relevance search with no AI (version ${version}) returns a page of the items whose names start with the text`, claims('CAT-READ-SEMANTIC-NO-AI', 'api'), async ({ catalogApi, testData }) => {
+        const prefix = uniqueName('Summit Lantern');
+        const matching = await Promise.all(['Classic', 'Compact', 'Deluxe'].map(model => testData.catalogItems.create({ name: `${prefix} ${model}` })));
+        const containsOnly = await testData.catalogItems.create({ name: `Spare ${prefix}` });
+
+        const result = version === '1.0'
+          ? await catalogApi.searchItemsV1(prefix, { pageSize: 2 })
+          : await catalogApi.searchItems(prefix, { pageSize: 2 });
+
+        expect(result.count, 'items whose names start with the text').toBe(matching.length);
+        expect(result.data).toHaveLength(2);
+        const matchingIds = matching.map(item => item.id);
+        for (const item of result.data) expect(matchingIds).toContain(Number(item.id));
+        expect(result.data.map(item => Number(item.id))).not.toContain(containsOnly.id);
+      });
+    }
   });
 
   test.describe('GET /api/catalog/items/by', () => {

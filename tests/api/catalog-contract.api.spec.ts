@@ -48,6 +48,32 @@ test.describe('Catalog API contract', { tag: ['@catalog', '@api-contract'] }, ()
   });
 
   test.describe('error responses', () => {
+    for (const [field, page] of [['page size', { pageSize: -1 }], ['page index', { pageIndex: -1 }]] as const) {
+      test(`Catalog - GET /items (v2) with a negative ${field} returns the documented 400`, claims('CAT-VAL-LIST-NEGATIVE-PAGE', 'api'), async ({ catalogApi }) => {
+        // Known bug: a negative page size or index fails in the database and returns an undocumented 500.
+        await knownBug('issue-2026-12-15-41111', async () => {
+          const status = await catalogApi.getItemsStatus(page);
+
+          expect(status).toBe(400);
+        });
+      });
+    }
+
+    test('Catalog - GET /items/withsemanticrelevance (v2) with no search text returns the documented 400', claims('CAT-VAL-SEMANTIC-NO-TEXT', 'api'), async ({ catalogApi }) => {
+      const status = await catalogApi.searchItemsStatus();
+
+      expect(status).toBe(400);
+    });
+
+    test('Catalog - GET /items/withsemanticrelevance (v2) with empty search text returns the documented 400', claims('CAT-VAL-SEMANTIC-EMPTY-TEXT', 'api'), async ({ catalogApi }) => {
+      const status = await catalogApi.searchItemsStatus('');
+
+      // Known bug: empty search text answers 200 with the whole catalog.
+      await knownBug('issue-2026-12-15-36587', async () => {
+        expect(status).toBe(400);
+      });
+    });
+
     test('Catalog - GET /items/{id} with an invalid id returns the documented 400', claims('CAT-VAL-ITEM-ID-INVALID', 'api'), async ({ catalogApi }) => {
       await expect(catalogApi.getItem(0)).rejects.toThrow('GET /api/catalog/items/0 -> 400');
     });
