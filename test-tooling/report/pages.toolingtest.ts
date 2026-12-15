@@ -332,13 +332,13 @@ test('Coverage page - The graph has a 7 / 30 / 90 switch with 30 shown without s
   assert.match(html, /<script>[\s\S]*data-range[\s\S]*<\/script>/);
 });
 
-test('Coverage page - The graph plots covered and owed as counts', () => {
+test('Coverage page - Each range is one graph of the three percents', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145), coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS);
   const panel = html.match(/<div data-panel="30">[\s\S]*?<\/div><\/div>/)?.[0] ?? '';
 
-  assert.match(panel, /<title>Owed 2026-12-15: 160<\/title>/);
-  assert.match(panel, /<title>Covered 2026-12-01: 58<\/title>/);
+  assert.equal(panel.match(/<svg/g)?.length, 1);
   assert.match(panel, /<title>Scenarios 2026-12-15: 46%<\/title>/);
+  assert.doesNotMatch(html, /Owed 2026-12-15|Scenarios covered and owed/);
 });
 
 test('Coverage page - No history shows placeholders, not a broken card', () => {

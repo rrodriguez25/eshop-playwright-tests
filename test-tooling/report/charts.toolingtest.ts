@@ -10,11 +10,8 @@ test('Charts - A line chart of fractions shows percents, as before', () => {
   assert.match(svg, /aria-label="Coverage over time"/);
 });
 
-test('Charts - A line chart with a max shows counts on the axis and in tooltips', () => {
-  const svg = lineChart([{ label: 'Owed', points: [100, 160] }], ['2026-12-08', '2026-12-15'], { max: 160, format: String, label: 'Covered and owed' });
+test('Charts - A line chart takes its accessible name from the label option', () => {
+  const svg = lineChart([{ label: 'Scenarios', points: [0.4, 0.46] }], ['2026-12-08', '2026-12-15'], { label: 'Coverage, last 7 days' });
 
-  assert.match(svg, />160</);
-  assert.match(svg, />80</);
-  assert.match(svg, /<title>Owed 2026-12-15: 160<\/title>/);
-  assert.match(svg, /aria-label="Covered and owed"/);
+  assert.match(svg, /aria-label="Coverage, last 7 days"/);
 });

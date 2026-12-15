@@ -123,9 +123,10 @@ shard reported at all, nothing is published.
     Net counts only. Why: coverage falls when the catalog grows, even with no test lost, and the
     note says which it was.
   - Measurements written before the counts were recorded show "—" for them.
-- **Over time:** a graph of the Screens, Endpoints and Scenarios percentages, and of the covered
-  and owed counts, with a 7, 30 or 90 day switch (30 without JavaScript). A day counts once, with
-  its last measurement, since a manual "measure coverage" run can add a second one.
+- **Over time:** one graph of the Screens, Endpoints and Scenarios percentages, with a 7, 30 or 90
+  day switch (30 without JavaScript). A day counts once, with its last measurement, since a manual
+  "measure coverage" run can add a second one.
+- **Modules** and **By module** show the latest measurement only.
 
 ## A full Regression on a branch
 

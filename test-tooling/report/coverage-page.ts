@@ -71,19 +71,12 @@ ${WINDOWS.map((days) => windowColumn(daily, days)).join('\n')}</div></section>`;
 
 function panel(daily: CoverageHistoryEntry[], days: WindowDays): string {
   const points = lastDays(daily, days);
-  const labels = points.map(dayLabel);
-  const owedMax = Math.max(0, ...points.map((x) => x.scenariosOwed ?? 0));
-  const count = (key: 'scenariosCovered' | 'scenariosOwed') => points.map((x) => x[key] ?? null);
-  const percents = lineChart([
+  const chart = lineChart([
     { label: 'Screens', points: points.map((x) => x.screens) },
     { label: 'Endpoints', points: points.map((x) => x.endpoints) },
     { label: 'Scenarios', points: points.map((x) => x.scenarios) },
-  ], labels, { label: `Coverage, last ${days} days` });
-  const counts = lineChart([
-    { label: 'Covered', points: count('scenariosCovered') },
-    { label: 'Owed', points: count('scenariosOwed') },
-  ], labels, { max: owedMax || 1, format: (v) => String(Math.round(v)), label: `Scenarios covered and owed, last ${days} days` });
-  return `<div data-panel="${days}"${days === DEFAULT_RANGE ? '' : ' hidden'}>${percents}<h3 style="margin-top:18px">Scenarios covered and owed</h3>${counts}</div>`;
+  ], points.map(dayLabel), { label: `Coverage, last ${days} days` });
+  return `<div data-panel="${days}"${days === DEFAULT_RANGE ? '' : ' hidden'}>${chart}</div>`;
 }
 
 /** The graph, one point per day, with a switch between the windows; 30 days without script. */
