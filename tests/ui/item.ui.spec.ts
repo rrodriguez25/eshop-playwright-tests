@@ -8,6 +8,7 @@ test.describe('Item page', { tag: '@catalog' }, () => {
     const item = await testData.catalogItems.create();
 
     await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
 
     await expect(itemPage.productName).toHaveText(item.name);
   });
@@ -19,6 +20,7 @@ test.describe('Item page', { tag: '@catalog' }, () => {
     const item = await testData.catalogItems.create({ catalogBrandId: Number(brand.id) });
 
     await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
 
     await expect(itemPage.brand).toHaveText(brand.brand);
   });
@@ -27,6 +29,7 @@ test.describe('Item page', { tag: '@catalog' }, () => {
     const item = await testData.catalogItems.create({ description: 'Lightweight daypack with a padded laptop sleeve' });
 
     await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
 
     await expect(itemPage.description).toHaveText(item.description);
   });
@@ -35,6 +38,7 @@ test.describe('Item page', { tag: '@catalog' }, () => {
     const item = await testData.catalogItems.create({ price: 37.45 });
 
     await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
 
     await expect(itemPage.price).toHaveText('$37.45');
   });
@@ -43,6 +47,7 @@ test.describe('Item page', { tag: '@catalog' }, () => {
     const item = await testData.catalogItems.create({ price: 1234.5 });
 
     await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
 
     await expect(itemPage.price).toHaveText('$1,234.50');
   });
@@ -50,11 +55,13 @@ test.describe('Item page', { tag: '@catalog' }, () => {
   test('Catalog - Item page shows the new price after the price changes', claims('CAT-UI-ITEM-PRICE-CHANGED', 'ui'), async ({ itemPage, testData, catalogApi }) => {
     const item = await testData.catalogItems.create({ price: 20 });
     await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
     // Precondition: the page showed the old price before the change.
     await expect(itemPage.price).toHaveText('$20.00');
 
     await catalogApi.updateItem(item.id, { price: 25.5 });
     await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
 
     await expect(itemPage.price).toHaveText('$25.50');
   });
@@ -62,6 +69,7 @@ test.describe('Item page', { tag: '@catalog' }, () => {
   test('Catalog - Choosing the item picture opens an enlarged view of it', claims('CAT-UI-ITEM-ZOOM', 'ui'), async ({ itemPage, testData }) => {
     const item = await testData.catalogItems.create();
     await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
 
     await itemPage.zoomImageButton.click();
 
@@ -72,6 +80,7 @@ test.describe('Item page', { tag: '@catalog' }, () => {
   test('Catalog - Close image closes the enlarged item picture', claims('CAT-UI-ITEM-ZOOM', 'ui'), async ({ itemPage, testData }) => {
     const item = await testData.catalogItems.create();
     await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
     await itemPage.zoomImageButton.click();
 
     await itemPage.closeImageButton.click();
@@ -96,6 +105,7 @@ test.describe('Item page', { tag: '@catalog' }, () => {
       // Known bug: an id of 0 or less answers 500, as the page catches only the Catalog API's 404.
       // The navigation is inside the wrapper: once the 400 is handled, the page may answer an
       // empty 404 like a missing item (issue-2026-11-25-49350), which makes goto throw when headed.
+      // So a fix of this bug alone still fails here: it shows as fixed only once 49350 is fixed too.
       await knownBug('issue-2026-12-15-63894', async () => {
         await itemPage.goto({ itemId });
         await expect(itemPage.notFoundHeading).toBeVisible();
