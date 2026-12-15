@@ -1,9 +1,7 @@
 import { claims, expect, test } from '../../fixtures/test';
 import type { PaginatedCatalogItems } from '../../api/catalog-api-service';
+import { HomePage } from '../../pages/home-page';
 import { itemCountsByBrand, itemCountsByType, seededTypesAndBrands, type NamedId } from '../../helpers/api/catalog';
-
-/** Products per catalog page (`PageSize` in eShop's `Catalog.razor`). */
-const CATALOG_PAGE_SIZE = 9;
 
 /**
  * These tests read the shared catalog, so they filter by types and brands only seeded items have
@@ -15,7 +13,7 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
     const [ofBrand, ofOtherBrand, expected] = await Promise.all([
       catalogApi.getItems({ brand: [brand.id], pageSize: 1 }),
       catalogApi.getItems({ brand: [otherBrand.id], pageSize: 1 }),
-      catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageSize: CATALOG_PAGE_SIZE }),
+      catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageSize: HomePage.PAGE_SIZE }),
     ]);
     await homePage.gotoWithQuery({ brand: brand.id });
     await homePage.verifyPageIsOpen();
@@ -28,7 +26,7 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
 
   test('Catalog - Choosing a brand with a type selected lists only products of both', claims('CAT-READ-FILTER-BRAND-AND-TYPE', 'ui'), async ({ homePage, catalogApi }) => {
     const { types: [, type], brands: [brand] } = await seededTypesAndBrands(catalogApi);
-    const expected = await catalogApi.getItems({ type: [type.id], brand: [brand.id], pageSize: CATALOG_PAGE_SIZE });
+    const expected = await catalogApi.getItems({ type: [type.id], brand: [brand.id], pageSize: HomePage.PAGE_SIZE });
     // Precondition: the type and brand share products, so the check below isn't of an empty page.
     expect(expected.data.length, `products of type ${type.name} and brand ${brand.name}`).toBeGreaterThan(0);
     await homePage.gotoWithQuery({ type: type.id });
@@ -37,7 +35,7 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
     await homePage.chooseBrand(brand.name);
 
     await expect(homePage.productCount).toHaveText(new RegExp(`^${expected.count} products?$`));
-    await homePage.verifyProducts(productsOf(expected, [brand]));
+    await homePage.verifyProducts(productsOf(expected, [brand], [type]));
   });
 
   test('Catalog - Each brand filter counts the products of that brand within the chosen type', claims('CAT-READ-FACETS-BRAND-COUNTS', 'ui'), async ({ homePage, catalogApi }) => {
@@ -63,11 +61,17 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
   });
 });
 
-/** The name and brand name of each item on an item list page, for the brands given. */
-function productsOf(page: PaginatedCatalogItems, brands: NamedId[]): { name: string; brand: string }[] {
+/**
+ * The name and brand name of each item on an item list page. Throws when an item isn't of one of
+ * the brands, or of one of the types when given, so the expected list checks the filter itself.
+ */
+function productsOf(page: PaginatedCatalogItems, brands: NamedId[], types?: NamedId[]): { name: string; brand: string }[] {
   return page.data.map(item => {
     const brand = brands.find(candidate => candidate.id === Number(item.catalogBrandId));
     if (!brand) throw new Error(`${item.name} has brand ${item.catalogBrandId}, not one of the filtered brands`);
+    if (types && !types.some(type => type.id === Number(item.catalogTypeId))) {
+      throw new Error(`${item.name} has type ${item.catalogTypeId}, not one of the filtered types`);
+    }
     return { name: item.name, brand: brand.name };
   });
 }

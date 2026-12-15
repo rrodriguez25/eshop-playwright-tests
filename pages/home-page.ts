@@ -41,6 +41,9 @@ export class HomePage extends BasePage {
     emptyMessage: 'Try removing a filter, or start over with the full collection.',
   } as const;
 
+  /** Products per catalog page (`PageSize` in eShop's `Catalog.razor`). */
+  static readonly PAGE_SIZE = 9;
+
   readonly URL_PATH = '/';
   protected readonly readyIndicator: Locator;
   readonly subtitle: Locator;
