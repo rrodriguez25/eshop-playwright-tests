@@ -67,8 +67,13 @@ ${bars}
 </svg><div class="legend"><span><i style="background:${chartColor.series[0]}"></i>GO</span><span><i style="background:${chartColor.fail}"></i>NO-GO</span><span>dashed line: 90% threshold</span></div>`;
 }
 
+export interface LineChartOptions {
+  /** The chart's accessible name. */
+  label?: string;
+}
+
 /** Up to three series of fractions (0–1, null for a gap) over the same labels, named at their ends. */
-export function lineChart(series: { label: string; points: (number | null)[] }[], labels: string[]): string {
+export function lineChart(series: { label: string; points: (number | null)[] }[], labels: string[], options: LineChartOptions = {}): string {
   const width = 640;
   const height = 200;
   const left = 34;
@@ -102,5 +107,5 @@ export function lineChart(series: { label: string; points: (number | null)[] }[]
   const axis = `<text x="${left}" y="${height - 6}" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(labels[0] ?? '')}</text>
 <text x="${left + plotW}" y="${height - 6}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(labels.at(-1) ?? '')}</text>`;
   const legend = series.slice(0, 3).map((s, i) => `<span><i style="background:${chartColor.series[i] ?? chartColor.inkSoft}"></i>${escapeHtml(s.label)}</span>`).join('');
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" style="max-width:760px" role="img" aria-label="Coverage over time">${grid}${lines}${names}${axis}</svg><div class="legend">${legend}</div>`;
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" style="max-width:760px" role="img" aria-label="${escapeHtml(options.label ?? 'Coverage over time')}">${grid}${lines}${names}${axis}</svg><div class="legend">${legend}</div>`;
 }

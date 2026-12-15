@@ -13,7 +13,7 @@ import { renderBadge } from './badge';
 import { percent, type CoverageReport } from './coverage';
 import { renderCoveragePage } from './coverage-page';
 import {
-  appendJsonLine, isCoverageHistoryEntry, isSummaryHistoryEntry, pruneJsonLines, readJsonLines,
+  appendJsonLine, appendJsonLineWithinDays, COVERAGE_HISTORY_DAYS, isCoverageHistoryEntry, isSummaryHistoryEntry, pruneJsonLines, readJsonLines,
   type CoverageHistoryEntry, type SummaryHistoryEntry,
 } from './history';
 import { collectMetadata, type RunMetadata } from './metadata';
@@ -157,8 +157,9 @@ export function buildSite(input: SiteInput): SiteOutcome {
       date: report.measuredAt, commit: report.commit,
       screens: percent(report.totals.screens), endpoints: percent(report.totals.endpoints),
       scenarios: percent(report.totals.scenarios), ui: percent(report.totals.ui), api: percent(report.totals.api),
+      scenariosCovered: report.totals.scenarios.covered, scenariosOwed: report.totals.scenarios.total,
     };
-    appendJsonLine(coverageHistoryFile, entry);
+    appendJsonLineWithinDays(coverageHistoryFile, entry, COVERAGE_HISTORY_DAYS);
     written.push('history/coverage-history.jsonl');
     const history = readJsonLines(coverageHistoryFile, isCoverageHistoryEntry).entries;
     write('coverage/index.html', renderCoveragePage(report, history, { summary: `${input.siteUrl}/latest/summary/` }));

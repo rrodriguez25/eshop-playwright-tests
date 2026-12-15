@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeTempDir } from '../test-support';
-import { appendJsonLine, isCoverageHistoryEntry, pruneJsonLines, readJsonLines, type CoverageHistoryEntry } from './history';
+import { appendJsonLine, appendJsonLineWithinDays, isCoverageHistoryEntry, pruneJsonLines, readJsonLines, type CoverageHistoryEntry } from './history';
 
 function entry(n: number): CoverageHistoryEntry {
   return { date: `2026-12-${String(n % 28 + 1).padStart(2, '0')}`, commit: `c${n}`, screens: 0.5, endpoints: null, scenarios: 0.4, ui: 0.5, api: 0.3 };
@@ -44,4 +44,28 @@ test('History - Pruning keeps the newest lines of any file', () => {
   pruneJsonLines(file, 2);
 
   assert.equal(readFileSync(file, 'utf8'), '{"x":"c"}\n{"x":"d"}\n');
+});
+
+test('History - A coverage entry is read with or without its scenario counts', () => {
+  assert.equal(isCoverageHistoryEntry({ ...entry(1), scenariosCovered: 5, scenariosOwed: 10 }), true);
+  assert.equal(isCoverageHistoryEntry(entry(1)), true);
+  assert.equal(isCoverageHistoryEntry({ ...entry(1), scenariosOwed: '10' }), false);
+});
+
+test('History - Appending within days drops entries older than the window', () => {
+  const file = join(makeTempDir(), 'coverage-history.jsonl');
+
+  for (const date of ['2026-01-01', '2026-03-01', '2026-05-10']) appendJsonLineWithinDays(file, { ...entry(1), date, commit: date }, 120);
+
+  const { entries } = readJsonLines(file, isCoverageHistoryEntry);
+  assert.deepEqual(entries.map((e) => e.commit), ['2026-03-01', '2026-05-10']);
+});
+
+test('History - Appending within days keeps a line it cannot date', () => {
+  const file = join(makeTempDir(), 'coverage-history.jsonl');
+  appendFileSync(file, '{"date":"2026-12-02","comm\n');
+
+  appendJsonLineWithinDays(file, { ...entry(1), date: '2026-12-15' }, 120);
+
+  assert.equal(readJsonLines(file, isCoverageHistoryEntry).skipped, 1);
 });
