@@ -67,8 +67,24 @@ ${bars}
 </svg><div class="legend"><span><i style="background:${chartColor.series[0]}"></i>GO</span><span><i style="background:${chartColor.fail}"></i>NO-GO</span><span>dashed line: 90% threshold</span></div>`;
 }
 
-/** Up to three series of fractions (0–1, null for a gap) over the same labels, named at their ends. */
-export function lineChart(series: { label: string; points: (number | null)[] }[], labels: string[]): string {
+export interface LineChartOptions {
+  /** The top of the y axis; 1 by default, for fractions. */
+  max?: number;
+  /** How a value reads on the axis and in tooltips; a whole percent by default. */
+  format?: (value: number) => string;
+  /** The chart's accessible name. */
+  label?: string;
+}
+
+const asPercent = (value: number) => `${Math.round(value * 100)}%`;
+
+/**
+ * Up to three series over the same labels (null for a gap), named at their ends. Fractions 0–1
+ * by default; counts with `max` and `format`.
+ */
+export function lineChart(series: { label: string; points: (number | null)[] }[], labels: string[], options: LineChartOptions = {}): string {
+  const max = options.max !== undefined && options.max > 0 ? options.max : 1;
+  const format = options.format ?? asPercent;
   const width = 640;
   const height = 200;
   const left = 34;
@@ -78,16 +94,16 @@ export function lineChart(series: { label: string; points: (number | null)[] }[]
   const plotW = width - left - right;
   const plotH = height - top - bottom;
   const x = (i: number) => left + (labels.length <= 1 ? plotW / 2 : (plotW * i) / (labels.length - 1));
-  const y = (v: number) => top + plotH * (1 - v);
-  const grid = [0, 0.5, 1].map((v) => `<line x1="${left}" x2="${left + plotW}" y1="${y(v)}" y2="${y(v)}" style="stroke:${chartColor.line}"/>
-<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">${v * 100}%</text>`).join('');
+  const y = (v: number) => top + plotH * (1 - v / max);
+  const grid = [0, max / 2, max].map((v) => `<line x1="${left}" x2="${left + plotW}" y1="${y(v)}" y2="${y(v)}" style="stroke:${chartColor.line}"/>
+<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(format(v))}</text>`).join('');
   const ends: { label: string; x: number; y: number }[] = [];
   const lines = series.slice(0, 3).map((s, index) => {
     const color = chartColor.series[index] ?? chartColor.inkSoft;
     const points = s.points.map((v, i) => (v === null ? null : { x: x(i), y: y(v), v, label: labels[i] ?? '' }));
     const path = points.reduce((d, p, i) => (p === null ? d : `${d}${i === 0 || points[i - 1] === null ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`), '');
     const dots = points.map((p) => (p === null ? '' : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" style="fill:${color};stroke:${chartColor.surface}" stroke-width="2">
-<title>${escapeHtml(s.label)} ${escapeHtml(p.label)}: ${Math.round(p.v * 100)}%</title></circle>`)).join('');
+<title>${escapeHtml(s.label)} ${escapeHtml(p.label)}: ${escapeHtml(format(p.v))}</title></circle>`)).join('');
     const last = [...points].reverse().find((p) => p !== null);
     if (last) ends.push({ label: s.label, x: last.x + 8, y: last.y + 4 });
     return `<path d="${path}" fill="none" style="stroke:${color}" stroke-width="2"/>${dots}`;
@@ -102,5 +118,5 @@ export function lineChart(series: { label: string; points: (number | null)[] }[]
   const axis = `<text x="${left}" y="${height - 6}" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(labels[0] ?? '')}</text>
 <text x="${left + plotW}" y="${height - 6}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(labels.at(-1) ?? '')}</text>`;
   const legend = series.slice(0, 3).map((s, i) => `<span><i style="background:${chartColor.series[i] ?? chartColor.inkSoft}"></i>${escapeHtml(s.label)}</span>`).join('');
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" style="max-width:760px" role="img" aria-label="Coverage over time">${grid}${lines}${names}${axis}</svg><div class="legend">${legend}</div>`;
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" style="max-width:760px" role="img" aria-label="${escapeHtml(options.label ?? 'Coverage over time')}">${grid}${lines}${names}${axis}</svg><div class="legend">${legend}</div>`;
 }
