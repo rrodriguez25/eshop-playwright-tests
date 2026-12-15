@@ -28,6 +28,10 @@ on:
         description: Also publish the Allure report and the run summary, and for a Regression on main the history, badge and coverage (docs/reporting.md)
         type: boolean
         default: false
+      environment:
+        description: Where the tested eShop runs, shown on the run summary and in Allure. Local is the eShop each shard starts in its runner
+        type: string
+        default: Local
       measure_coverage:
         description: Measure coverage although the run isn't scheduled (a Regression started by hand on main)
         type: boolean
@@ -238,6 +242,7 @@ jobs:
           REPORT_LABEL: ${{ inputs.label }}
           ALLURE: ${{ inputs.allure }}
           MEASURE_COVERAGE: ${{ inputs.measure_coverage }}
+          TEST_ENVIRONMENT: ${{ inputs.environment }}
           # A run with a selection is a Scoped tests run: it changes no shared history, even on main.
           SCOPED: ${{ inputs.grep != '' || inputs.only_changed != '' }}
           EXPECTED_TESTS: ${{ steps.count.outputs.expected }}
