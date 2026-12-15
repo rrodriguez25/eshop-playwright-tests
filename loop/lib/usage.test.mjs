@@ -63,7 +63,7 @@ function gate(usageText, stopPct) {
   const bin = join(run, 'bin');
   spawnSync(bash, ['-c', `mkdir -p "$1"`, '-', bin]);
   writeFileSync(join(run, 'usage.json'), result(usageText));
-  writeFileSync(join(bin, 'claude'), `#!/usr/bin/env bash\ncat "${join(run, 'usage.json').replace(/\\/g, '/')}"\n`);
+  writeFileSync(join(bin, 'claude'), `#!/usr/bin/env bash\ncat "${join(run, 'usage.json').replace(/\\/g, '/')}"\n`, { mode: 0o755 });
   const script = [
     'source "$LIB/common.sh"; source "$LIB/run-agent.sh"',
     'RUN_DIR="$RUN"; LOOP_USAGE_STOP_PCT=$PCT',
