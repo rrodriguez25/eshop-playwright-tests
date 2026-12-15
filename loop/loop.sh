@@ -201,28 +201,41 @@ fi
 
 # --- Write: tests for approved rows ---------------------------------------------------------------
 
-# Reviews batch $1 from commit $2 until it passes; a fix round resumes the writer's session.
+# The run's place in state.tsv (state.mjs), so `--resume` can carry it on from the step that stopped.
+state_set() { node "$LOOP_LIB/state.mjs" set "$RUN_DIR/state.tsv" "$@"; }
+state_get() { node "$LOOP_LIB/state.mjs" get "$RUN_DIR/state.tsv" "$1"; }
+
+# Reviews batch $1 from commit $2 until it passes; a fix round resumes the writer's session ($4).
+# Starts at review round $5 (default 1); with $6 set, starts with that round's fix instead, for a
+# resume after review round $5 asked for changes. Leaves the passing review in state (review_answer).
 review_batch() {
-  local n=$1 base=$2 writer_answer=$3 writer_session=$4 round=1 verdict
+  local n=$1 base=$2 writer_answer=$3 writer_session=$4 round=${5:-1} fix_first=${6:-} verdict review_answer
   while :; do
-    node "$LOOP_LIB/report.mjs" batch "$writer_answer" > "$RUN_DIR/batch-$n.md"
-    render "$LOOP_HOME/loop/prompts/write-reviewer.md" "$RUN_DIR/batch-$n-review-$round.task.md" \
-      module="$MODULE" base="$base" head="$(git rev-parse HEAD)" batch="@$RUN_DIR/batch-$n.md" \
-      repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
-    run_agent test-reviewer "batch-$n-review-$round" review "$RUN_DIR/batch-$n-review-$round.task.md" ||
-      stop_after_agent "batch-$n-review-$round"
-    verdict=$(node "$LOOP_LIB/json.mjs" get "$AGENT_ANSWER" status)
-    case $verdict in
-      pass) return 0 ;;
-      changes-needed) ;;
-      *) stop_run "Stopped at batch-$n-review-$round: unexpected verdict '$verdict'." ;;
-    esac
+    if [[ -n $fix_first ]]; then
+      review_answer=$(state_get review_answer)
+      fix_first=""
+    else
+      node "$LOOP_LIB/report.mjs" batch "$writer_answer" > "$RUN_DIR/batch-$n.md"
+      render "$LOOP_HOME/loop/prompts/write-reviewer.md" "$RUN_DIR/batch-$n-review-$round.task.md" \
+        module="$MODULE" base="$base" head="$(git rev-parse HEAD)" batch="@$RUN_DIR/batch-$n.md" \
+        repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
+      run_agent test-reviewer "batch-$n-review-$round" review "$RUN_DIR/batch-$n-review-$round.task.md" ||
+        stop_after_agent "batch-$n-review-$round"
+      review_answer=$AGENT_ANSWER
+      verdict=$(node "$LOOP_LIB/json.mjs" get "$review_answer" status)
+      case $verdict in
+        pass | changes-needed)
+          state_set "step=review-$round:$verdict" "review_answer=$review_answer" "review_head=$(git rev-parse HEAD)" ;;
+        *) stop_run "Stopped at batch-$n-review-$round: unexpected verdict '$verdict'." ;;
+      esac
+      [[ $verdict == pass ]] && return 0
+    fi
     if (( round >= LOOP_MAX_ROUNDS )); then
       echo "stopped: changes still needed after $round review rounds" > "$RUN_DIR/batch-$n.outcome"
       stop_run "Stopped for a person: batch $n still needs changes after $round review rounds. The last findings are in batch-$n-review-$round.answer.json."
     fi
-    node "$LOOP_LIB/json.mjs" get "$AGENT_ANSWER" summary > "$RUN_DIR/batch-$n-review-$round.summary.md"
-    node "$LOOP_LIB/report.mjs" findings "$AGENT_ANSWER" > "$RUN_DIR/batch-$n-review-$round.findings.md"
+    node "$LOOP_LIB/json.mjs" get "$review_answer" summary > "$RUN_DIR/batch-$n-review-$round.summary.md"
+    node "$LOOP_LIB/report.mjs" findings "$review_answer" > "$RUN_DIR/batch-$n-review-$round.findings.md"
     render "$LOOP_HOME/loop/prompts/write-writer-fix.md" "$RUN_DIR/batch-$n-fix-$round.task.md" \
       round="$round" max_rounds="$LOOP_MAX_ROUNDS" \
       review_summary="@$RUN_DIR/batch-$n-review-$round.summary.md" \
@@ -232,6 +245,7 @@ review_batch() {
     writer_answer=$AGENT_ANSWER
     node "$LOOP_LIB/report.mjs" set-aside "$writer_answer" >> "$RUN_DIR/set-aside.txt"
     check_worktree "batch-$n-fix-$round"
+    state_set "step=fix-$round" "writer_answer=$writer_answer"
     round=$(( round + 1 ))
   done
 }
@@ -248,24 +262,33 @@ drop_nit_fixes() {
 
 # After batch $1 passes review with nits (review answer $3), one round to fix them: the writer's
 # session ($2) fixes or disputes each, and a review scoped to those commits checks them. The
-# commits stay only if the checks and that review pass; nothing in this round stops the run.
+# commits stay only if the checks and that review pass; nothing in this round stops the run, except
+# Claude's usage limit, which stops it where a resume picks the round up. $4 = nits-review starts
+# at the nits' review, for a resume after the writer's part finished.
 nit_round() {
-  local n=$1 writer_session=$2 passed_review=$3 before after nit_answer verdict
+  local n=$1 writer_session=$2 passed_review=$3 start=${4:-nits} before after nit_answer verdict
   node "$LOOP_LIB/report.mjs" nits "$passed_review" > "$RUN_DIR/batch-$n-nits.findings.md"
   [[ -s $RUN_DIR/batch-$n-nits.findings.md ]] || return 0
-  before=$(git rev-parse HEAD)
-  log "Batch $n: nit round"
 
-  render "$LOOP_HOME/loop/prompts/write-writer-nits.md" "$RUN_DIR/batch-$n-nits.task.md" \
-    findings="@$RUN_DIR/batch-$n-nits.findings.md" repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
-  if ! run_agent test-writer "batch-$n-nits" write "$RUN_DIR/batch-$n-nits.task.md" "$writer_session"; then
-    # Out of quota is a pause, not a verdict on the nits: stop where a resume can pick them up.
-    [[ $AGENT_STATUS == usage-limit ]] && stop_after_agent "batch-$n-nits"
-    drop_nit_fixes "$n" "$before" "the writer's call ended with status $AGENT_STATUS"
-    return 0
+  if [[ $start == nits-review ]]; then
+    before=$(state_get nits_before) nit_answer=$(state_get nits_answer)
+    log "Batch $n: nit round, from its review"
+  else
+    before=$(git rev-parse HEAD)
+    state_set "nits_before=$before"
+    log "Batch $n: nit round"
+    render "$LOOP_HOME/loop/prompts/write-writer-nits.md" "$RUN_DIR/batch-$n-nits.task.md" \
+      findings="@$RUN_DIR/batch-$n-nits.findings.md" repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
+    if ! run_agent test-writer "batch-$n-nits" write "$RUN_DIR/batch-$n-nits.task.md" "$writer_session"; then
+      # Out of quota is a pause, not a verdict on the nits: stop where a resume can pick them up.
+      [[ $AGENT_STATUS == usage-limit ]] && stop_after_agent "batch-$n-nits"
+      drop_nit_fixes "$n" "$before" "the writer's call ended with status $AGENT_STATUS"
+      return 0
+    fi
+    nit_answer=$AGENT_ANSWER
+    check_worktree "batch-$n-nits"
+    state_set "step=nits" "nits_answer=$nit_answer"
   fi
-  nit_answer=$AGENT_ANSWER
-  check_worktree "batch-$n-nits"
   after=$(git rev-parse HEAD)
   if [[ $after == "$before" ]]; then
     echo "all disputed" > "$RUN_DIR/batch-$n-nits.outcome"
@@ -296,10 +319,97 @@ nit_round() {
   fi
 }
 
+# Runs batch $1 from step $2, a state.mjs `next` line: write (a new batch), rewrite, review <r>,
+# fix <r>, nits, nits-review or finish. Every step but the first starts from what state.tsv says,
+# and a step a stop cut off starts again from the commit it started from. Returns 0 when the batch
+# is pushed or set aside; stops the run otherwise. Counts passed batches in write_mode's `passed`.
+run_batch() {
+  local n=$1 entry=$2 base writer_session writer_answer aside head round done_before done_after
+  base=$(state_get base)
+  done_before=$(node "$LOOP_LIB/rows.mjs" done "$RUN_DIR/coverage-before-$n.json")
+
+  if [[ $entry == write || $entry == rewrite ]]; then
+    if [[ $entry == rewrite ]]; then
+      log "Batch $n: the writer's first pass was cut off; writing the batch again from $base"
+      git reset -q --hard "$base"
+      check_worktree "batch-$n-rewrite"
+    fi
+    state_set "step=write-started"
+    render "$LOOP_HOME/loop/prompts/write-writer.md" "$RUN_DIR/batch-$n-write.task.md" \
+      module="$MODULE" rows="@$RUN_DIR/batch-$n.rows.md" notes="@$NOTES_BLOCK"
+    run_agent test-writer "batch-$n-write" write "$RUN_DIR/batch-$n-write.task.md" || stop_after_agent "batch-$n-write"
+    writer_session=$AGENT_SESSION writer_answer=$AGENT_ANSWER
+    aside=$(node "$LOOP_LIB/report.mjs" set-aside "$writer_answer")
+    [[ -n $aside ]] && echo "$aside" >> "$RUN_DIR/set-aside.txt"
+    check_worktree "batch-$n-write"
+
+    head=$(git rev-parse HEAD)
+    if [[ $head == "$base" ]]; then
+      if [[ -n $aside ]]; then
+        echo "nothing committed; rows set aside" > "$RUN_DIR/batch-$n.outcome"
+        log "Batch $n: no commit; the writer set aside $(echo "$aside" | wc -l) row(s)"
+        state_set "step=pushed"
+        return 0
+      fi
+      echo "stopped: nothing committed" > "$RUN_DIR/batch-$n.outcome"
+      stop_run "Stopped for a person: batch $n committed nothing and set no row aside."
+    fi
+    state_set "step=write" "writer_session=$writer_session" "writer_answer=$writer_answer"
+    entry="review 1"
+  else
+    writer_session=$(state_get writer_session) writer_answer=$(state_get writer_answer)
+    log "Batch $n: resuming at $entry"
+  fi
+
+  case $entry in
+    "review "*)
+      review_batch "$n" "$base" "$writer_answer" "$writer_session" "${entry#review }"
+      entry=nits ;;
+    "fix "*)
+      # The fix round may have been cut off halfway: start it from the commit its review saw.
+      git reset -q --hard "$(state_get review_head)"
+      check_worktree "batch-$n-fix-${entry#fix }"
+      review_batch "$n" "$base" "$writer_answer" "$writer_session" "${entry#fix }" fix
+      entry=nits ;;
+  esac
+  case $entry in
+    nits)
+      git reset -q --hard "$(state_get review_head)"
+      check_worktree "batch-$n-nits"
+      nit_round "$n" "$writer_session" "$(state_get review_answer)" ;;
+    nits-review)
+      nit_round "$n" "$writer_session" "$(state_get review_answer)" nits-review ;;
+  esac
+  state_set "step=nits-review"
+
+  coverage_report "$RUN_DIR/coverage-after-$n.json"
+  done_after=$(node "$LOOP_LIB/rows.mjs" done "$RUN_DIR/coverage-after-$n.json")
+  if (( done_after <= done_before )); then
+    echo "stopped: passed review but claimed no new row" > "$RUN_DIR/batch-$n.outcome"
+    stop_run "Stopped for a person: batch $n passed review but claimed no new row, so the run isn't making progress. It wasn't pushed."
+  fi
+  echo "passed" > "$RUN_DIR/batch-$n.outcome"
+  passed=$(( passed + 1 ))
+
+  push_run_branch || stop_run "Pushing $RUN_BRANCH failed; batch $n is committed in the worktree."
+  node "$LOOP_LIB/report.mjs" body "$RUN_DIR" "$RUN_DIR/report.md"
+  upsert_pull_request "test($MODULE): tests from Loop A, Write ($RUN_STAMP)" "$RUN_DIR/report.md" ||
+    stop_run "Opening or updating the pull request failed; batch $n is pushed."
+  state_set "step=pushed" "passed=$passed"
+}
+
+# Writes batches until no row is missing, a limit is reached or a batch stops for a person.
+# $1 is where to start, a state.mjs `next` line: new-batch for a new run, anything else carries a
+# resumed run's last batch on first.
 write_mode() {
-  local n=0 passed=0 count done_before done_after base head
+  local entry=${1:-new-batch} n passed count next
+  n=$(state_get batch) passed=$(state_get passed)
+  n=${n:-0} passed=${passed:-0}
+  if [[ $entry != new-batch ]]; then
+    run_batch "$n" "$entry"
+  fi
   while :; do
-    local next=$(( n + 1 ))
+    next=$(( n + 1 ))
     coverage_report "$RUN_DIR/coverage-before-$next.json"
     count=$(node "$LOOP_LIB/rows.mjs" missing "$RUN_DIR/coverage-before-$next.json" "$ROWS" \
       "$RUN_DIR/set-aside.txt" "$RUN_DIR/batch-$next.rows.md")
@@ -317,45 +427,9 @@ write_mode() {
     # A batch started near the limit would likely stop halfway; stop cleanly between batches.
     usage_gate "batch-$next" || stop_run "Stopped before batch $next: $USAGE_STOP. $(after_reset)"
     n=$next
-    done_before=$(node "$LOOP_LIB/rows.mjs" done "$RUN_DIR/coverage-before-$n.json")
-    base=$(git rev-parse HEAD)
+    state_set "batch=$n" "base=$(git rev-parse HEAD)"
     log "Batch $n: $count row(s) still missing"
-
-    render "$LOOP_HOME/loop/prompts/write-writer.md" "$RUN_DIR/batch-$n-write.task.md" \
-      module="$MODULE" rows="@$RUN_DIR/batch-$n.rows.md" notes="@$NOTES_BLOCK"
-    run_agent test-writer "batch-$n-write" write "$RUN_DIR/batch-$n-write.task.md" || stop_after_agent "batch-$n-write"
-    local writer_session=$AGENT_SESSION writer_answer=$AGENT_ANSWER aside
-    aside=$(node "$LOOP_LIB/report.mjs" set-aside "$writer_answer")
-    [[ -n $aside ]] && echo "$aside" >> "$RUN_DIR/set-aside.txt"
-    check_worktree "batch-$n-write"
-
-    head=$(git rev-parse HEAD)
-    if [[ $head == "$base" ]]; then
-      if [[ -n $aside ]]; then
-        echo "nothing committed; rows set aside" > "$RUN_DIR/batch-$n.outcome"
-        log "Batch $n: no commit; the writer set aside $(echo "$aside" | wc -l) row(s)"
-        continue
-      fi
-      echo "stopped: nothing committed" > "$RUN_DIR/batch-$n.outcome"
-      stop_run "Stopped for a person: batch $n committed nothing and set no row aside."
-    fi
-
-    review_batch "$n" "$base" "$writer_answer" "$writer_session"
-    nit_round "$n" "$writer_session" "$AGENT_ANSWER"
-
-    coverage_report "$RUN_DIR/coverage-after-$n.json"
-    done_after=$(node "$LOOP_LIB/rows.mjs" done "$RUN_DIR/coverage-after-$n.json")
-    if (( done_after <= done_before )); then
-      echo "stopped: passed review but claimed no new row" > "$RUN_DIR/batch-$n.outcome"
-      stop_run "Stopped for a person: batch $n passed review but claimed no new row, so the run isn't making progress. It wasn't pushed."
-    fi
-    echo "passed" > "$RUN_DIR/batch-$n.outcome"
-    passed=$(( passed + 1 ))
-
-    push_run_branch || stop_run "Pushing $RUN_BRANCH failed; batch $n is committed in the worktree."
-    node "$LOOP_LIB/report.mjs" body "$RUN_DIR" "$RUN_DIR/report.md"
-    upsert_pull_request "test($MODULE): tests from Loop A, Write ($RUN_STAMP)" "$RUN_DIR/report.md" ||
-      stop_run "Opening or updating the pull request failed; batch $n is pushed."
+    run_batch "$n" write
   done
 }
 
