@@ -1,10 +1,14 @@
 import { claims, expect, test } from '../../fixtures/test';
-import type { NewCatalogItem } from '../../api/catalog-api-service';
+import type { GetItemsParams, NewCatalogItem } from '../../api/catalog-api-service';
 import { createCatalogItem, twoTypesAndBrands } from '../../helpers/api/catalog';
 import { uniqueName } from '../../helpers/setup/unique';
 
 /** A page large enough to hold every item of one type or brand, or the whole catalog. */
 const WHOLE_LIST = { pageSize: 1000 };
+
+/** Titles of the Catalog API's version refusals (its API versioning library's problem details). */
+const UNSPECIFIED_VERSION = 'Unspecified API version';
+const UNSUPPORTED_VERSION = 'Unsupported API version';
 
 test.describe('Catalog API', { tag: '@catalog' }, () => {
 
@@ -67,6 +71,52 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
       expect(result.data).toEqual([]);
       expect(result.count, 'items whose names start with the prefix').toBe(2);
     });
+  });
+
+  test.describe('GET /api/catalog/items (v1)', () => {
+    for (const filter of ['name', 'type', 'brand'] as const) {
+      test(`Catalog - Item list (version 1.0) ignores a ${filter} filter and lists the whole catalog`, claims('CAT-READ-LIST-V1-NO-FILTERS', 'api'), async ({ catalogApi }) => {
+        const { types: [type], brands: [brand] } = await twoTypesAndBrands(catalogApi);
+        const filters: Record<typeof filter, GetItemsParams> = {
+          name: { name: uniqueName('no-such-item') },
+          type: { type: [type] },
+          brand: { brand: [brand] },
+        };
+
+        // Other tests create and delete items meanwhile, so the two counts are read together and
+        // read again until no change falls between them.
+        await expect(async () => {
+          const [filtered, catalog] = await Promise.all([
+            catalogApi.getItemsV1({ ...filters[filter], pageSize: 1 }),
+            catalogApi.getItemsV1({ pageSize: 1 }),
+          ]);
+
+          expect(filtered.count, 'count of the whole catalog').toBe(catalog.count);
+        }).toPass({ timeout: 15_000 });
+      });
+    }
+  });
+
+  test.describe('API versions', () => {
+    test('Catalog - Item list naming no API version returns 400', claims('CAT-VAL-API-VERSION-REQUIRED', 'api'), async ({ catalogApi }) => {
+      const result = await catalogApi.callWithVersion('item list');
+
+      expect(result).toEqual({ status: 400, title: UNSPECIFIED_VERSION });
+    });
+
+    test('Catalog - Item list asked for API version 3.0, which the API lacks, returns 400', claims('CAT-VAL-API-VERSION-REQUIRED', 'api'), async ({ catalogApi }) => {
+      const result = await catalogApi.callWithVersion('item list', '3.0');
+
+      expect(result).toEqual({ status: 400, title: UNSUPPORTED_VERSION });
+    });
+
+    for (const endpoint of ['lookup by name', 'lookup by type and brand', 'lookup by brand', 'relevance search in the address'] as const) {
+      test(`Catalog - Version 1.0 ${endpoint} asked for version 2.0 returns 400`, claims('CAT-VAL-V1-ONLY-LOOKUPS', 'api'), async ({ catalogApi }) => {
+        const result = await catalogApi.callWithVersion(endpoint, '2.0');
+
+        expect(result).toEqual({ status: 400, title: UNSUPPORTED_VERSION });
+      });
+    }
   });
 
   test.describe('GET /api/catalog/items/withsemanticrelevance', () => {

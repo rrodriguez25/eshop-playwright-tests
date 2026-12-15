@@ -42,6 +42,27 @@ interface UpdateOutcome {
   detail?: string;
 }
 
+/** What a call naming an API version was answered with, for tests that check a refusal. */
+interface VersionOutcome {
+  status: number;
+  title?: string;
+}
+
+/** Endpoints of version 1.0 that a test calls naming another API version, or none. */
+export type VersionedEndpoint = 'item list' | 'lookup by name' | 'lookup by type and brand' | 'lookup by brand' | 'relevance search in the address';
+
+/**
+ * Each endpoint's operation in the version 1.0 document, and an address that reaches it. The values
+ * in the address are any valid ones: a version refusal comes before they are read.
+ */
+const VERSIONED_ENDPOINTS: Record<VersionedEndpoint, { operation: string; path: string }> = {
+  'item list': { operation: '/api/catalog/items', path: '/api/catalog/items' },
+  'lookup by name': { operation: '/api/catalog/items/by/{name}', path: '/api/catalog/items/by/Lantern' },
+  'lookup by type and brand': { operation: '/api/catalog/items/type/{typeId}/brand/{brandId}', path: '/api/catalog/items/type/1/brand/1' },
+  'lookup by brand': { operation: '/api/catalog/items/type/all/brand/{brandId}', path: '/api/catalog/items/type/all/brand/1' },
+  'relevance search in the address': { operation: '/api/catalog/items/withsemanticrelevance/{text}', path: '/api/catalog/items/withsemanticrelevance/Lantern' },
+};
+
 /** Every response is validated against the OpenAPI document of the API version it called. */
 const contracts: Record<ApiVersion, ContractValidator> = {
   '1.0': new ContractValidator('catalog-v1', catalogV1 as unknown as OpenApiDocument),
@@ -58,6 +79,31 @@ export class CatalogApiService {
     const response = await this.requestItems(params);
     expectOk(response, 'GET /api/catalog/items');
     return response.json() as Promise<PaginatedCatalogItems>;
+  }
+
+  /**
+   * Version 1.0 item list, with the filters sent as query values as version 2.0 takes them.
+   * Version 1.0 documents only the page parameters.
+   */
+  async getItemsV1(params: GetItemsParams = {}): Promise<PaginatedCatalogItems> {
+    const response = await this.send('1.0', { method: 'get', path: '/api/catalog/items' },
+      () => this.request.get(`${this.baseUrl}/api/catalog/items?${itemsQuery('1.0', params).toString()}`));
+    expectOk(response, 'GET /api/catalog/items');
+    return response.json() as Promise<PaginatedCatalogItems>;
+  }
+
+  /**
+   * Status and problem title of a call to `endpoint` naming API `version`, or no version when it
+   * is left out. The response is checked against the version 1.0 document: it has every one of
+   * these endpoints and documents their 400, while the version asked for has no document of its own.
+   */
+  async callWithVersion(endpoint: VersionedEndpoint, version?: string): Promise<VersionOutcome> {
+    const { operation, path } = VERSIONED_ENDPOINTS[endpoint];
+    const response = await this.send('1.0', { method: 'get', path: operation },
+      () => this.request.get(`${this.baseUrl}${path}`, { params: version === undefined ? {} : { 'api-version': version } }));
+    const isProblem = (response.headers()['content-type'] ?? '').startsWith('application/problem+json');
+    const title = isProblem ? ((await response.json()) as { title?: string }).title : undefined;
+    return { status: response.status(), ...(title === undefined ? {} : { title }) };
   }
 
   /** Status of the version 2.0 item list, for tests that check a refusal (a negative page size). */
@@ -215,17 +261,9 @@ export class CatalogApiService {
     return response.status();
   }
 
-  private requestItems({ pageIndex, pageSize, name, type, brand }: GetItemsParams): Promise<APIResponse> {
-    const qs = new URLSearchParams();
-    qs.set('api-version', '2.0');
-    if (pageIndex !== undefined) qs.set('PageIndex', String(pageIndex));
-    if (pageSize !== undefined) qs.set('PageSize', String(pageSize));
-    if (name !== undefined) qs.set('name', name);
-    type?.forEach(t => qs.append('type', String(t)));
-    brand?.forEach(b => qs.append('brand', String(b)));
-
+  private requestItems(params: GetItemsParams): Promise<APIResponse> {
     return this.send('2.0', { method: 'get', path: '/api/catalog/items' },
-      () => this.request.get(`${this.baseUrl}/api/catalog/items?${qs.toString()}`));
+      () => this.request.get(`${this.baseUrl}/api/catalog/items?${itemsQuery('2.0', params).toString()}`));
   }
 
   private requestSearch(text: string | undefined, { pageIndex, pageSize }: PageParams): Promise<APIResponse> {
@@ -264,6 +302,18 @@ export class CatalogApiService {
     await contracts[version].validate(response, operation);
     return response;
   }
+}
+
+/** The item list's query: page, name, and types and brands repeated once per id. */
+function itemsQuery(version: ApiVersion, { pageIndex, pageSize, name, type, brand }: GetItemsParams): URLSearchParams {
+  const qs = new URLSearchParams();
+  qs.set('api-version', version);
+  if (pageIndex !== undefined) qs.set('PageIndex', String(pageIndex));
+  if (pageSize !== undefined) qs.set('PageSize', String(pageSize));
+  if (name !== undefined) qs.set('name', name);
+  type?.forEach(t => qs.append('type', String(t)));
+  brand?.forEach(b => qs.append('brand', String(b)));
+  return qs;
 }
 
 /** The brand is an optional last path segment: left out, the path ends at `/brand`. */
