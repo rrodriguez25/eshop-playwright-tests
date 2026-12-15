@@ -30,7 +30,7 @@ function totals(figures: CoverageFigures): string {
 ${tile('Screens', figures.screens, `${figures.screens.covered} of ${figures.screens.total} reached`)}
 ${tile('Endpoints', figures.endpoints, `${figures.endpoints.covered} of ${figures.endpoints.total} reached`)}
 ${tile('Scenarios', figures.scenarios, `UI ${pct(figures.ui)} · API ${pct(figures.api)}`)}
-<div class="kpi"><div class="n">${pill(figures.status)}</div><div class="l">Overall</div></div></section>`;
+<div class="kpi"><div class="n">${pill(figures.status)}</div><div class="l">Coverage rating</div></div></section>`;
 }
 
 const DEFAULT_RANGE: WindowDays = 30;
@@ -50,22 +50,22 @@ function countLine(label: string, counts: Counts | null): string {
     : `<div class="small">${label} ${counts.from} → ${counts.to} (${signed(counts.to - counts.from)})</div>`;
 }
 
+const percentOf = (entry: CoverageHistoryEntry) => (entry.scenarios === null ? '—' : `${Math.round(entry.scenarios * 100)}%`);
+
 function windowColumn(daily: CoverageHistoryEntry[], days: WindowDays): string {
   const change = windowChange(daily, days);
   const title = `<h3>Last ${days} days</h3>`;
   if (change === null) return `<div>${title}<p class="placeholder small">No earlier measurement</p></div>`;
   const baseline = e(change.sinceFirst ? `since ${dayLabel(change.from)} (first)` : `vs ${dayLabel(change.from)}`);
   return `<div>${title}<div class="pts">${ptsChange(change.pts)}</div>
+<div class="small">${percentOf(change.from)} → ${percentOf(change.to)}</div>
 ${countLine('Covered', change.covered)}${countLine('Owed', change.owed)}
 ${change.note === null ? '' : `<div class="small muted">${e(change.note)}</div>`}<div class="small muted">${baseline}</div></div>`;
 }
 
-/** Today's scenario coverage and how it moved over each window. */
+/** How scenario coverage moved over each window. Today's figure is the Scenarios tile above. */
 function trend(daily: CoverageHistoryEntry[]): string {
-  const today = daily.at(-1);
-  const value = today?.scenarios ?? null;
-  return `<section class="card trend"><div class="trend-grid">
-<div><h2>Scenario coverage</h2><div class="muted small">All modules</div><div class="n">${value === null ? '—' : `${Math.round(value * 100)}%`}</div></div>
+  return `<section class="card trend"><h2>Scenario coverage change <span class="muted small">All modules</span></h2><div class="trend-grid">
 ${WINDOWS.map((days) => windowColumn(daily, days)).join('\n')}</div></section>`;
 }
 
@@ -121,7 +121,7 @@ function modules(report: CoverageReport): string {
   const details = report.modules.map((m) => `<details><summary><b>${e(m.name)}</b> · ${m.rows.covered} of ${m.rows.total} rows covered</summary>
 ${itemList('Screens', m.screenItems)}${itemList('Endpoints', m.endpointItems)}${m.screenItems.length + m.endpointItems.length === 0 ? '<p class="placeholder">No screens or endpoints</p>' : ''}</details>`).join('');
   return `<section class="card"><h2>Modules</h2><table><thead><tr><th>Module</th><th class="num">Screens</th><th class="num">Endpoints</th>
-<th class="num">UI</th><th class="num">API</th><th class="num">Scenarios</th><th>Status</th></tr></thead><tbody>${table}</tbody></table></section>
+<th class="num">UI</th><th class="num">API</th><th class="num">Scenarios</th><th>Rating</th></tr></thead><tbody>${table}</tbody></table></section>
 <section class="card"><h2>By module</h2>${details}</section>`;
 }
 

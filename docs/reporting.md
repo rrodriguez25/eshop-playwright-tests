@@ -110,10 +110,12 @@ shard reported at all, nothing is published.
   blocked by a known bug doesn't.
 - **Screens** and **endpoints**: the share of each module's reachable inventory items named by at
   least one covered row, from any module's catalog. Items marked unreachable are left out.
-- **Scenarios**: the UI and API tests the catalog owes, covered. The module's status follows it:
-  **High** 80% and over, **Moderate** 50–79%, **Low** under 50%, **No catalog** when nothing is owed.
-- **Scenario coverage over time:** a card for all modules shows today's scenario coverage and its
-  change over the last 7, 30 and 90 days.
+- **Scenarios**: the UI and API tests the catalog owes, covered. The **coverage rating** follows it,
+  for the whole suite (the Coverage rating tile) and per module (the Rating column): **High** 80%
+  and over, **Moderate** 50–79%, **Low** under 50%, **No catalog** when nothing is owed.
+- **Scenario coverage change:** a card for all modules shows how scenario coverage moved over the
+  last 7, 30 and 90 days. Today's figure is the Scenarios tile above it, so the card doesn't repeat
+  it; each window shows its from → to percents.
   - Each window compares today with the newest day at least that many days earlier. When the
     history is shorter, it compares with the oldest day and says "since <date> (first)". With no
     earlier day, it says "No earlier measurement".
