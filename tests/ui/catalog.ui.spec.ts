@@ -251,8 +251,9 @@ test.describe('Catalog list', { tag: '@catalog' }, () => {
     const { brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
     const brands = [brand, otherBrand];
     const thirdPage = await catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageIndex: 2, pageSize: HomePage.PAGE_SIZE });
-    // Precondition: page 3 has products, so the page number links somewhere Next alone wouldn't reach.
-    expect(thirdPage.data.length, `products on page 3 of ${brand.name} or ${otherBrand.name}`).toBeGreaterThan(0);
+    // Precondition: page 3 is the last page. Page 1 links only to its neighbour and the last page,
+    // so that is the only way it links to 3, a page Next alone wouldn't reach.
+    expect(Math.ceil(Number(thirdPage.count) / HomePage.PAGE_SIZE), `pages of ${brand.name} or ${otherBrand.name}; page 1 links to 3 only when it is the last`).toBe(3);
     await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id] });
     await homePage.verifyPageIsOpen();
 
@@ -307,7 +308,8 @@ test.describe('Catalog list', { tag: '@catalog' }, () => {
   test('Catalog - A result that fits on one page shows no page navigation', claims('CAT-UI-CATALOG-ONE-PAGE', 'ui'), async ({ homePage, catalogApi }) => {
     const { types: [, type] } = await seededTypesAndBrands(catalogApi);
     const ofType = await catalogApi.getItems({ type: [type.id], pageSize: 1 });
-    // Precondition: the type's products fit on one page.
+    // Precondition: the type has products, and they fit on one page.
+    expect(Number(ofType.count), `products of type ${type.name}`).toBeGreaterThan(0);
     expect(Number(ofType.count), `products of type ${type.name}`).toBeLessThanOrEqual(HomePage.PAGE_SIZE);
 
     await homePage.gotoWithQuery({ type: type.id });
