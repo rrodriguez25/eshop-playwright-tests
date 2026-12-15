@@ -1,0 +1,1 @@
+{"id":"a8d585efcebef70f38a286a1fd773979.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/ordering.api.spec.ts › Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token","name":"Ordering - GET /api/orders/cardtypes returns 401 without a token","status":"passed","testResultsByEnv":{"default":"24d450f4e740e7b73023039ac618e1c5"}}
