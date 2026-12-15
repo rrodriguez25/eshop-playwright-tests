@@ -63,6 +63,65 @@ export async function twoTypesAndBrands(catalog: CatalogApiService): Promise<Two
   return { types: [typeA, typeB], brands: [brandA, brandB] };
 }
 
+/** A catalog type or brand: its id and the name the catalog's filters show. */
+export interface NamedId {
+  id: number;
+  name: string;
+}
+
+/** Two catalog types and two catalog brands, with their names. */
+export interface SeededTypesAndBrands {
+  types: [NamedId, NamedId];
+  brands: [NamedId, NamedId];
+}
+
+/**
+ * Two types and two brands only eShop's seeded items have, for a test that reads counts or result
+ * pages of the shared catalog while other tests create and delete items. They are the second and
+ * third of each list (sorted by name): tests' items get the first type and brand by default
+ * (`buildCatalogItem`), and tests that pick their own take the last ones (`twoTypesAndBrands`).
+ * A test that creates items never uses these.
+ */
+export async function seededTypesAndBrands(catalog: CatalogApiService): Promise<SeededTypesAndBrands> {
+  const [types, brands] = await Promise.all([catalog.getTypes(), catalog.getBrands()]);
+  const [typeA, typeB] = types.slice(1, 3).map(type => ({ id: Number(type.id), name: type.type }));
+  const [brandA, brandB] = brands.slice(1, 3).map(brand => ({ id: Number(brand.id), name: brand.brand }));
+  // Five of each keeps these two clear of the first one and the last two.
+  if (types.length < 5 || brands.length < 5 || !typeA || !typeB || !brandA || !brandB) {
+    throw new Error('seededTypesAndBrands: eShop needs at least five catalog types and five brands');
+  }
+  return { types: [typeA, typeB], brands: [brandA, brandB] };
+}
+
+/** How many items of a type or brand the item list has. */
+export interface ItemCount extends NamedId {
+  count: number;
+}
+
+/**
+ * Every brand, with the number of items of that brand among the types given, counted by the
+ * version 2.0 item list (one filtered request per brand).
+ */
+export async function itemCountsByBrand(catalog: CatalogApiService, types: number[]): Promise<ItemCount[]> {
+  const brands = await catalog.getBrands();
+  return Promise.all(brands.map(async brand => {
+    const { count } = await catalog.getItems({ type: types, brand: [Number(brand.id)], pageSize: 1 });
+    return { id: Number(brand.id), name: brand.brand, count: Number(count) };
+  }));
+}
+
+/**
+ * Every type, with the number of items of that type among the brands given, counted by the
+ * version 2.0 item list (one filtered request per type).
+ */
+export async function itemCountsByType(catalog: CatalogApiService, brands: number[]): Promise<ItemCount[]> {
+  const types = await catalog.getTypes();
+  return Promise.all(types.map(async type => {
+    const { count } = await catalog.getItems({ type: [Number(type.id)], brand: brands, pageSize: 1 });
+    return { id: Number(type.id), name: type.type, count: Number(count) };
+  }));
+}
+
 /**
  * A catalog item eShop seeded, for a test that only looks at an item and changes nothing (seeded
  * data is read-only). It takes the lowest id on a page of 100: seeded items are created first, so

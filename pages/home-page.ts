@@ -1,4 +1,4 @@
-import { test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BasePage } from './base-page';
 import { ItemPage } from './item-page';
 
@@ -156,6 +156,68 @@ export class HomePage extends BasePage {
       await itemPage.verifyPageIsOpen({ itemId });
       return itemPage;
     });
+  }
+
+  /** Chooses a brand in the filters, adding it to the selection or removing it when selected. */
+  async chooseBrand(brand: string): Promise<void> {
+    await test.step(`Choose brand ${brand} in the filters`, () => this.chooseFilter(this.brandFilter(brand)));
+  }
+
+  /** Chooses a type in the filters, adding it to the selection or removing it when selected. */
+  async chooseType(type: string): Promise<void> {
+    await test.step(`Choose type ${type} in the filters`, () => this.chooseFilter(this.typeFilter(type)));
+  }
+
+  /**
+   * Asserts the current page lists exactly these products, in any order (the sort control
+   * reorders them in the browser).
+   */
+  async verifyProducts(products: { name: string; brand: string }[]): Promise<void> {
+    await test.step(`Verify the page lists ${products.length} expected products`, async () => {
+      await expect(this.productLinks).toHaveCount(products.length);
+      const occurrences = new Map<string, { name: string; brand: string; count: number }>();
+      for (const product of products) {
+        const key = `${product.name}\u0000${product.brand}`;
+        const seen = occurrences.get(key);
+        occurrences.set(key, { ...product, count: (seen?.count ?? 0) + 1 });
+      }
+      for (const { name, brand, count } of occurrences.values()) {
+        await expect(this.productLink(name, brand), `${name} by ${brand}`).toHaveCount(count);
+      }
+    });
+  }
+
+  /** Asserts each brand option shows the count given for it. */
+  async verifyBrandCounts(counts: { name: string; count: number }[]): Promise<void> {
+    await test.step(`Verify the counts of ${counts.length} brands`, async () => {
+      for (const { name, count } of counts) {
+        await expect(this.brandFilter(name)).toHaveAccessibleName(`${name} ${count}`);
+      }
+    });
+  }
+
+  /** Asserts each type option shows the count given for it. */
+  async verifyTypeCounts(counts: { name: string; count: number }[]): Promise<void> {
+    await test.step(`Verify the counts of ${counts.length} types`, async () => {
+      for (const { name, count } of counts) {
+        await expect(this.typeFilter(name)).toHaveAccessibleName(`${name} ${count}`);
+      }
+    });
+  }
+
+  /**
+   * Follows a filter option and waits until the catalog shows its result: the address is the
+   * option's link and the filters have been rendered again for it (the option's selected state
+   * flipped). Without that wait, a check could pass on the page before the choice.
+   */
+  private async chooseFilter(option: Locator): Promise<void> {
+    const href = await option.getAttribute('href');
+    if (!href) throw new Error('The filter option has no link');
+    const wasSelected = await option.evaluate(element => element.classList.contains('active'));
+    await option.click();
+    await expect(this.page).toHaveURL(href);
+    // Selection shows only as the "active" class; no attribute or role exposes it.
+    await expect(option).toHaveClass(wasSelected ? /^(?!.*\bactive\b)/ : /\bactive\b/);
   }
 
   /** Reorders the products on the current page. The choice is kept in localStorage across pages. */

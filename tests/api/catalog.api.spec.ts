@@ -1,6 +1,6 @@
 import { claims, expect, test } from '../../fixtures/test';
 import type { GetItemsParams, NewCatalogItem } from '../../api/catalog-api-service';
-import { createCatalogItem, twoTypesAndBrands } from '../../helpers/api/catalog';
+import { createCatalogItem, itemCountsByBrand, itemCountsByType, seededTypesAndBrands, twoTypesAndBrands } from '../../helpers/api/catalog';
 import { uniqueName } from '../../helpers/setup/unique';
 
 /** A page large enough to hold every item of one type or brand, or the whole catalog. */
@@ -59,6 +59,33 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
         brand: [Number(brands[0]!.id)],
       });
       expect(result).toMatchObject({ pageIndex: 0, data: expect.any(Array) });
+    });
+
+    test('Catalog - Item list filtered by two brands lists the items of either brand', claims('CAT-READ-FILTER-BRAND-ANY', 'api'), async ({ catalogApi, testData }) => {
+      const { brands: [brand, otherBrand] } = await twoTypesAndBrands(catalogApi);
+      const prefix = uniqueName('Trail Headlamp');
+      const ofBrands = await Promise.all([brand, otherBrand].map(catalogBrandId => testData.catalogItems.create({ name: `${prefix} ${catalogBrandId}`, catalogBrandId })));
+      // No brand given: the first brand, which is neither of the two.
+      const ofThirdBrand = await testData.catalogItems.create({ name: `${prefix} default` });
+
+      const result = await catalogApi.getItems({ name: prefix, brand: [brand, otherBrand], ...WHOLE_LIST });
+
+      const ids = result.data.map(item => Number(item.id)).sort((a, b) => a - b);
+      expect(ids, `items of brands ${brand} and ${otherBrand}, not ${ofThirdBrand.catalogBrandId}`).toEqual(ofBrands.map(item => item.id).sort((a, b) => a - b));
+    });
+
+    test('Catalog - Item list filtered by type and brand lists only items of both', claims('CAT-READ-FILTER-BRAND-AND-TYPE', 'api'), async ({ catalogApi, testData }) => {
+      const { types: [type, otherType], brands: [brand, otherBrand] } = await twoTypesAndBrands(catalogApi);
+      const prefix = uniqueName('Trail Headlamp');
+      const match = await testData.catalogItems.create({ name: `${prefix} match`, catalogTypeId: type, catalogBrandId: brand });
+      await Promise.all([
+        testData.catalogItems.create({ name: `${prefix} other brand`, catalogTypeId: type, catalogBrandId: otherBrand }),
+        testData.catalogItems.create({ name: `${prefix} other type`, catalogTypeId: otherType, catalogBrandId: brand }),
+      ]);
+
+      const result = await catalogApi.getItems({ name: prefix, type: [type], brand: [brand], ...WHOLE_LIST });
+
+      expect(result.data.map(item => Number(item.id))).toEqual([match.id]);
     });
 
     test('Catalog - Item list pages through items in name order without repeating one', claims('CAT-READ-LIST-NAME-ORDER', 'api'), async ({ catalogApi, testData }) => {
@@ -258,6 +285,40 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
     });
   });
 
+  // The counts cover the shared catalog, so these tests count within types and brands only seeded
+  // items have (`seededTypesAndBrands`): other tests' items never change them.
+  test.describe('GET /api/catalog/items/facets', () => {
+    test('Catalog - Filter counts give each brand its number of items within the types asked for', claims('CAT-READ-FACETS-BRAND-COUNTS', 'api'), async ({ catalogApi }) => {
+      const { types: [type] } = await seededTypesAndBrands(catalogApi);
+      const listed = await itemCountsByBrand(catalogApi, [type.id]);
+
+      const facets = await catalogApi.getFacets({ type: [type.id] });
+
+      // A brand with no items in the type is left out of the counts.
+      expect(byId(facets.brandCounts), `brand counts within type ${type.name}`).toEqual(byId(listed.filter(brand => brand.count > 0)));
+    });
+
+    test('Catalog - Filter counts give each type its number of items within the brands asked for', claims('CAT-READ-FACETS-TYPE-COUNTS', 'api'), async ({ catalogApi }) => {
+      const { brands } = await seededTypesAndBrands(catalogApi);
+      const brandIds = brands.map(brand => brand.id);
+      const listed = await itemCountsByType(catalogApi, brandIds);
+
+      const facets = await catalogApi.getFacets({ brand: brandIds });
+
+      // A type with no items of the brands is left out of the counts.
+      expect(byId(facets.typeCounts), `type counts within brands ${brands.map(brand => brand.name).join(', ')}`).toEqual(byId(listed.filter(type => type.count > 0)));
+    });
+
+    test('Catalog - Filter counts within a brand no item has give no type counts', claims('CAT-READ-FACETS-UNKNOWN-BRAND', 'api'), async ({ catalogApi }) => {
+      const brands = await catalogApi.getBrands();
+      const unknownBrand = Math.max(...brands.map(brand => Number(brand.id))) + 1;
+
+      const facets = await catalogApi.getFacets({ brand: [unknownBrand] });
+
+      expect(facets.typeCounts).toEqual([]);
+    });
+  });
+
   test.describe('GET /api/catalog/items/:id', () => {
     test('Catalog - Item by id returns that item', claims('CAT-READ-ITEM-BY-ID', 'api'), async ({ catalogApi }) => {
       const item = await catalogApi.getItem(1);
@@ -407,3 +468,8 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
   });
 
 });
+
+/** Ids and counts as numbers, in id order, so two lists of counts compare whatever their order. */
+function byId(counts: { id?: number | string; count: number | string }[]): { id: number; count: number }[] {
+  return counts.map(({ id, count }) => ({ id: Number(id), count: Number(count) })).sort((a, b) => a.id - b.id);
+}
