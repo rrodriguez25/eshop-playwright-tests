@@ -41,7 +41,10 @@ export class HomePage extends BasePage {
     emptyMessage: 'Try removing a filter, or start over with the full collection.',
   } as const;
 
-  /** Products per catalog page (`PageSize` in eShop's `Catalog.razor`). */
+  /**
+   * Products per catalog page (`PageSize` in eShop's `Catalog.razor`). A static fact about the
+   * screen like `TEXTS`, so it sits beside it, ahead of the instance members §5 orders.
+   */
   static readonly PAGE_SIZE = 9;
 
   readonly URL_PATH = '/';
@@ -68,7 +71,7 @@ export class HomePage extends BasePage {
   readonly productGrid: Locator;
   /** Every product card on the current page; each card is one link to its item page. */
   readonly productLinks: Locator;
-  /** Rendered only when results span more than one page (9 products per page). */
+  /** Rendered only when results span more than one page (`HomePage.PAGE_SIZE` products per page). */
   readonly pagination: Locator;
   /** Absent on the first page, where "Prev" is plain text. */
   readonly previousPageLink: Locator;

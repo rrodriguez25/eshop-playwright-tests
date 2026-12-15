@@ -8,7 +8,8 @@ export interface CreatedCatalogItem extends NewCatalogItem {
 
 /**
  * Builds a valid new catalog item with a unique name, using the first existing type and brand.
- * Pass `overrides` for the fields a test cares about.
+ * Pass `overrides` for the fields a test cares about, never the types and brands
+ * `seededTypesAndBrands` reserves for tests that read the shared catalog.
  */
 export async function buildCatalogItem(
   catalog: CatalogApiService,
@@ -51,7 +52,8 @@ export interface TwoTypesAndBrands {
  * Two types and two brands for a test that creates items to tell them apart, or that only needs
  * an existing type and brand to filter by. They are the last two of each list (sorted by name),
  * so they aren't the first type and brand `buildCatalogItem` gives other tests' items by default,
- * and their lists stay short.
+ * and their lists stay short. They never overlap the second and third, which
+ * `seededTypesAndBrands` reserves for tests that read the shared catalog.
  */
 export async function twoTypesAndBrands(catalog: CatalogApiService): Promise<TwoTypesAndBrands> {
   const [types, brands] = await Promise.all([catalog.getTypes(), catalog.getBrands()]);
