@@ -43,7 +43,7 @@ function setup(tests: TestRecord[], overrides: Partial<SiteInput> = {}, flaky: s
   const runResults: RunResults = { status: 'passed', startTime: '2026-12-14T04:00:00.000Z', durationMs: 60_000, tests };
   const input: SiteInput = {
     siteDir, runFolder: 'runs/2026-12-14-regression-1-1', siteUrl: 'https://o.github.io/r', runResults,
-    labels: { areas: new Set(['@catalog', '@suite']), catalogFiles: new Map(), blobBase: 'https://github.com/o/r/blob/abc/' },
+    labels: { areas: new Set(['@catalog', '@suite']), tags: new Set(['@catalog', '@suite']), catalogFiles: new Map(), blobBase: 'https://github.com/o/r/blob/abc/' },
     allureResultDirs: [resultsDir], expectedTests: tests.length, shards: 1, shardsReported: 1,
     isMain: true, isScheduled: true, env: { GITHUB_RUN_ID: '1', GITHUB_SHA: 'abc' }, evidenceDir,
     generateAllure: (_dirs, output, historyPath) => {

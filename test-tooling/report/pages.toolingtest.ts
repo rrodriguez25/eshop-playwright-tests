@@ -81,19 +81,37 @@ test('Summary page - Banner shows GO, NO-GO or INCOMPLETE with its reasons', () 
   const go = renderSummaryPage(input());
   const incomplete = renderSummaryPage(input({ verdict: { kind: 'INCOMPLETE', passRate: 0.97, reasons: ['Preflight did not run', '1 of 2 shard(s) produced no results'] } }));
 
-  assert.match(go, /class="banner go"[\s\S]*GO ✓[\s\S]*95%/);
-  assert.match(incomplete, /class="banner incomplete"[\s\S]*INCOMPLETE/);
+  assert.match(go, /class="banner go"><div class="verdict">95% · GO<\/div><div>Ready to release<\/div>/);
+  assert.match(incomplete, /class="banner incomplete"><div class="verdict">INCOMPLETE<\/div><div>No verdict: the run didn&#39;t test everything<\/div>/);
   assert.ok(incomplete.includes('<li>Preflight did not run</li>'));
   assert.ok(incomplete.includes('<li>1 of 2 shard(s) produced no results</li>'));
 });
 
-test('Summary page - Rate shows floored, threshold and known bugs excluded', () => {
+test('Summary page - Banner shows only the floored rate and the verdict', () => {
   const html = renderSummaryPage(input({ verdict: { kind: 'NO-GO', passRate: 0.8996 } }));
 
-  assert.match(html, /class="banner no-go"[\s\S]*NO-GO ✗[\s\S]*89\.9%/);
-  assert.ok(html.includes('threshold 90%'));
-  assert.ok(html.includes('known bugs excluded'));
+  assert.match(html, /class="banner no-go"><div class="verdict">89\.9% · NO-GO<\/div><div>Not ready to release<\/div><\/div>/);
+  assert.ok(!html.includes('known bugs excluded'));
+  assert.ok(!html.includes('threshold'));
   assert.ok(!html.includes('90.0%'));
+});
+
+test('Summary page - Theme toggle switches light and dark and remembers the choice', () => {
+  for (const html of [renderSummaryPage(input()), renderCoveragePage(null, [], { summary: 'x' })]) {
+    assert.match(html, /<button type="button" id="theme-toggle"[^>]*>/);
+    assert.match(html, /:root\[data-theme="dark"\]\{[^}]*--surface:#191919/);
+    assert.match(html, /@media \(prefers-color-scheme: dark\)\{:root:not\(\[data-theme="light"\]\)\{[^}]*--surface:#191919/);
+    assert.ok(html.includes("localStorage.getItem('report-theme')"));
+    // Set in <head>, before the body paints, so a dark page never flashes light.
+    assert.ok(html.indexOf("localStorage.getItem('report-theme')") < html.indexOf('<body>'));
+  }
+});
+
+test('Summary page - Charts take their colours from the theme', () => {
+  const html = renderSummaryPage(input({ counts: COUNTS }));
+
+  assert.ok(html.includes('stroke:var(--pass)'));
+  assert.ok(!/(fill|stroke)="#[0-9a-f]{6}"/i.test(html), 'no fixed colour in an SVG attribute');
 });
 
 test('Summary page - KPIs show counts and the total duration', () => {

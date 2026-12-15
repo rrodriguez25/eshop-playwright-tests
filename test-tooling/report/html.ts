@@ -19,69 +19,116 @@ export interface Tab {
   external?: boolean;
 }
 
-/** Colours: text inks and status colours. Status always comes with a word, never alone. */
+/** Verdict and status colours, the same in both themes: white text sits on them. */
 export const COLORS = {
-  ink: '#191919',
-  inkSoft: '#666666',
-  line: '#e4e4e4',
-  plane: '#f6f7f8',
-  surface: '#ffffff',
   go: '#2e7d32',
   noGo: '#c62828',
   amber: '#b26a00',
   grey: '#616161',
-  // Chart marks (validated categorical and status steps).
-  pass: '#0aac23',
-  fail: '#dc3c3d',
-  knownBug: '#6a4ce2',
-  skipped: '#c4c4c4',
-  series: ['#257de0', '#f47230', '#00b894'],
 } as const;
 
+/**
+ * Each theme's colours, as CSS variables the stylesheet and the charts use. Chart steps are the
+ * validated categorical and status steps for each surface (light #ffffff, dark #191919); status
+ * marks always come with a word in a legend, never colour alone.
+ */
+const THEMES = {
+  light: {
+    ink: '#191919', 'ink-soft': '#666666', line: '#e4e4e4', plane: '#f6f7f8', surface: '#ffffff', link: '#1757ac',
+    pass: '#0aac23', fail: '#dc3c3d', 'known-bug': '#6a4ce2', skipped: '#c4c4c4',
+    s1: '#257de0', s2: '#f47230', s3: '#00b894',
+  },
+  dark: {
+    ink: '#efefef', 'ink-soft': '#9c9c9c', line: '#383838', plane: '#0b0b0b', surface: '#191919', link: '#84b9f3',
+    pass: '#0aac23', fail: '#dc3c3d', 'known-bug': '#9887ef', skipped: '#5e5e5e',
+    s1: '#338ced', s2: '#e76624', s3: '#00a888',
+  },
+} as const;
+
+const vars = (theme: keyof typeof THEMES) => Object.entries(THEMES[theme]).map(([name, value]) => `--${name}:${value}`).join(';');
+
+/** A chart colour, as a CSS variable name: `var(--pass)` follows the theme. */
+export const chartColor = {
+  pass: 'var(--pass)', fail: 'var(--fail)', knownBug: 'var(--known-bug)', skipped: 'var(--skipped)',
+  ink: 'var(--ink)', inkSoft: 'var(--ink-soft)', line: 'var(--line)', surface: 'var(--surface)',
+  series: ['var(--s1)', 'var(--s2)', 'var(--s3)'],
+} as const;
+
+// The system's preference unless the reader picked one with the toggle (data-theme on <html>).
 const STYLE = `
+:root{${vars('light')};color-scheme:light}
+:root[data-theme="dark"]{${vars('dark')};color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${vars('dark')};color-scheme:dark}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:${COLORS.plane};color:${COLORS.ink};font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:#1757ac}
+body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link)}
 h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:0 0 6px}
-.tabs{display:flex;gap:4px;flex-wrap:wrap;background:${COLORS.surface};border-bottom:1px solid ${COLORS.line};padding:0 24px}
-.tabs a{padding:12px 14px;text-decoration:none;color:${COLORS.inkSoft};border-bottom:3px solid transparent}
-.tabs a[aria-current=page]{color:${COLORS.ink};border-color:${COLORS.ink};font-weight:600}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:var(--surface);border-bottom:1px solid var(--line);padding:0 24px}
+.tabs a{padding:12px 14px;text-decoration:none;color:var(--ink-soft);border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink);font-weight:600}
+#theme-toggle{margin-left:auto;font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 main{max-width:1280px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px}
-.card{background:${COLORS.surface};border:1px solid ${COLORS.line};border-radius:10px;padding:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
-.muted{color:${COLORS.inkSoft}}.small{font-size:13px}
+.muted{color:var(--ink-soft)}.small{font-size:13px}
 .header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-start}
 .header>div:first-child{flex:1 1 480px}
-.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px 18px;font-size:13px;color:${COLORS.inkSoft}}
-.meta b{color:${COLORS.ink};font-weight:600}
-.banner{border-radius:10px;padding:14px 18px;color:#fff;min-width:260px}
-.banner .verdict{font-size:26px;font-weight:700;line-height:1.1}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px 18px;font-size:13px;color:var(--ink-soft)}
+.meta b{color:var(--ink);font-weight:600}
+.banner{border-radius:10px;padding:14px 18px;color:#fff;min-width:240px}
+.banner .verdict{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .banner.go{background:${COLORS.go}}.banner.no-go{background:${COLORS.noGo}}.banner.incomplete{background:${COLORS.grey}}
 .banner ul{margin:6px 0 0;padding-left:18px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
-.kpi{background:${COLORS.surface};border:1px solid ${COLORS.line};border-radius:10px;padding:12px 14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .kpi .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
-.kpi .l{font-size:13px;color:${COLORS.inkSoft}}
+.kpi .l{font-size:13px;color:var(--ink-soft)}
 table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{text-align:left;padding:7px 8px;border-bottom:1px solid ${COLORS.line};vertical-align:top}
-th{font-size:12px;color:${COLORS.inkSoft};font-weight:600}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--ink-soft);font-weight:600}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.bar{height:8px;border-radius:4px;background:${COLORS.line};overflow:hidden}
-.bar span{display:block;height:100%;border-radius:4px;background:${COLORS.series[0]}}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:4px;background:var(--s1)}
 .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600;color:#fff}
 .pill.high{background:${COLORS.go}}.pill.moderate{background:${COLORS.amber}}.pill.low{background:${COLORS.noGo}}.pill.none{background:${COLORS.grey}}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.filters button{font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid ${COLORS.line};background:${COLORS.surface};cursor:pointer}
-.filters button[aria-pressed=true]{background:${COLORS.ink};color:#fff;border-color:${COLORS.ink}}
+.filters button{font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 details>summary{cursor:pointer}
 .evidence{display:grid;gap:8px;padding:8px 0 4px}
-.evidence pre{white-space:pre-wrap;overflow-wrap:anywhere;background:${COLORS.plane};padding:10px;border-radius:6px;font-size:12px;margin:0;max-height:320px;overflow:auto}
-.evidence img{max-width:100%;border:1px solid ${COLORS.line};border-radius:6px}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:${COLORS.inkSoft}}
+.evidence pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--plane);padding:10px;border-radius:6px;font-size:12px;margin:0;max-height:320px;overflow:auto}
+.evidence img{max-width:100%;border:1px solid var(--line);border-radius:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink-soft)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.placeholder{color:${COLORS.inkSoft};font-style:italic}
+.placeholder{color:var(--ink-soft);font-style:italic}
 `;
+
+/** Runs in <head>, before the body paints, so a page in dark mode never flashes light. */
+const THEME_HEAD_SCRIPT = `try{var t=localStorage.getItem('report-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
+
+const THEME_TOGGLE_SCRIPT = `
+(function () {
+  var button = document.getElementById('theme-toggle');
+  var root = document.documentElement;
+  function current() {
+    var chosen = root.getAttribute('data-theme');
+    if (chosen === 'dark' || chosen === 'light') return chosen;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = current() === 'dark';
+    button.textContent = dark ? '☀ Light mode' : '☾ Dark mode';
+    button.setAttribute('aria-pressed', String(dark));
+  }
+  button.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('report-theme', next); } catch (e) {}
+    label();
+  });
+  label();
+})();`;
 
 export function renderLayout(input: { title: string; tabs: Tab[]; body: string; script?: string }): string {
   const tabs = input.tabs.map((tab) => {
@@ -89,11 +136,12 @@ export function renderLayout(input: { title: string; tabs: Tab[]; body: string; 
     const external = tab.external ? ' target="_blank" rel="noopener"' : '';
     return `<a href="${escapeHtml(tab.href)}"${current}${external}>${escapeHtml(tab.label)}</a>`;
   }).join('');
-  const script = input.script ? `<script>${input.script}</script>` : '';
+  const toggle = '<button type="button" id="theme-toggle" aria-pressed="false">☾ Dark mode</button>';
+  const script = `<script>${THEME_TOGGLE_SCRIPT}${input.script ?? ''}</script>`;
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(input.title)}</title><style>${STYLE}</style></head>
-<body><nav class="tabs" aria-label="Report">${tabs}</nav><main>${input.body}</main>${script}</body></html>
+<title>${escapeHtml(input.title)}</title><script>${THEME_HEAD_SCRIPT}</script><style>${STYLE}</style></head>
+<body><nav class="tabs" aria-label="Report">${tabs}${toggle}</nav><main>${input.body}</main>${script}</body></html>
 `;
 }
 

@@ -16,6 +16,11 @@ const ROW_ID = /^([A-Z]{2,4})-[A-Z0-9-]+$/;
 export interface LabelContext {
   /** Area tags, with `@`. */
   areas: ReadonlySet<string>;
+  /**
+   * Every registered tag (areas and cross tags), with `@`. Only these stay Allure tags: the row
+   * ids `claims()` adds as tags (for --grep) become links to their catalog instead.
+   */
+  tags: ReadonlySet<string>;
   /** Row prefix (`CAT`) → repo path of its catalog JSON. */
   catalogFiles: ReadonlyMap<string, string>;
   /** `https://github.com/<owner>/<repo>/blob/<sha>/`. */
@@ -43,7 +48,9 @@ function failedKnownBug(steps: unknown): string | null {
 
 export function labelAllureResult(result: unknown, context: LabelContext): unknown {
   if (!isRecord(result) || !Array.isArray(result.labels)) return result;
-  const labels: Label[] = result.labels.filter(isLabel);
+  const all: Label[] = result.labels.filter(isLabel);
+  const tags = all.filter((l) => l.name === 'tag').map((l) => l.value);
+  const labels = all.filter((l) => l.name !== 'tag' || context.tags.has(`@${l.value}`));
   const links: Link[] = Array.isArray(result.links) ? result.links.filter(isLink) : [];
   const addLabel = (label: Label) => {
     if (!labels.some((l) => l.name === label.name && l.value === label.value)) labels.push(label);
@@ -51,7 +58,6 @@ export function labelAllureResult(result: unknown, context: LabelContext): unkno
   const addLink = (link: Link) => {
     if (!links.some((l) => l.name === link.name && l.url === link.url)) links.push(link);
   };
-  const tags = labels.filter((l) => l.name === 'tag').map((l) => l.value);
 
   const area = tags.find((tag) => context.areas.has(`@${tag}`));
   if (area !== undefined && !labels.some((l) => l.name === 'module')) addLabel({ name: 'module', value: area });

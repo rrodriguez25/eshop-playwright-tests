@@ -7,6 +7,7 @@ import { labelAllureResult, labelAllureResults, type LabelContext } from './allu
 
 const CONTEXT: LabelContext = {
   areas: new Set(['@catalog', '@basket', '@suite']),
+  tags: new Set(['@catalog', '@basket', '@suite', '@smoke', '@api-contract']),
   catalogFiles: new Map([['CAT', 'test-tooling/scenarios/catalog.scenarios.json']]),
   blobBase: 'https://github.com/o/r/blob/abc/',
 };
@@ -35,9 +36,18 @@ test('Allure results - Module label from the area tag', () => {
   const labelled = labelAllureResult(result(), CONTEXT);
 
   assert.deepEqual(labels(labelled), [
-    { name: 'tag', value: 'catalog' }, { name: 'tag', value: 'smoke' }, { name: 'tag', value: 'CAT-READ-LIST' },
+    { name: 'tag', value: 'catalog' }, { name: 'tag', value: 'smoke' },
     { name: 'module', value: 'catalog' },
   ]);
+});
+
+test('Allure results - Only registered tags stay tags; claimed row ids become links instead', () => {
+  const labelled = labelAllureResult(result({
+    labels: [{ name: 'tag', value: 'catalog' }, { name: 'tag', value: 'CAT-READ-LIST' }, { name: 'tag', value: 'typo-tag' }, { name: 'suite', value: 's' }],
+  }), CONTEXT);
+
+  assert.deepEqual(labels(labelled), [{ name: 'tag', value: 'catalog' }, { name: 'suite', value: 's' }, { name: 'module', value: 'catalog' }]);
+  assert.deepEqual(links(labelled), [{ name: 'CAT-READ-LIST', url: 'https://github.com/o/r/blob/abc/test-tooling/scenarios/catalog.scenarios.json', type: 'tms' }]);
 });
 
 test('Allure results - A passed test with a failed known-bug step gets the knownBug label', () => {

@@ -15,7 +15,7 @@ in `runs/<date>-<label>-<run id>-<attempt>/`:
 
 | Folder | What it is |
 | --- | --- |
-| `summary/` | The run summary: the verdict, the run's numbers, the trend, hotspots per module, the failures by category, and every test with its error, screenshot, trace and Allure link. |
+| `summary/` | The run summary, in light or dark mode (the system's, until the reader picks one with the toggle; the choice is remembered): the verdict, the run's numbers, the trend, hotspots per module, the failures by category, and every test with its error, screenshot, trace and Allure link. |
 | `allure/` | The full Allure report: every test, step and attachment, grouped by module, with Allure's own history and flaky detection. |
 | `playwright/` | Playwright's HTML report. |
 
@@ -38,6 +38,8 @@ Scoped tests publish only Playwright's report, as before. Runs older than 14 day
 - A test that failed and then passed on a retry is a pass.
 - GO at 90% or more, NO-GO below. The rate shows floored to one decimal, so a rate under 90% never
   shows as 90% (89.96% shows `89.9%`).
+- The summary's banner shows only the rate and the verdict (`96% · GO`, Ready to release); how
+  the rate is counted is here, not on the page.
 - The suite computes the gate itself (`verdict.ts`); Allure has no quality gate. The summary page
   and the badge are the only places the verdict appears. Why: Allure's gate would fail the report
   job on NO-GO and can't see known bugs.
@@ -46,7 +48,8 @@ Scoped tests publish only Playwright's report, as before. Runs older than 14 day
 
 ## Failure categories
 
-Each failure falls in one category, first match wins. Allure shows the same three.
+Each failure falls in one category, first match wins. Allure shows the same three, but only those
+with a test in them: a run with no failures shows Known bug alone.
 
 1. **Known bug**: the test's known eShop bug was present. It passed as expected and isn't counted
    in the gate.
@@ -58,8 +61,8 @@ Each failure falls in one category, first match wins. Allure shows the same thre
   (`allurerc.mjs`), so both reports file a failure the same way. Why: two reports that disagree on
   what failed are worse than one.
 - Tests never import Allure. Before `allure generate`, the site builder adds a `module` label from
-  each result's area tag, a `knownBug` label from the failed `Known bug <id>` step, and links from
-  claimed rows to their catalog and from the bug to `data/bugs.json`. Why: Allure stays a reporting
+  each result's area tag, keeps only registered tags (`tags.json` and the modules) as Allure tags, a `knownBug` label from the failed `Known bug <id>` step, and links from
+  claimed rows to their catalog (instead of the row-id tags `claims()` adds for `--grep`) and from the bug to `data/bugs.json`. Why: Allure stays a reporting
   detail, and `test-tooling/` keeps its allowed imports.
 - Why Flaky follows Allure's history and not retries: a test that passed on a retry already passed,
   and a test that keeps flipping between runs is the one that needs attention. Why it still fails

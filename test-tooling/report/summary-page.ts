@@ -8,7 +8,7 @@ import type { SummaryHistoryEntry } from './history';
 import { escapeHtml, formatDuration, renderLayout } from './html';
 import type { RunMetadata } from './metadata';
 import type { TestRecord } from './types';
-import { CATEGORY_LABELS, formatRate, GATE_THRESHOLD, passRate, type Category, type RunCounts, type Verdict } from './verdict';
+import { CATEGORY_LABELS, formatRate, passRate, type Category, type RunCounts, type Verdict } from './verdict';
 
 export interface SummaryTest extends TestRecord {
   /** Module id or `suite`. */
@@ -45,8 +45,9 @@ const e = escapeHtml;
 function header(input: SummaryPageInput): string {
   const m = input.metadata;
   const { verdict } = input;
-  const rate = verdict.passRate === null ? '—' : formatRate(verdict.passRate);
-  const word = verdict.kind === 'GO' ? 'GO ✓' : verdict.kind === 'NO-GO' ? 'NO-GO ✗' : 'INCOMPLETE';
+  // The banner says only the rate and what it means; how the rate is counted is in docs/reporting.md.
+  const headline = verdict.kind === 'INCOMPLETE' ? 'INCOMPLETE' : `${formatRate(verdict.passRate)} · ${verdict.kind}`;
+  const meaning = { GO: 'Ready to release', 'NO-GO': 'Not ready to release', INCOMPLETE: "No verdict: the run didn't test everything" }[verdict.kind];
   const reasons = verdict.kind === 'INCOMPLETE' ? `<ul>${verdict.reasons.map((r) => `<li>${e(r)}</li>`).join('')}</ul>` : '';
   const run = m.runUrl ? `<a href="${e(m.runUrl)}">GitHub Actions run</a>` : 'local run';
   const meta: [string, string][] = [
@@ -56,8 +57,7 @@ function header(input: SummaryPageInput): string {
   ];
   return `<section class="card header"><div><h1>${e(m.title)}</h1><p class="muted small">${run}</p>
 <div class="meta">${meta.map(([k, v]) => `<span>${k}: <b>${e(v)}</b></span>`).join('')}</div></div>
-<div class="banner ${verdict.kind.toLowerCase()}"><div class="verdict">${word}</div>
-<div>pass rate <b>${rate}</b> · threshold ${formatRate(GATE_THRESHOLD)} · known bugs excluded</div>${reasons}</div></section>`;
+<div class="banner ${verdict.kind.toLowerCase()}"><div class="verdict">${e(headline)}</div><div>${e(meaning)}</div>${reasons}</div></section>`;
 }
 
 function kpis(input: SummaryPageInput): string {

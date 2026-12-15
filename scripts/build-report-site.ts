@@ -80,6 +80,7 @@ const outcome = buildSite({
   runResults: readRunResults(),
   labels: {
     areas: new Set(tags.filter((t) => t.kind === 'area').map((t) => t.tag)),
+    tags: new Set(tags.map((t) => t.tag)),
     catalogFiles: new Map(modules.map((m) => [m.prefix, repoRelative(path.join(SCENARIOS_DIR, `${m.id}.scenarios.json`))])),
     blobBase: `${server}/${repository}/blob/${sha}/`,
   },
