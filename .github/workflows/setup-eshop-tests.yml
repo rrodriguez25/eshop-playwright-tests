@@ -28,6 +28,10 @@ on:
         description: Also publish the Allure report and the run summary, and for a Regression on main the history, badge and coverage (docs/reporting.md)
         type: boolean
         default: false
+      measure_coverage:
+        description: Measure coverage although the run isn't scheduled (a Regression started by hand on main)
+        type: boolean
+        default: false
     secrets:
       USER_PASSWORD:
         required: true
@@ -103,8 +107,11 @@ jobs:
       - name: Install Chromium
         if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
+      # Usually under a minute; an apt mirror that stops answering would otherwise hold the shard
+      # until the job's 45-minute limit.
       - name: Install Chromium's system libraries
         if: steps.browsers.outputs.cache-hit == 'true'
+        timeout-minutes: 5
         run: pnpm exec playwright install-deps chromium
 
       # Built once up front: the AppHost starts every service with dotnet run, and building them
@@ -230,6 +237,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           REPORT_LABEL: ${{ inputs.label }}
           ALLURE: ${{ inputs.allure }}
+          MEASURE_COVERAGE: ${{ inputs.measure_coverage }}
           # A run with a selection is a Scoped tests run: it changes no shared history, even on main.
           SCOPED: ${{ inputs.grep != '' || inputs.only_changed != '' }}
           EXPECTED_TESTS: ${{ steps.count.outputs.expected }}

@@ -105,6 +105,12 @@ test('Publish plan - A branch run appends nothing', () => {
     { appendHistory: false, updateLatest: false, updateBadge: false, measureCoverage: false });
 });
 
+test('Publish plan - A manual main run measures coverage when asked to, a branch run never does', () => {
+  assert.equal(publishPlan({ isMain: true, isScheduled: false, coverageRequested: true, verdict: GO }).measureCoverage, true);
+  assert.equal(publishPlan({ isMain: false, isScheduled: false, coverageRequested: true, verdict: GO }).measureCoverage, false);
+  assert.equal(publishPlan({ isMain: true, isScheduled: false, isScoped: true, coverageRequested: true, verdict: GO }).measureCoverage, false);
+});
+
 test('Publish plan - A scoped run changes nothing, even on main', () => {
   assert.deepEqual(publishPlan({ isMain: true, isScheduled: true, isScoped: true, verdict: GO }),
     { appendHistory: false, updateLatest: false, updateBadge: false, measureCoverage: false });
