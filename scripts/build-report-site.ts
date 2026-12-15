@@ -2,12 +2,13 @@
 // latest, badge and (scheduled runs) coverage. Usage: pnpm report:site, configured by environment
 // (docs/reporting.md). Exits 0 whatever the verdict; non-zero only when it can't build the site.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { REPO_ROOT } from '../config/paths';
 import { isRecord } from '../test-tooling/json';
 import { readModules } from '../test-tooling/modules';
 import { MODULES_FILE, RUN_RESULTS_FILE, TAGS_FILE, repoRelative, SCENARIOS_DIR } from '../test-tooling/paths';
+import { addBackButton } from '../test-tooling/report/allure-page';
 import { computeCoverage } from '../test-tooling/report/coverage';
 import type { RunMetadata } from '../test-tooling/report/metadata';
 import { buildSite } from '../test-tooling/report/site';
@@ -56,6 +57,13 @@ function generateAllure(dirs: string[], output: string, historyPath: string, met
     stdio: 'inherit',
     env: { ...process.env, ...variables, ALLURE_REPORT_NAME: metadata.title, ALLURE_OUTPUT: output, ALLURE_HISTORY_PATH: historyPath },
   });
+  // A missing button is cosmetic: warn and publish the report without it.
+  const page = path.join(output, 'index.html');
+  try {
+    writeFileSync(page, addBackButton(readFileSync(page, 'utf8')));
+  } catch (error) {
+    console.warn(`::warning::${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 const { modules, problems: moduleProblems } = readModules(MODULES_FILE);
