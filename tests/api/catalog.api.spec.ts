@@ -226,7 +226,7 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
       });
     }
 
-    test('Catalog - Updating an item keeps fields the patch leaves undefined',async ({ catalogApi, testData }) => {
+    test('Catalog - Updating an item keeps fields the patch leaves undefined', async ({ catalogApi, testData }) => {
       const created = await testData.catalogItems.create();
       const patch = { description: 'explicit-patch-only', price: undefined } as Partial<NewCatalogItem>;
 

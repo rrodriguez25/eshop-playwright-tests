@@ -34,10 +34,10 @@ export interface PageParams {
   pageSize?: number;
 }
 
-export type ApiVersion = '1.0' | '2.0';
+type ApiVersion = '1.0' | '2.0';
 
 /** What an update was answered with, for tests that check a refusal. */
-export interface UpdateOutcome {
+interface UpdateOutcome {
   status: number;
   detail?: string;
 }
