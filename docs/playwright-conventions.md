@@ -387,6 +387,9 @@ export class CheckoutPage extends BasePage {
   `goto` throw in a headed browser and leaves a blank page in a headless one, so that wrapper
   holds the navigation too. Run a new `knownBug` test both headless and `--headed` before
   committing it.
+  - `--found` names the step that logged the bug, not where it was first suspected: `mining` when
+    it is logged while mining scenarios, `writing` when a test written for a catalog row fails on
+    it (a row marked 'Suspected eShop bug.' included).
   - The id is `issue-<year>-<month>-<day>-<5 random digits>`: the date the bug was logged, such as
     `issue-2026-11-25-49350`. `bugs:add` makes it; never write one by hand. Loading `bugs.json`
     rejects any other id. Ids carry no meaning, so put a one-line comment naming the bug above
