@@ -119,3 +119,33 @@ run_agent() {
   log "$step: $AGENT_STATUS (answer: $answer_status, \$$cost, $turns turns, ${took}s, $denied refused calls; exit $code)"
   [[ $AGENT_STATUS == ok ]]
 }
+
+# Reads Claude's usage with a headless /usage (free: it runs no model) and logs it. Returns 1,
+# with USAGE_STOP saying which window and when it resets, when the 5-hour or the weekly window is
+# at or above LOOP_USAGE_STOP_PCT; returns 0 when it's below, the check is off (0) or the text
+# can't be read (usage.mjs prints only clear readings).
+#   usage_gate <label>   label names the record files: usage-<label>.json
+usage_gate() {
+  local label=$1 window pct resets readings="" over=""
+  local file="$RUN_DIR/usage-$label.json"
+  USAGE_STOP=""
+  (( LOOP_USAGE_STOP_PCT > 0 )) || return 0
+  # MSYS_NO_PATHCONV: Git Bash would otherwise turn "/usage" into a Windows path.
+  MSYS_NO_PATHCONV=1 timeout 60 claude -p "/usage" --output-format json \
+    > "$file" 2> "$RUN_DIR/usage-$label.stderr" || true
+  while IFS=$'\t' read -r window pct resets; do
+    [[ -n $window ]] || continue
+    readings+="${readings:+, }$window $pct% (resets $resets)"
+    if [[ -z $over ]] && (( pct >= LOOP_USAGE_STOP_PCT )); then
+      over="$window usage is at $pct% (limit $LOOP_USAGE_STOP_PCT%), resets $resets"
+    fi
+  done < <(node "$LOOP_LIB/usage.mjs" parse "$file")
+  if [[ -n $readings ]]; then
+    log "Claude usage ($label): $readings"
+  else
+    log "Claude usage ($label): couldn't read it; going on without the check"
+  fi
+  [[ -z $over ]] && return 0
+  USAGE_STOP="Claude's $over"
+  return 1
+}

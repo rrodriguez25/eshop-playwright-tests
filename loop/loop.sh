@@ -39,6 +39,8 @@ Options (each overrides the setting of the same name in loop/config.sh for this 
   --max-batches <n>          Batches that pass before stopping; 0 = no limit
   --repeat-each <n>          How many times the reviewer runs each changed spec
   --budget-usd <n>           Cost cap per agent call
+  --usage-stop-pct <n>       Write: skip a batch when Claude's 5-hour or weekly usage is at or
+                             above n%; 0 = don't check
   --base-branch <branch>     Branch the run starts from and opens its pull request against
   --local                    Don't push or open a pull request: commits stay in the run's worktree
 EOF
@@ -70,6 +72,9 @@ while (( $# )); do
     --repeat-each) need_value "$1" $#; need_number "$1" "$2"; LOOP_REPEAT_EACH=$2; shift 2 ;;
     --budget-usd) need_value "$1" $#; [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || fail_usage "--budget-usd takes a number."
       LOOP_BUDGET_USD=$2; shift 2 ;;
+    --usage-stop-pct) need_value "$1" $#; need_number "$1" "$2"
+      (( $2 <= 100 )) || fail_usage "--usage-stop-pct takes 0 to 100."
+      LOOP_USAGE_STOP_PCT=$2; shift 2 ;;
     --base-branch) need_value "$1" $#; LOOP_BASE_BRANCH=$2; shift 2 ;;
     --local) LOOP_LOCAL=1; shift ;;
     *) fail_usage "Unknown option: $1" ;;
@@ -109,6 +114,7 @@ mkdir -p "$RUN_DIR"
     "$RUN_ID" "$MODE" "$MODULE" "$(date '+%Y-%m-%d %H:%M')" "$ROWS" "${NOTES_FILE#"$LOOP_HOME"/}"
   printf 'timeout_min\t%s\nmax_rounds\t%s\nmax_batches\t%s\nrepeat_each\t%s\nbudget_usd\t%s\n' \
     "$LOOP_TIMEOUT_MIN" "$LOOP_MAX_ROUNDS" "$LOOP_MAX_BATCHES" "$LOOP_REPEAT_EACH" "${LOOP_BUDGET_USD:-}"
+  printf 'usage_stop_pct\t%s\n' "$LOOP_USAGE_STOP_PCT"
   printf 'base_branch\t%s\nlocal\t%s\nmodels\t%s\n' "$LOOP_BASE_BRANCH" "$LOOP_LOCAL" \
     "miner $LOOP_MODEL_MINER/$LOOP_MAX_TURNS_MINER, writer $LOOP_MODEL_WRITER/$LOOP_MAX_TURNS_WRITER, reviewer $LOOP_MODEL_REVIEWER/$LOOP_MAX_TURNS_REVIEWER turns"
 } > "$RUN_DIR/run-info.tsv"
@@ -308,6 +314,8 @@ write_mode() {
     if (( LOOP_MAX_BATCHES > 0 && passed >= LOOP_MAX_BATCHES )); then
       finish_run "Done: $passed batch(es) passed review, the --max-batches limit; $count row(s) still missing."
     fi
+    # A batch started near the limit would likely stop halfway; stop cleanly between batches.
+    usage_gate "batch-$next" || stop_run "Stopped before batch $next: $USAGE_STOP. $(after_reset)"
     n=$next
     done_before=$(node "$LOOP_LIB/rows.mjs" done "$RUN_DIR/coverage-before-$n.json")
     base=$(git rev-parse HEAD)
@@ -450,6 +458,8 @@ add_inventory_warnings() {
 
 mine_mode() {
   local count base
+  # Logged for the record only: Mine and Harvest are one miner call, so there's no batch to skip.
+  usage_gate start || log "$USAGE_STOP; going on, since this mode has no batches to skip."
   [[ $MODE == mine ]] && refresh_inventory
   coverage_report "$RUN_DIR/coverage-before.json"
   if [[ $MODE == mine ]]; then
