@@ -1,6 +1,10 @@
 import { claims, expect, test } from '../../fixtures/test';
 import type { NewCatalogItem } from '../../api/catalog-api-service';
-import { createCatalogItem } from '../../helpers/api/catalog';
+import { createCatalogItem, twoTypesAndBrands } from '../../helpers/api/catalog';
+import { uniqueName } from '../../helpers/setup/unique';
+
+/** A page large enough to hold every item of one type or brand, or the whole catalog. */
+const WHOLE_LIST = { pageSize: 1000 };
 
 test.describe('Catalog API', { tag: '@catalog' }, () => {
 
@@ -54,6 +58,107 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
     test('Catalog - Items by ids with no ids returns an empty list', claims('CAT-READ-BY-IDS-EMPTY', 'api'), async ({ catalogApi }) => {
       const items = await catalogApi.getItemsByIds([]);
       expect(items).toEqual([]);
+    });
+  });
+
+  test.describe('GET /api/catalog/items/by/:name (v1)', () => {
+    test('Catalog - Lookup by name returns a page of the items whose names start with it', claims('CAT-READ-BY-NAME', 'api'), async ({ catalogApi, testData }) => {
+      const prefix = uniqueName('Summit Lantern');
+      const matching = await Promise.all(['Classic', 'Compact', 'Deluxe'].map(model => testData.catalogItems.create({ name: `${prefix} ${model}` })));
+      const containsOnly = await testData.catalogItems.create({ name: `Spare ${prefix}` });
+
+      const result = await catalogApi.getItemsByName(prefix, { pageSize: 2 });
+
+      expect(result.count, 'items whose names start with the prefix').toBe(matching.length);
+      expect(result.data).toHaveLength(2);
+      const matchingIds = matching.map(item => item.id);
+      for (const item of result.data) expect(matchingIds).toContain(Number(item.id));
+      expect(result.data.map(item => Number(item.id))).not.toContain(containsOnly.id);
+    });
+
+    test('Catalog - Lookup by a name no item starts with returns an empty page', claims('CAT-READ-BY-NAME-NONE', 'api'), async ({ catalogApi }) => {
+      const result = await catalogApi.getItemsByName(uniqueName('no-such-item'));
+
+      expect(result.count).toBe(0);
+      expect(result.data).toEqual([]);
+    });
+  });
+
+  test.describe('GET /api/catalog/items/type/:typeId/brand/:brandId (v1)', () => {
+    test('Catalog - List by type and brand returns only items of that type and brand', claims('CAT-READ-BY-TYPE-AND-BRAND', 'api'), async ({ catalogApi, testData }) => {
+      const { types: [type, otherType], brands: [brand, otherBrand] } = await twoTypesAndBrands(catalogApi);
+      const match = await testData.catalogItems.create({ catalogTypeId: type, catalogBrandId: brand });
+      const others = await Promise.all([
+        testData.catalogItems.create({ catalogTypeId: type, catalogBrandId: otherBrand }),
+        testData.catalogItems.create({ catalogTypeId: otherType, catalogBrandId: brand }),
+      ]);
+
+      const result = await catalogApi.getItemsByTypeAndBrand(type, brand, WHOLE_LIST);
+
+      const ids = result.data.map(item => Number(item.id));
+      expect(ids).toContain(match.id);
+      for (const other of others) expect(ids).not.toContain(other.id);
+      for (const item of result.data) expect(item).toMatchObject({ catalogTypeId: type, catalogBrandId: brand });
+    });
+
+    test('Catalog - List by type with no brand returns that type of every brand', claims('CAT-READ-BY-TYPE-ANY-BRAND', 'api'), async ({ catalogApi, testData }) => {
+      const { types: [type], brands } = await twoTypesAndBrands(catalogApi);
+      const created = await Promise.all(brands.map(brand => testData.catalogItems.create({ catalogTypeId: type, catalogBrandId: brand })));
+
+      const result = await catalogApi.getItemsByTypeAndBrand(type, undefined, WHOLE_LIST);
+
+      const ids = result.data.map(item => Number(item.id));
+      for (const item of created) expect(ids, `item of brand ${item.catalogBrandId}`).toContain(item.id);
+      for (const item of result.data) expect(item.catalogTypeId).toBe(type);
+    });
+
+    test('Catalog - List by a type no item has returns an empty page', claims('CAT-READ-BY-TYPE-UNKNOWN', 'api'), async ({ catalogApi }) => {
+      const types = await catalogApi.getTypes();
+      const unknownType = Math.max(...types.map(type => Number(type.id))) + 1;
+      const { brands: [brand] } = await twoTypesAndBrands(catalogApi);
+
+      const result = await catalogApi.getItemsByTypeAndBrand(unknownType, brand);
+
+      expect(result.count).toBe(0);
+      expect(result.data).toEqual([]);
+    });
+
+    test('Catalog - List by a type that is not a number returns 400', claims('CAT-VAL-BY-TYPE-NOT-NUMBER', 'api'), async ({ catalogApi }) => {
+      const { brands: [brand] } = await twoTypesAndBrands(catalogApi);
+
+      const status = await catalogApi.getItemsByTypeAndBrandStatus('abc', brand);
+
+      expect(status).toBe(400);
+    });
+  });
+
+  test.describe('GET /api/catalog/items/type/all/brand/:brandId (v1)', () => {
+    test("Catalog - List by brand returns only that brand's items, of every type", claims('CAT-READ-BY-BRAND', 'api'), async ({ catalogApi, testData }) => {
+      const { types, brands: [brand, otherBrand] } = await twoTypesAndBrands(catalogApi);
+      const ofBrand = await Promise.all(types.map(type => testData.catalogItems.create({ catalogTypeId: type, catalogBrandId: brand })));
+      const ofOtherBrand = await testData.catalogItems.create({ catalogTypeId: types[0], catalogBrandId: otherBrand });
+
+      const result = await catalogApi.getItemsByBrand(brand, WHOLE_LIST);
+
+      const ids = result.data.map(item => Number(item.id));
+      for (const item of ofBrand) expect(ids, `item of type ${item.catalogTypeId}`).toContain(item.id);
+      expect(ids).not.toContain(ofOtherBrand.id);
+      for (const item of result.data) expect(item.catalogBrandId).toBe(brand);
+    });
+
+    test('Catalog - List by brand with no brand returns the whole catalog', claims('CAT-READ-BY-BRAND-NONE-GIVEN', 'api'), async ({ catalogApi, testData }) => {
+      const { types: [type], brands } = await twoTypesAndBrands(catalogApi);
+      const created = await Promise.all(brands.map(brand => testData.catalogItems.create({ catalogTypeId: type, catalogBrandId: brand })));
+
+      // Other tests create and delete items meanwhile, so the two counts are read together and
+      // read again until no change falls between them.
+      await expect(async () => {
+        const [result, catalog] = await Promise.all([catalogApi.getItemsByBrand(undefined, WHOLE_LIST), catalogApi.getItems({ pageSize: 1 })]);
+
+        expect(result.count, 'count of the whole catalog').toBe(catalog.count);
+        const ids = result.data.map(item => Number(item.id));
+        for (const item of created) expect(ids, `item of brand ${item.catalogBrandId}`).toContain(item.id);
+      }).toPass({ timeout: 15_000 });
     });
   });
 

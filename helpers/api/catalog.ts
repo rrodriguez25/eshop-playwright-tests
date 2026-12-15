@@ -41,6 +41,27 @@ export async function createCatalogItem(
   return { ...item, id };
 }
 
+/** Ids of two catalog types and two catalog brands. */
+export interface TwoTypesAndBrands {
+  types: [number, number];
+  brands: [number, number];
+}
+
+/**
+ * Two types and two brands for a test that creates items to tell them apart. They are the last
+ * two of each list (sorted by name), so they aren't the first type and brand `buildCatalogItem`
+ * gives other tests' items by default, and their lists stay short.
+ */
+export async function twoTypesAndBrands(catalog: CatalogApiService): Promise<TwoTypesAndBrands> {
+  const [types, brands] = await Promise.all([catalog.getTypes(), catalog.getBrands()]);
+  const [typeA, typeB] = types.slice(-2).map(type => Number(type.id));
+  const [brandA, brandB] = brands.slice(-2).map(brand => Number(brand.id));
+  if (typeA === undefined || typeB === undefined || brandA === undefined || brandB === undefined) {
+    throw new Error('twoTypesAndBrands: eShop needs at least two catalog types and two brands');
+  }
+  return { types: [typeA, typeB], brands: [brandA, brandB] };
+}
+
 /**
  * A catalog item eShop seeded, for a test that only looks at an item and changes nothing (seeded
  * data is read-only). It takes the lowest id on a page of 100: seeded items are created first, so

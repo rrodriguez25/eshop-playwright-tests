@@ -29,6 +29,11 @@ export interface GetItemsParams {
   brand?: number[];
 }
 
+export interface PageParams {
+  pageIndex?: number;
+  pageSize?: number;
+}
+
 type ApiVersion = '1.0' | '2.0';
 
 /** Every response is validated against the OpenAPI document of the API version it called. */
@@ -74,6 +79,37 @@ export class CatalogApiService {
       () => this.request.get(`${this.baseUrl}/api/catalog/items/by?${qs.toString()}`));
     expectOk(response, 'GET /api/catalog/items/by');
     return response.json() as Promise<CatalogItem[]>;
+  }
+
+  /** v1 lookup of the items whose names start with `name`, a page at a time. */
+  async getItemsByName(name: string, page: PageParams = {}): Promise<PaginatedCatalogItems> {
+    const path = `/api/catalog/items/by/${encodeURIComponent(name)}`;
+    const response = await this.send('1.0', { method: 'get', path: '/api/catalog/items/by/{name}' },
+      () => this.request.get(`${this.baseUrl}${path}`, { params: v1PageParams(page) }));
+    expectOk(response, `GET ${path}`);
+    return response.json() as Promise<PaginatedCatalogItems>;
+  }
+
+  /** v1 list of the items of one type and, when `brandId` is given, one brand. */
+  async getItemsByTypeAndBrand(typeId: number, brandId?: number, page: PageParams = {}): Promise<PaginatedCatalogItems> {
+    const response = await this.requestItemsByTypeAndBrand(typeId, brandId, page);
+    expectOk(response, `GET ${itemsByTypeAndBrandPath(typeId, brandId)}`);
+    return response.json() as Promise<PaginatedCatalogItems>;
+  }
+
+  /** Status of the v1 list by type and brand, for a type given as any text (`'abc'`). */
+  async getItemsByTypeAndBrandStatus(typeId: string, brandId?: number): Promise<number> {
+    const response = await this.requestItemsByTypeAndBrand(typeId, brandId, {});
+    return response.status();
+  }
+
+  /** v1 list of one brand's items of every type, or of the whole catalog when `brandId` is left out. */
+  async getItemsByBrand(brandId?: number, page: PageParams = {}): Promise<PaginatedCatalogItems> {
+    const path = `/api/catalog/items/type/all/brand${brandId === undefined ? '' : `/${brandId}`}`;
+    const response = await this.send('1.0', { method: 'get', path: '/api/catalog/items/type/all/brand/{brandId}' },
+      () => this.request.get(`${this.baseUrl}${path}`, { params: v1PageParams(page) }));
+    expectOk(response, `GET ${path}`);
+    return response.json() as Promise<PaginatedCatalogItems>;
   }
 
   async getTypes(): Promise<CatalogType[]> {
@@ -142,12 +178,31 @@ export class CatalogApiService {
     return response.status();
   }
 
+  private requestItemsByTypeAndBrand(typeId: number | string, brandId: number | undefined, page: PageParams): Promise<APIResponse> {
+    const path = itemsByTypeAndBrandPath(typeId, brandId);
+    return this.send('1.0', { method: 'get', path: '/api/catalog/items/type/{typeId}/brand/{brandId}' },
+      () => this.request.get(`${this.baseUrl}${path}`, { params: v1PageParams(page) }));
+  }
+
   /** Sends a request and validates the response against the contract before anything reads it. */
   private async send(version: ApiVersion, operation: Operation, request: () => Promise<APIResponse>): Promise<APIResponse> {
     const response = await request();
     await contracts[version].validate(response, operation);
     return response;
   }
+}
+
+/** The brand is an optional last path segment: left out, the path ends at `/brand`. */
+function itemsByTypeAndBrandPath(typeId: number | string, brandId: number | undefined): string {
+  return `/api/catalog/items/type/${encodeURIComponent(String(typeId))}/brand${brandId === undefined ? '' : `/${brandId}`}`;
+}
+
+function v1PageParams({ pageIndex, pageSize }: PageParams): Record<string, string | number> {
+  return {
+    'api-version': '1.0',
+    ...(pageIndex === undefined ? {} : { PageIndex: pageIndex }),
+    ...(pageSize === undefined ? {} : { PageSize: pageSize }),
+  };
 }
 
 function expectOk(response: APIResponse, call: string): void {
