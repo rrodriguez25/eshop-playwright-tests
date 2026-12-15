@@ -1,0 +1,225 @@
+/**
+ * Builds one run's part of the report site, and on main the shared parts (history, latest, badge,
+ * coverage), from the run's results. What a run may change is `publishPlan`'s call; this file only
+ * carries it out. Layout and rules: docs/reporting.md.
+ */
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { isRecord } from '../json';
+import { EVIDENCE_DIR } from '../paths';
+import { labelAllureResults, type LabelContext } from './allure-results';
+import { renderBadge } from './badge';
+import { percent, type CoverageReport } from './coverage';
+import { renderCoveragePage } from './coverage-page';
+import {
+  appendJsonLine, isCoverageHistoryEntry, isSummaryHistoryEntry, pruneJsonLines, readJsonLines,
+  type CoverageHistoryEntry, type SummaryHistoryEntry,
+} from './history';
+import { collectMetadata, type RunMetadata } from './metadata';
+import { renderSummaryPage, type SummaryTest } from './summary-page';
+import type { RunResults, TestRecord } from './types';
+import { categorize, countRun, decideVerdict, publishPlan, type PublishPlan, type Verdict } from './verdict';
+
+export interface SiteInput {
+  siteDir: string;
+  /** Like `runs/2026-12-15-regression-123-1`, relative to siteDir. */
+  runFolder: string;
+  /** The site's root URL, without a trailing slash. */
+  siteUrl: string;
+  runResults: RunResults;
+  labels: LabelContext;
+  allureResultDirs: string[];
+  expectedTests: number;
+  shards: number;
+  shardsReported: number;
+  isMain: boolean;
+  isScheduled: boolean;
+  /** A Scoped tests run: it tests a selection, so it changes no shared folder. */
+  isScoped?: boolean;
+  env: NodeJS.ProcessEnv;
+  /** Runs `allure generate`; the history file is the one Allure reads and appends to. */
+  generateAllure: (dirs: string[], output: string, historyPath: string, metadata: RunMetadata) => void;
+  coverage: () => CoverageReport;
+  /** Where the run-results reporter copied screenshots and traces. */
+  evidenceDir?: string;
+}
+
+export interface SiteOutcome {
+  verdict: Verdict;
+  plan: PublishPlan;
+  /** Paths written, relative to siteDir. */
+  written: string[];
+}
+
+const TREND_NOTE = "main's trend; this run is not in it";
+const TESTS_DIR_PREFIX = /^tests\//;
+
+/** How Allure names a test: its file relative to Playwright's testDir, then its title path. */
+export function allureFullName(test: TestRecord): string {
+  return `${test.file.replace(TESTS_DIR_PREFIX, '')} › ${test.title}`;
+}
+
+function allureTestResults(allureDir: string): Record<string, unknown>[] {
+  const dir = path.join(allureDir, 'data', 'test-results');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((name) => name.endsWith('.json')).flatMap((name) => {
+    try {
+      const value: unknown = JSON.parse(readFileSync(path.join(dir, name), 'utf8'));
+      return isRecord(value) && value.isRetry !== true && typeof value.fullName === 'string' ? [value] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Allure full name → the fragment that opens its page in the report (`#<id>`). */
+export function allureTestLinks(allureDir: string): Map<string, string> {
+  const links = new Map<string, string>();
+  for (const result of allureTestResults(allureDir)) {
+    if (typeof result.fullName === 'string' && typeof result.id === 'string' && !links.has(result.fullName)) {
+      links.set(result.fullName, `#${result.id}`);
+    }
+  }
+  return links;
+}
+
+/** Allure full names of the tests Allure's history marked flaky in this report. */
+export function allureFlakyTitles(allureDir: string): Set<string> {
+  return new Set(allureTestResults(allureDir).filter((r) => r.flaky === true).flatMap((r) => (typeof r.fullName === 'string' ? [r.fullName] : [])));
+}
+
+function isCoverageReport(value: unknown): value is CoverageReport {
+  return isRecord(value) && typeof value.measuredAt === 'string' && typeof value.commit === 'string'
+    && isRecord(value.totals) && Array.isArray(value.modules);
+}
+
+function readCoverage(file: string): CoverageReport | null {
+  if (!existsSync(file)) return null;
+  try {
+    const value: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return isCoverageReport(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function areaOf(test: TestRecord, labels: LabelContext): string {
+  return test.tags.find((tag) => labels.areas.has(tag))?.slice(1) ?? 'suite';
+}
+
+export function buildSite(input: SiteInput): SiteOutcome {
+  const { siteDir, runResults, labels } = input;
+  const tests = runResults.tests;
+  const written: string[] = [];
+  const write = (relative: string, content: string) => {
+    const file = path.join(siteDir, relative);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content);
+    written.push(relative);
+  };
+
+  // 1. Verdict and plan.
+  const verdict = decideVerdict({ tests, expectedTests: input.expectedTests, shards: input.shards, shardsReported: input.shardsReported });
+  const plan = publishPlan({ isMain: input.isMain, isScheduled: input.isScheduled, isScoped: input.isScoped, verdict });
+  const metadata = collectMetadata(input.env, runResults.startTime);
+
+  // 2. Label the Allure results.
+  labelAllureResults(input.allureResultDirs, labels);
+
+  // 3. Allure's history: main's own file only when this run counts; otherwise a copy, so the report
+  //    shows main's trend and main's history is left as it was.
+  const mainHistory = path.join(siteDir, 'history', 'history.jsonl');
+  let allureHistory = mainHistory;
+  if (!plan.appendHistory) {
+    allureHistory = path.join(mkdtempSync(path.join(os.tmpdir(), 'allure-history-')), 'history.jsonl');
+    if (existsSync(mainHistory)) copyFileSync(mainHistory, allureHistory);
+  }
+
+  // 4. Generate Allure, then read which tests its history marks flaky.
+  const allureDir = path.join(siteDir, input.runFolder, 'allure');
+  input.generateAllure(input.allureResultDirs, allureDir, allureHistory, metadata);
+  if (plan.appendHistory) pruneJsonLines(mainHistory);
+  const flakyNames = allureFlakyTitles(allureDir);
+  const testLinks = allureTestLinks(allureDir);
+  const flakyTitles = new Set(tests.filter((t) => flakyNames.has(allureFullName(t))).map((t) => t.title));
+  const counts = countRun(tests, flakyTitles);
+
+  // 5. Coverage, measured by the scheduled run on main only.
+  const coverageFile = path.join(siteDir, 'coverage', 'coverage.json');
+  const coverageHistoryFile = path.join(siteDir, 'history', 'coverage-history.jsonl');
+  if (plan.measureCoverage) {
+    const report = input.coverage();
+    write('coverage/coverage.json', `${JSON.stringify(report, null, 2)}\n`);
+    const entry: CoverageHistoryEntry = {
+      date: report.measuredAt, commit: report.commit,
+      screens: percent(report.totals.screens), endpoints: percent(report.totals.endpoints),
+      scenarios: percent(report.totals.scenarios), ui: percent(report.totals.ui), api: percent(report.totals.api),
+    };
+    appendJsonLine(coverageHistoryFile, entry);
+    written.push('history/coverage-history.jsonl');
+    const history = readJsonLines(coverageHistoryFile, isCoverageHistoryEntry).entries;
+    write('coverage/index.html', renderCoveragePage(report, history, { summary: `${input.siteUrl}/latest/summary/` }));
+  }
+
+  // 6. The summary page, with this run in the trend when it counts.
+  const areas: SummaryHistoryEntry['areas'] = {};
+  for (const test of tests) {
+    const area = areaOf(test, labels);
+    const tally = areas[area] ?? { passed: 0, failed: 0 };
+    if (test.outcome === 'unexpected') tally.failed += 1;
+    else if (test.outcome !== 'skipped' && test.knownBug?.outcome !== 'present') tally.passed += 1;
+    areas[area] = tally;
+  }
+  const summaryHistoryFile = path.join(siteDir, 'history', 'summary-history.jsonl');
+  const entry: SummaryHistoryEntry | null = verdict.kind === 'INCOMPLETE' ? null : {
+    runId: input.env.GITHUB_RUN_ID ?? input.runFolder,
+    runUrl: metadata.runUrl,
+    date: runResults.startTime,
+    commit: input.env.GITHUB_SHA ?? 'local',
+    verdict: verdict.kind,
+    passRate: verdict.passRate,
+    counts,
+    durationMs: runResults.durationMs,
+    flakyTests: [...flakyTitles],
+    areas,
+  };
+  const pastTrend = readJsonLines(summaryHistoryFile, isSummaryHistoryEntry).entries;
+  const trend = plan.appendHistory && entry ? [...pastTrend, entry] : pastTrend;
+  const summaryTests: SummaryTest[] = tests.map((test) => ({
+    ...test,
+    area: areaOf(test, labels),
+    category: categorize(test, flakyTitles.has(test.title)),
+    allureLink: `../allure/${testLinks.get(allureFullName(test)) ?? ''}`,
+  }));
+  const runUrl = `${input.siteUrl}/${input.runFolder}`;
+  write(`${input.runFolder}/summary/index.html`, renderSummaryPage({
+    metadata, verdict, counts, durationMs: runResults.durationMs, tests: summaryTests,
+    trend, trendNote: plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile),
+    links: {
+      allure: '../allure/', playwright: '../playwright/', coverage: `${input.siteUrl}/coverage/`,
+      evidenceBase: 'evidence/', siteUrl: `${runUrl}/summary/`,
+    },
+  }));
+  const evidenceDir = input.evidenceDir ?? EVIDENCE_DIR;
+  if (existsSync(evidenceDir)) cpSync(evidenceDir, path.join(siteDir, input.runFolder, 'summary', 'evidence'), { recursive: true });
+
+  // 7. History.
+  if (plan.appendHistory && entry) {
+    appendJsonLine(summaryHistoryFile, entry);
+    written.push('history/summary-history.jsonl');
+  }
+
+  // 8. Latest: a full copy, so it never depends on a run folder that is later pruned.
+  if (plan.updateLatest) {
+    const latest = path.join(siteDir, 'latest');
+    rmSync(latest, { recursive: true, force: true });
+    cpSync(path.join(siteDir, input.runFolder), latest, { recursive: true });
+    written.push('latest/');
+  }
+
+  // 9. Badge.
+  if (plan.updateBadge) write('badge/readiness.svg', renderBadge(verdict));
+
+  return { verdict, plan, written };
+}

@@ -1,0 +1,84 @@
+/** What the summary header and Allure's variables say about a run: where, on what, with what. */
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { REPO_ROOT } from '../../config/paths';
+import { isRecord } from '../json';
+
+export interface RunMetadata {
+  title: string;
+  startedAt: string;
+  branch: string;
+  eshopRef: string;
+  suiteCommit: string;
+  runnerOs: string;
+  node: string;
+  playwright: string;
+  chromium: string;
+  shards: number;
+  runUrl: string;
+}
+
+export interface ToolVersions {
+  playwright: string;
+  chromium: string;
+}
+
+function readJsonFile(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+function resolveFrom(base: string, request: string): string | undefined {
+  try {
+    return createRequire(base).resolve(request);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Playwright's version and the Chromium it drives, from the installed packages; 'unknown' for
+ * whatever can't be found, since a header line is never worth failing the report over.
+ */
+export function toolVersions(root: string = REPO_ROOT): ToolVersions {
+  const testPackage = resolveFrom(path.join(root, 'package.json'), '@playwright/test/package.json');
+  const playwrightPackage = testPackage === undefined ? undefined : resolveFrom(testPackage, 'playwright/package.json');
+  // playwright-core sits beside playwright and doesn't export browsers.json, so it is read as a file.
+  const testJson = testPackage === undefined ? undefined : readJsonFile(testPackage);
+  const browsersJson = playwrightPackage === undefined
+    ? undefined
+    : readJsonFile(path.join(path.dirname(playwrightPackage), '..', 'playwright-core', 'browsers.json'));
+  const version = isRecord(testJson) ? testJson.version : undefined;
+  const browsers = isRecord(browsersJson) ? browsersJson.browsers : undefined;
+  const chromium = Array.isArray(browsers) ? browsers.find((b) => isRecord(b) && b.name === 'chromium') : undefined;
+  const chromiumVersion = isRecord(chromium) ? chromium.browserVersion : undefined;
+  return {
+    playwright: typeof version === 'string' ? version : 'unknown',
+    chromium: typeof chromiumVersion === 'string' ? chromiumVersion : 'unknown',
+  };
+}
+
+export function collectMetadata(env: NodeJS.ProcessEnv, startedAt: string, versions: ToolVersions = toolVersions()): RunMetadata {
+  const server = env.GITHUB_SERVER_URL ?? 'https://github.com';
+  const runUrl = env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID
+    ? `${server}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : '';
+  // On a pull request GITHUB_REF_NAME is <number>/merge; GITHUB_HEAD_REF is its branch.
+  const branch = env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || 'local';
+  return {
+    title: `${env.SCOPED === 'true' ? 'Scoped tests' : 'Regression'} on ${branch}`,
+    startedAt,
+    branch,
+    eshopRef: env.ESHOP_REF ?? 'unknown',
+    suiteCommit: env.GITHUB_SHA ?? 'local',
+    runnerOs: [env.RUNNER_OS, env.ImageOS].filter(Boolean).join(' ') || process.platform,
+    node: process.version,
+    playwright: versions.playwright,
+    chromium: versions.chromium,
+    shards: Number(env.SHARDS ?? '1') || 1,
+    runUrl,
+  };
+}

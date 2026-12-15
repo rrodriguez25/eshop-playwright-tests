@@ -1,5 +1,7 @@
 # eShop Playwright Tests
 
+[![Release readiness](https://rrodriguez25.github.io/eshop-playwright-tests/badge/readiness.svg)](https://rrodriguez25.github.io/eshop-playwright-tests/latest/summary/)
+
 A Playwright and TypeScript test suite for [eShop](https://github.com/dotnet/eShop), Microsoft's
 .NET reference application. It covers the web UI and the HTTP APIs, and is built to run in parallel
 and in CI.
@@ -30,7 +32,7 @@ and in CI.
 | `tests/ui` | Browser tests (Chromium project). |
 | `tests/api` | API tests (no browser). |
 | `tests/db` | Database tests: the suite's own database code (transactions, locking, test users). Whether each eShop database answers is a preflight check. |
-| `test-tooling/` | The scenario catalog: per-module lists of eShop behaviours, the screens and endpoints discovered from eShop's source, and the check and report that show which behaviours each test layer covers. See [`docs/scenario-catalog.md`](docs/scenario-catalog.md). |
+| `test-tooling/` | The scenario catalog: per-module lists of eShop behaviours, the screens and endpoints discovered from eShop's source, and the check and report that show which behaviours each test layer covers. See [`docs/scenario-catalog.md`](docs/scenario-catalog.md). Also the code behind the Regression report site ([`docs/reporting.md`](docs/reporting.md)). |
 | `scripts/` | The commands behind the `pnpm` scripts: saving eShop's OpenAPI documents, generating the inventory, checking and reporting on the catalog. |
 | `loop/` | The loop scripts that run the AI agents unattended (Loop A: Write, Mine, Harvest), with each agent's permissions and the hooks that keep it in bounds. See [`docs/loop-system.md`](docs/loop-system.md). |
 | `.github/` | The CI, Regression and Scoped tests workflows, the shared setup they call, and the scripts that start eShop, select tests and publish the report. |
@@ -114,6 +116,7 @@ pnpm test:api        # API tests (runs preflight first)
 pnpm test:db         # database tests
 pnpm test:contract   # API responses checked against eShop's OpenAPI documents
 pnpm report          # open the HTML report
+pnpm report:site     # build the Regression report site from a run's results (docs/reporting.md)
 ```
 
 Known eShop bugs are listed in `data/bugs.json`; the conventions say how a test marks one:
@@ -142,7 +145,13 @@ pnpm test:loop                 # the loop scripts' own tests
   the tooling and loop tests, `check:scenarios` and `check:tags`. It needs no eShop.
 - **Regression** (`.github/workflows/regression.yml`), daily at 04:00 UTC on `main`, and by hand
   from the Actions tab (Run workflow: pick the branch): always the whole suite, in 2 shards. Its history and reports are
-  full runs only.
+  full runs only. Each run publishes an Allure report and a run summary with a go/no-go verdict
+  (GO at a 90% pass rate, known eShop bugs excluded). Main's runs feed the trend, the
+  [latest summary](https://rrodriguez25.github.io/eshop-playwright-tests/latest/summary/) and the
+  badge above; the daily run also measures
+  [coverage](https://rrodriguez25.github.io/eshop-playwright-tests/coverage/). A run on another
+  branch publishes its own report and changes none of these. Rules:
+  [`docs/reporting.md`](docs/reporting.md).
 - **Scoped tests** (`.github/workflows/scoped-tests.yml`): part of the suite.
   - By hand from the Actions tab: tick the tags to run, one checkbox per registered tag: each
     module (`catalog`, `basket`, `ordering`, `identity`, `webhooks`, `assistant-bot`), `suite`,
@@ -153,6 +162,8 @@ pnpm test:loop                 # the loop scripts' own tests
     request that changes the CI workflows runs `@smoke` in 2 shards instead.
   - A first job lists the selection: no test means eShop never starts, and up to 60 tests run in
     one shard.
+  - Publishes the Allure report and a run summary with a verdict for the tests it selected, like
+    Regression, but never touches the trend, badge, `latest/` or coverage.
 - Both call **Setup eShop tests** (`.github/workflows/setup-eshop-tests.yml`), which holds the
   shared steps. Each shard typechecks the suite, checks out eShop at the commit pinned there,
   starts its AppHost with `ESHOP_USE_HTTP_ENDPOINTS=1` (every service on its http port, no
@@ -160,7 +171,7 @@ pnpm test:loop                 # the loop scripts' own tests
   report job merges the shards into one HTML report and known-bugs summary, published to GitHub
   Pages, linked from the run's summary and listed at
   https://rrodriguez25.github.io/eshop-playwright-tests/ for 14 days, labelled `regression`,
-  `tags` or `pr-<number>`. Each shard's eShop log is attached to the run. It needs the repository
+  `regression-<branch>`, `tags` or `pr-<number>`. Each shard's eShop log is attached to the run. It needs the repository
   secret `USER_PASSWORD`.
 
 ## Conventions
@@ -230,8 +241,8 @@ Scenario catalog rows per module, and how many have tests.
   `@api-contract`), checked by `check:tags`, with a Scoped tests checkbox per tag
 - [x] Preflight gates the browser and API tests: static users log in, eShop's databases answer
 - [ ] A layer choice (ui / api / db) in Scoped tests, or an `@api` tag
-- [ ] Allure report: run history, trends and flaky tests (also the test history Loop B needs)
-- [ ] Test-results view in GitHub, decided once Allure is in place
+- [x] Allure report: run history, trends and flaky tests (also the test history Loop B needs), with
+  a run summary (go/no-go gate, failures by category) and a coverage page
 
 ## Credits
 

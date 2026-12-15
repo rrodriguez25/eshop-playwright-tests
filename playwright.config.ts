@@ -11,7 +11,15 @@ export default defineConfig({
   workers: isCI ? 5 : undefined,
   reporter: isCI
     ? // list prints each test as it finishes, so the job's log shows progress while it runs.
-      [['list'], ['blob'], ['github'], ['./test-tooling/bugs/reporter.ts']]
+      // allure-playwright writes each shard's results; only Regression's report job turns them into
+      // the Allure report (docs/reporting.md).
+      [
+        ['list'],
+        ['blob'],
+        ['github'],
+        ['./test-tooling/bugs/reporter.ts'],
+        ['allure-playwright', { resultsDir: 'allure-results', detail: true, suiteTitle: false }],
+      ]
     : [['list'], ['html', { open: 'never' }], ['./test-tooling/bugs/reporter.ts']],
   use: {
     baseURL: env.baseUrl,

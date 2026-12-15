@@ -1,0 +1,138 @@
+# Reporting
+
+What a Regression run publishes, how it decides go or no-go, and what feeds the history and the
+coverage page. The code is in `test-tooling/report/`; the workflow steps are in
+`.github/workflows/setup-eshop-tests.yml` and `.github/scripts/publish-report.sh`.
+
+```powershell
+pnpm report:site   # build the report site from a run's results (configured by environment, below)
+```
+
+## What a run publishes
+
+Every Regression run publishes to GitHub Pages (https://rrodriguez25.github.io/eshop-playwright-tests/),
+in `runs/<date>-<label>-<run id>-<attempt>/`:
+
+| Folder | What it is |
+| --- | --- |
+| `summary/` | The run summary, in light or dark mode (the system's, until the reader picks one with the toggle; the choice is remembered): the verdict, the run's numbers, the trend, hotspots per module, the failures by category, and every test with its error, screenshot, trace and Allure link. |
+| `allure/` | The full Allure report: every test, step and attachment, grouped by module, with Allure's own history and flaky detection. A test's page gets an "All tests" button back to the list (`allure-page.ts`), since Allure 3 has no setting for one. |
+| `playwright/` | Playwright's HTML report. It opens in light mode, whatever the system's theme, unless the reader picked Dark in its settings: its dark mode greys the tag colours. |
+
+A run on `main` also updates the shared folders:
+
+| Folder | What it is |
+| --- | --- |
+| `latest/` | A full copy of the last complete main run's folder: `latest/summary/` is the link to share. |
+| `badge/readiness.svg` | The README's badge: `GO 96%` in green or `NO-GO 82.4%` in red. |
+| `coverage/` | The coverage page and `coverage.json`, from the last scheduled run. |
+| `history/` | `summary-history.jsonl` (the trend), `coverage-history.jsonl` and Allure's `history.jsonl`, the last 100 runs each. |
+
+Scoped tests publish the same three folders for their selection: the verdict and the expected
+count cover only the tests they selected, and the page is titled `Scoped tests on <branch>`. A
+scoped run never changes a shared folder, even when started by hand on main. Why: a selection
+says nothing about the whole suite, so it mustn't move the trend, the badge or `latest/`. Runs
+older than 14 days are removed from
+`runs/`; the shared folders are never pruned.
+
+## The gate
+
+- The pass rate is passed / (passed + failed). Skipped tests and tests whose known eShop bug was
+  present (`knownBug()`, see the conventions §9) count in neither.
+- A test that failed and then passed on a retry is a pass.
+- GO at 90% or more, NO-GO below. The rate shows floored to one decimal, so a rate under 90% never
+  shows as 90% (89.96% shows `89.9%`).
+- The summary's banner shows only the rate and the verdict (`96% · GO`, Ready to release); how
+  the rate is counted is here, not on the page.
+- The suite computes the gate itself (`verdict.ts`); Allure has no quality gate. The summary page
+  and the badge are the only places the verdict appears. Why: Allure's gate would fail the report
+  job on NO-GO and can't see known bugs.
+- Why 90% and known bugs excluded: 90% says the build is usable while the suite still has rough
+  edges, and a bug eShop hasn't fixed would otherwise fail every run.
+
+## Failure categories
+
+Each failure falls in one category, first match wins. Allure shows the same three, but only those
+with a test in them: a run with no failures shows Known bug alone.
+
+1. **Known bug**: the test's known eShop bug was present. It passed as expected and isn't counted
+   in the gate.
+2. **Flaky**: a failure Allure marks flaky from its history (the test's results flip between runs,
+   `retry-failure-rate`). It still counts as failed in the gate.
+3. **Not yet triaged**: every other failure.
+
+- The summary computes the categories from the same flags Allure's categories match
+  (`allurerc.mjs`), so both reports file a failure the same way. Why: two reports that disagree on
+  what failed are worse than one.
+- Tests never import Allure. Before `allure generate`, the site builder adds a `module` label from
+  each result's area tag, keeps only registered tags (`tags.json` and the modules) as Allure tags, a `knownBug` label from the failed `Known bug <id>` step, and links from
+  claimed rows to their catalog (instead of the row-id tags `claims()` adds for `--grep`) and from the bug to `data/bugs.json`. Why: Allure stays a reporting
+  detail, and `test-tooling/` keeps its allowed imports.
+- Why Flaky follows Allure's history and not retries: a test that passed on a retry already passed,
+  and a test that keeps flipping between runs is the one that needs attention. Why it still fails
+  the gate: calling a failure flaky doesn't make the build work.
+
+## INCOMPLETE
+
+A run that didn't test what it should shows INCOMPLETE instead of a verdict, with its reasons:
+
+- `Preflight did not run`: no preflight check ran (or every one was skipped).
+- `Preflight failed: <n> check(s) failed`: a static user can't log in or a database doesn't answer,
+  so the other failures say nothing about eShop.
+- `<k> of <n> shard(s) produced no results`.
+- `<got> of <expected> tests reported`: fewer tests than `playwright test --list` counts.
+- `No results count toward the gate`: everything was skipped or a known bug.
+
+An INCOMPLETE run publishes its own folder but adds nothing to history, latest or the badge. When no
+shard reported at all, nothing is published.
+
+- Why: a half-run that happens to pass would otherwise turn the badge green.
+
+## History
+
+| Run | Trend, latest, badge | Coverage | Allure history |
+| --- | --- | --- | --- |
+| Scheduled, on `main` | Yes, unless INCOMPLETE | Yes, even when INCOMPLETE | Yes, unless INCOMPLETE |
+| By hand, on `main` | Yes, unless INCOMPLETE | No | Yes, unless INCOMPLETE |
+| By hand, on another branch | No | No | No: it reads a copy of main's |
+
+- A branch run is labelled `regression-<branch>` and its summary says "main's trend; this run is not
+  in it".
+- Why only main: the trend answers "is main getting better?"; a branch that never merges must not
+  move it. Why only the scheduled run measures coverage: one measurement a day, at a known time,
+  makes the line chart comparable.
+
+## Coverage
+
+- Measured from the scenario catalog, not from the run: a row is covered when a test claims it,
+  as `pnpm scenarios:report` counts it. A failing test still covers its row; a skipped test or one
+  blocked by a known bug doesn't.
+- **Screens** and **endpoints**: the share of each module's reachable inventory items named by at
+  least one covered row, from any module's catalog. Items marked unreachable are left out.
+- **Scenarios**: the UI and API tests the catalog owes, covered. The module's status follows it:
+  **High** 80% and over, **Moderate** 50–79%, **Low** under 50%, **No catalog** when nothing is owed.
+
+## A full Regression on a branch
+
+Run **Regression** from the Actions tab and pick the branch. It runs the whole suite and publishes
+`runs/<date>-regression-<branch>-…/summary/`, linked from the run's summary page, without touching
+main's history. Scoped tests have no "full" option: a full run is a Regression.
+
+## Building the site locally
+
+With eShop running:
+
+```powershell
+$env:CI = '1'
+pnpm exec playwright test tests/api/catalog-health.api.spec.ts --reporter=blob,allure-playwright
+pnpm exec playwright merge-reports --reporter=./test-tooling/report/reporter.ts blob-report
+# report:site reads one subfolder per shard: move allure-results into <dir>\shard-1 first
+$env:SITE_DIR = "$env:TEMP\site"; $env:RUN_FOLDER = 'runs/local'; $env:SITE_URL = 'http://localhost:8080'
+$env:EXPECTED_TESTS = '<tests that ran>'; $env:SHARDS = '1'; $env:SHARDS_REPORTED = '1'
+$env:ALLURE_RESULTS_DIR = '<dir>'; $env:GITHUB_REF = 'refs/heads/main'; $env:GITHUB_EVENT_NAME = 'schedule'
+pnpm report:site
+pnpm dlx http-server "$env:TEMP\site" -p 8080
+```
+
+`GITHUB_REF` and `GITHUB_EVENT_NAME` decide what the run may change, as in the History table: set
+another branch to see a branch run.

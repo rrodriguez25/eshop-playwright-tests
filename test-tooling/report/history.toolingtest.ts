@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { makeTempDir } from '../test-support';
+import { appendJsonLine, isCoverageHistoryEntry, pruneJsonLines, readJsonLines, type CoverageHistoryEntry } from './history';
+
+function entry(n: number): CoverageHistoryEntry {
+  return { date: `2026-12-${String(n % 28 + 1).padStart(2, '0')}`, commit: `c${n}`, screens: 0.5, endpoints: null, scenarios: 0.4, ui: 0.5, api: 0.3 };
+}
+
+test('History - Missing file reads as empty', () => {
+  assert.deepEqual(readJsonLines(join(makeTempDir(), 'none.jsonl'), isCoverageHistoryEntry), { entries: [], skipped: 0 });
+});
+
+test('History - Appending keeps the last 100 lines', () => {
+  const file = join(makeTempDir(), 'deep', 'coverage-history.jsonl');
+
+  for (let n = 1; n <= 105; n++) appendJsonLine(file, entry(n));
+
+  const { entries } = readJsonLines(file, isCoverageHistoryEntry);
+  assert.equal(entries.length, 100);
+  assert.equal(entries[0]?.commit, 'c6');
+  assert.equal(entries.at(-1)?.commit, 'c105');
+});
+
+test('History - A malformed line is skipped', () => {
+  const file = join(makeTempDir(), 'coverage-history.jsonl');
+  appendJsonLine(file, entry(1));
+  appendFileSync(file, '{"date":"2026-12-02","comm\n');
+  appendFileSync(file, '{"date":"2026-12-03"}\n');
+  appendJsonLine(file, entry(4));
+
+  const { entries, skipped } = readJsonLines(file, isCoverageHistoryEntry);
+
+  assert.equal(skipped, 2);
+  assert.deepEqual(entries.map((e) => e.commit), ['c1', 'c4']);
+});
+
+test('History - Pruning keeps the newest lines of any file', () => {
+  const file = join(makeTempDir(), 'history.jsonl');
+  writeFileSync(file, ['a', 'b', 'c', 'd'].map((x) => JSON.stringify({ x })).join('\n') + '\n');
+
+  pruneJsonLines(file, 2);
+
+  assert.equal(readFileSync(file, 'utf8'), '{"x":"c"}\n{"x":"d"}\n');
+});

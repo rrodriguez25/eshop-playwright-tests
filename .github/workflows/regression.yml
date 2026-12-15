@@ -3,7 +3,10 @@ name: Regression
 # The whole suite against eShop started in the runner, in 2 shards, with one merged report on
 # GitHub Pages. Always the whole suite, so this workflow's history and reports are full runs only;
 # partial runs (tags, a pull request's changed specs) are Scoped tests. Started daily on main, and
-# by hand from the Actions tab on any branch.
+# by hand from the Actions tab on any branch. Publishes the Allure report and the run summary with
+# its go/no-go verdict (docs/reporting.md). A run on main adds to the trend and updates latest and
+# the badge; only the daily one measures coverage. A run on another branch publishes its own report
+# and adds nothing to history.
 
 on:
   workflow_dispatch:
@@ -23,6 +26,8 @@ jobs:
     uses: ./.github/workflows/setup-eshop-tests.yml
     with:
       shards: 2
-      label: regression
+      allure: true
+      # A branch's run is named after the branch, so its report is never taken for main's.
+      label: ${{ github.ref == 'refs/heads/main' && 'regression' || format('regression-{0}', github.ref_name) }}
     secrets:
       USER_PASSWORD: ${{ secrets.USER_PASSWORD }}
