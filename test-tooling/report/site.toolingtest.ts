@@ -81,6 +81,7 @@ test('Site - A complete main run writes summary, history, latest and badge', () 
   assert.equal(read(siteDir, 'history/history.jsonl'), '{"allure":"run"}\n');
   assert.ok(read(siteDir, 'coverage/index.html').includes('Measured 2026-12-14'));
   assert.equal(read(siteDir, 'history/coverage-history.jsonl').trim().split('\n').length, 1);
+  assert.match(read(siteDir, 'history/coverage-history.jsonl'), /"scenariosCovered":3,"scenariosOwed":4/);
 });
 
 test('Site - Summary links each test to its page in the Allure report', () => {
