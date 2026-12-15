@@ -240,6 +240,32 @@ test('body: a run that finished has no early-stop note, and one with no batch sa
   assert.doesNotMatch(body, /stopped early/);
 });
 
+test("body: a batch that stopped before passing review isn't reported as part of the pull request", () => {
+  const { dir, put } = runDir();
+  put('batch-2-write.prompt.md', '…');
+  put('batch-2-write.answer.json', {
+    ...writer,
+    summary: 'Item pictures.',
+    rows: [
+      { id: 'CAT-READ-PICTURE', result: 'covered', tests: ['Catalog - Picture is served'] },
+      { id: 'CAT-VAL-PICTURE-X', result: 'set-aside', tests: [], note: 'No file to serve.' },
+    ],
+    bugs: [{ id: 'issue-2026-12-15-99999', title: 'Picture bug', evidence: 'Seen live.' }],
+    todo: ['Add a docs line about image bodies.'],
+    notes: ['Only .webp files exist.'],
+    data: 'Creates one item.',
+  });
+  put('stop.txt', "Stopped at batch-2-review-1: Claude's usage limit was reached (resets 4am).\n");
+  const out = join(dir, 'report.md');
+
+  run('body', dir, out);
+  const text = readFileSync(out, 'utf8');
+
+  assert.doesNotMatch(text, /\*\*Batch 2\*\*/);
+  assert.doesNotMatch(text, /Item pictures|Picture bug|CAT-VAL-PICTURE-X|image bodies|Only \.webp|Creates one item/);
+  assert.match(text, /- \[ \] Batch 2 isn't in this pull request \(not finished\): its commits stay in the run's worktree, and its notes are left out of this description\./);
+});
+
 test('body: a resumed run lists its earlier stops under the last one', () => {
   const { dir, put } = runDir();
   put('stops.txt', "2026-12-15 00:37 Stopped at batch-1-review-1: Claude's usage limit was reached (You've hit your 5-hour limit · resets 4am (America/Toronto)). Resume after the reset: loop/loop.sh --resume 2026-12-10-1530-write-ordering\n");
