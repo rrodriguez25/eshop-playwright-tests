@@ -107,8 +107,11 @@ jobs:
       - name: Install Chromium
         if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
+      # Usually under a minute; an apt mirror that stops answering would otherwise hold the shard
+      # until the job's 45-minute limit.
       - name: Install Chromium's system libraries
         if: steps.browsers.outputs.cache-hit == 'true'
+        timeout-minutes: 5
         run: pnpm exec playwright install-deps chromium
 
       # Built once up front: the AppHost starts every service with dotnet run, and building them
