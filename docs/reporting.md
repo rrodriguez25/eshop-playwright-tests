@@ -25,7 +25,7 @@ A run on `main` also updates the shared folders:
 | --- | --- |
 | `latest/` | A full copy of the last complete main run's folder: `latest/summary/` is the link to share. |
 | `badge/readiness.svg` | The README's badge: `GO 96%` in green or `NO-GO 82.4%` in red. |
-| `coverage/` | The coverage page and `coverage.json`, from the last scheduled run. |
+| `coverage/` | The coverage page and `coverage.json`, from the last run that measured it: the scheduled run, or one started by hand on main with "measure coverage" ticked. |
 | `history/` | `summary-history.jsonl` (the trend), `coverage-history.jsonl` and Allure's `history.jsonl`, the last 100 runs each. |
 
 Scoped tests publish the same three folders for their selection: the verdict and the expected
@@ -93,14 +93,15 @@ shard reported at all, nothing is published.
 | Run | Trend, latest, badge | Coverage | Allure history |
 | --- | --- | --- | --- |
 | Scheduled, on `main` | Yes, unless INCOMPLETE | Yes, even when INCOMPLETE | Yes, unless INCOMPLETE |
-| By hand, on `main` | Yes, unless INCOMPLETE | No | Yes, unless INCOMPLETE |
-| By hand, on another branch | No | No | No: it reads a copy of main's |
+| By hand, on `main` | Yes, unless INCOMPLETE | Only with "measure coverage" ticked, even when INCOMPLETE | Yes, unless INCOMPLETE |
+| By hand, on another branch | No | No, even with the box ticked | No: it reads a copy of main's |
 
 - A branch run is labelled `regression-<branch>` and its summary says "main's trend; this run is not
   in it".
 - Why only main: the trend answers "is main getting better?"; a branch that never merges must not
   move it. Why only the scheduled run measures coverage: one measurement a day, at a known time,
-  makes the line chart comparable.
+  makes the line chart comparable. The "measure coverage" box on a manual run is for when the
+  schedule misses: GitHub can delay or drop scheduled runs. Tick it at most once a day.
 
 ## Coverage
 

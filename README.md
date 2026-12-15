@@ -149,7 +149,8 @@ pnpm test:loop                 # the loop scripts' own tests
   (GO at a 90% pass rate, known eShop bugs excluded). Main's runs feed the trend, the
   [latest summary](https://rrodriguez25.github.io/eshop-playwright-tests/latest/summary/) and the
   badge above; the daily run also measures
-  [coverage](https://rrodriguez25.github.io/eshop-playwright-tests/coverage/). A run on another
+  [coverage](https://rrodriguez25.github.io/eshop-playwright-tests/coverage/), as does a run by hand on
+  `main` with "measure coverage" ticked. A run on another
   branch publishes its own report and changes none of these. Rules:
   [`docs/reporting.md`](docs/reporting.md).
 - **Scoped tests** (`.github/workflows/scoped-tests.yml`): part of the suite.

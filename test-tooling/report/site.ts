@@ -37,6 +37,8 @@ export interface SiteInput {
   isScheduled: boolean;
   /** A Scoped tests run: it tests a selection, so it changes no shared folder. */
   isScoped?: boolean;
+  /** Measure coverage although not scheduled: a Regression started by hand on main with the box ticked. */
+  coverageRequested?: boolean;
   env: NodeJS.ProcessEnv;
   /** Runs `allure generate`; the history file is the one Allure reads and appends to. */
   generateAllure: (dirs: string[], output: string, historyPath: string, metadata: RunMetadata) => void;
@@ -121,7 +123,7 @@ export function buildSite(input: SiteInput): SiteOutcome {
 
   // 1. Verdict and plan.
   const verdict = decideVerdict({ tests, expectedTests: input.expectedTests, shards: input.shards, shardsReported: input.shardsReported });
-  const plan = publishPlan({ isMain: input.isMain, isScheduled: input.isScheduled, isScoped: input.isScoped, verdict });
+  const plan = publishPlan({ isMain: input.isMain, isScheduled: input.isScheduled, isScoped: input.isScoped, coverageRequested: input.coverageRequested, verdict });
   const metadata = collectMetadata(input.env, runResults.startTime);
 
   // 2. Label the Allure results.

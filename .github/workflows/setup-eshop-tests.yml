@@ -28,6 +28,10 @@ on:
         description: Also publish the Allure report and the run summary, and for a Regression on main the history, badge and coverage (docs/reporting.md)
         type: boolean
         default: false
+      measure_coverage:
+        description: Measure coverage although the run isn't scheduled (a Regression started by hand on main)
+        type: boolean
+        default: false
     secrets:
       USER_PASSWORD:
         required: true
@@ -230,6 +234,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           REPORT_LABEL: ${{ inputs.label }}
           ALLURE: ${{ inputs.allure }}
+          MEASURE_COVERAGE: ${{ inputs.measure_coverage }}
           # A run with a selection is a Scoped tests run: it changes no shared history, even on main.
           SCOPED: ${{ inputs.grep != '' || inputs.only_changed != '' }}
           EXPECTED_TESTS: ${{ steps.count.outputs.expected }}
