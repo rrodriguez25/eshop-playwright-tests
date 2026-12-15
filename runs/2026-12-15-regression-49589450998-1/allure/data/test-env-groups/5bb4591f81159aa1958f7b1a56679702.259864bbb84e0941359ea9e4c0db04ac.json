@@ -1,0 +1,1 @@
+{"id":"5bb4591f81159aa1958f7b1a56679702.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/ordering.api.spec.ts › Ordering API, one order › Ordering - POST /api/orders merges a product posted twice into one line","name":"Ordering - POST /api/orders merges a product posted twice into one line","status":"passed","testResultsByEnv":{"default":"bf2a4f786efb9144f9a008c3768d691b"}}

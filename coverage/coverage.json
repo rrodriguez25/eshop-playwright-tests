@@ -1,0 +1,954 @@
+{
+  "measuredAt": "2026-12-15T16:34:16.468Z",
+  "commit": "fb87680",
+  "totals": {
+    "screens": {
+      "covered": 8,
+      "total": 15
+    },
+    "endpoints": {
+      "covered": 16,
+      "total": 44
+    },
+    "scenarios": {
+      "covered": 115,
+      "total": 291
+    },
+    "ui": {
+      "covered": 71,
+      "total": 139
+    },
+    "api": {
+      "covered": 44,
+      "total": 152
+    },
+    "rows": {
+      "covered": 112,
+      "total": 264
+    },
+    "status": "low"
+  },
+  "modules": [
+    {
+      "id": "catalog",
+      "name": "Catalog",
+      "screens": {
+        "covered": 2,
+        "total": 2
+      },
+      "endpoints": {
+        "covered": 8,
+        "total": 16
+      },
+      "scenarios": {
+        "covered": 18,
+        "total": 87
+      },
+      "ui": {
+        "covered": 2,
+        "total": 35
+      },
+      "api": {
+        "covered": 16,
+        "total": 52
+      },
+      "rows": {
+        "covered": 18,
+        "total": 81
+      },
+      "status": "low",
+      "screenItems": [
+        {
+          "id": "webapp:/",
+          "covered": true,
+          "rows": [
+            "CAT-UI-HOME-OPENS"
+          ],
+          "tests": [
+            "tests/ui/smoke.ui.spec.ts:4 Home page › Catalog - Home page loads"
+          ]
+        },
+        {
+          "id": "webapp:/item/:itemId",
+          "covered": true,
+          "rows": [
+            "BSK-WRITE-ADD",
+            "BSK-WRITE-IN-BAG-NOTICE",
+            "BSK-AUTHZ-ADD-LOGGED-OUT",
+            "CAT-UI-ITEM-OPENS"
+          ],
+          "tests": [
+            "tests/ui/basket.ui.spec.ts:17 Shopping bag › Basket - Adding a product puts it in the bag with quantity 1",
+            "tests/ui/basket.ui.spec.ts:31 Shopping bag › Basket - Item page shows how many of the product are in the bag",
+            "tests/ui/basket.ui.spec.ts:340 Shopping bag, logged out › Basket - Logged-out visitor gets Log in to purchase, which opens the login page",
+            "tests/ui/smoke.ui.spec.ts:13 Item page › Catalog - Item page loads for an existing item"
+          ]
+        }
+      ],
+      "endpointItems": [
+        {
+          "id": "DELETE /api/catalog/items/{id}",
+          "covered": true,
+          "rows": [
+            "CAT-WRITE-DELETE",
+            "CAT-VAL-DELETE-MISSING"
+          ],
+          "tests": [
+            "tests/api/catalog-contract.api.spec.ts:37 Catalog API contract › success responses › Catalog - POST, PUT and DELETE /items responses match the contract",
+            "tests/api/catalog-contract.api.spec.ts:56 Catalog API contract › error responses › Catalog - DELETE /items/{id} for a missing item returns the documented 404",
+            "tests/api/catalog.api.spec.ts:118 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Deleting an item removes it"
+          ]
+        },
+        {
+          "id": "GET /api/catalog/catalogbrands",
+          "covered": true,
+          "rows": [
+            "CAT-READ-BRANDS"
+          ],
+          "tests": [
+            "tests/api/catalog-contract.api.spec.ts:33 Catalog API contract › success responses › Catalog - GET /catalogbrands response matches the contract",
+            "tests/api/catalog.api.spec.ts:76 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Brand list is not empty"
+          ]
+        },
+        {
+          "id": "GET /api/catalog/catalogtypes",
+          "covered": true,
+          "rows": [
+            "CAT-READ-TYPES"
+          ],
+          "tests": [
+            "tests/api/catalog-contract.api.spec.ts:29 Catalog API contract › success responses › Catalog - GET /catalogtypes response matches the contract",
+            "tests/api/catalog.api.spec.ts:70 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Type list is not empty"
+          ]
+        },
+        {
+          "id": "GET /api/catalog/items",
+          "covered": true,
+          "rows": [
+            "CAT-READ-LIST-PAGINATED",
+            "CAT-READ-FILTER-NAME-PREFIX",
+            "CAT-READ-PAGE-SIZE",
+            "CAT-READ-FILTER-TYPE",
+            "CAT-READ-FILTER-COMBINED"
+          ],
+          "tests": [
+            "tests/api/catalog.api.spec.ts:8 Catalog API › GET /api/catalog/items › Catalog - Item list is paginated with the documented shape",
+            "tests/api/catalog.api.spec.ts:16 Catalog API › GET /api/catalog/items › Catalog - Item list filters by name prefix",
+            "tests/api/catalog.api.spec.ts:22 Catalog API › GET /api/catalog/items › Catalog - Item list returns at most pageSize items",
+            "tests/api/catalog.api.spec.ts:27 Catalog API › GET /api/catalog/items › Catalog - Item list filters by type",
+            "tests/api/catalog.api.spec.ts:35 Catalog API › GET /api/catalog/items › Catalog - Item list accepts name, type and brand filters together"
+          ]
+        },
+        {
+          "id": "GET /api/catalog/items/by",
+          "covered": true,
+          "rows": [
+            "CAT-READ-BY-IDS",
+            "CAT-READ-BY-IDS-EMPTY"
+          ],
+          "tests": [
+            "tests/api/catalog.api.spec.ts:48 Catalog API › GET /api/catalog/items/by › Catalog - Items by ids returns the requested items",
+            "tests/api/catalog.api.spec.ts:54 Catalog API › GET /api/catalog/items/by › Catalog - Items by ids with no ids returns an empty list"
+          ]
+        },
+        {
+          "id": "GET /api/catalog/items/by/{name}",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /api/catalog/items/facets",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /api/catalog/items/type/all/brand/{brandId}",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /api/catalog/items/type/{typeId}/brand/{brandId}",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /api/catalog/items/withsemanticrelevance",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /api/catalog/items/withsemanticrelevance/{text}",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /api/catalog/items/{id}",
+          "covered": true,
+          "rows": [
+            "CAT-READ-ITEM-BY-ID",
+            "CAT-VAL-ITEM-ID-INVALID",
+            "CAT-VAL-ITEM-MISSING",
+            "ORD-FX-STOCK-REMOVED"
+          ],
+          "tests": [
+            "tests/api/catalog-contract.api.spec.ts:17 Catalog API contract › success responses › Catalog - GET /items/{id} response matches the contract",
+            "tests/api/catalog-contract.api.spec.ts:48 Catalog API contract › error responses › Catalog - GET /items/{id} with an invalid id returns the documented 400",
+            "tests/api/catalog-contract.api.spec.ts:52 Catalog API contract › error responses › Catalog - GET /items/{id} for a missing item returns the documented 404",
+            "tests/api/catalog.api.spec.ts:61 Catalog API › GET /api/catalog/items/:id › Catalog - Item by id returns that item",
+            "tests/api/ordering.api.spec.ts:387 Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product's available stock by the units ordered"
+          ]
+        },
+        {
+          "id": "GET /api/catalog/items/{id}/pic",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "POST /api/catalog/items",
+          "covered": true,
+          "rows": [
+            "CAT-WRITE-CREATE"
+          ],
+          "tests": [
+            "tests/api/catalog.api.spec.ts:84 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Creating an item returns a positive integer id",
+            "tests/api/catalog.api.spec.ts:90 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Created item can be fetched by id"
+          ]
+        },
+        {
+          "id": "PUT /api/catalog/items",
+          "covered": true,
+          "rows": [
+            "CAT-WRITE-UPDATE-PRICE"
+          ],
+          "tests": [
+            "tests/api/catalog.api.spec.ts:99 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item changes the given field"
+          ]
+        },
+        {
+          "id": "PUT /api/catalog/items/{id}",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        }
+      ]
+    },
+    {
+      "id": "basket",
+      "name": "Basket",
+      "screens": {
+        "covered": 1,
+        "total": 1
+      },
+      "endpoints": {
+        "covered": 0,
+        "total": 0
+      },
+      "scenarios": {
+        "covered": 26,
+        "total": 27
+      },
+      "ui": {
+        "covered": 26,
+        "total": 27
+      },
+      "api": {
+        "covered": 0,
+        "total": 0
+      },
+      "rows": {
+        "covered": 26,
+        "total": 27
+      },
+      "status": "high",
+      "screenItems": [
+        {
+          "id": "webapp:/cart",
+          "covered": true,
+          "rows": [
+            "BSK-READ-EMPTY",
+            "BSK-READ-LINE",
+            "BSK-READ-LINE-TOTAL",
+            "BSK-READ-SUMMARY-QUANTITY",
+            "BSK-READ-SUMMARY-TOTAL",
+            "BSK-READ-CURRENT-PRICE",
+            "BSK-READ-KEPT-AFTER-LOGOUT",
+            "BSK-WRITE-ADD",
+            "BSK-WRITE-ADD-AGAIN",
+            "BSK-WRITE-INCREASE",
+            "BSK-WRITE-DECREASE",
+            "BSK-WRITE-TYPED-QUANTITY",
+            "BSK-WRITE-REMOVE",
+            "BSK-WRITE-REMOVE-LAST",
+            "BSK-VAL-DECREASE-AT-ONE",
+            "BSK-VAL-TYPED-BELOW-ONE",
+            "BSK-UI-HEADER-COUNT",
+            "BSK-UI-HEADER-OVER-99",
+            "BSK-AUTHZ-CART-LOGIN",
+            "BSK-AUTHZ-OWN-BAG",
+            "BSK-ROUTE-START-SHOPPING",
+            "BSK-ROUTE-CHECKOUT",
+            "BSK-ROUTE-CONTINUE",
+            "BSK-FX-EMPTY-AFTER-ORDER"
+          ],
+          "tests": [
+            "tests/ui/basket.ui.spec.ts:10 Shopping bag › Basket - Empty bag shows the empty-bag message",
+            "tests/ui/basket.ui.spec.ts:17 Shopping bag › Basket - Adding a product puts it in the bag with quantity 1",
+            "tests/ui/basket.ui.spec.ts:40 Shopping bag › Basket - Header names a one-item bag in the singular",
+            "tests/ui/basket.ui.spec.ts:47 Shopping bag › Basket - Header names the bag's total quantity",
+            "tests/ui/basket.ui.spec.ts:58 Shopping bag › Basket - Line shows the product's name and unit price",
+            "tests/ui/basket.ui.spec.ts:69 Shopping bag › Basket - Line total is unit price times quantity",
+            "tests/ui/basket.ui.spec.ts:80 Shopping bag › Basket - Summary shows the total quantity of all lines",
+            "tests/ui/basket.ui.spec.ts:92 Shopping bag › Basket - Summary total is the sum of the line totals",
+            "tests/ui/basket.ui.spec.ts:105 Shopping bag › Basket - Empty bag's Start shopping link opens the catalog",
+            "tests/ui/basket.ui.spec.ts:114 Shopping bag › Basket - Check out opens the checkout page",
+            "tests/ui/basket.ui.spec.ts:125 Shopping bag › Basket - Continue shopping opens the catalog",
+            "tests/ui/basket.ui.spec.ts:136 Shopping bag › Basket - Adding a product already in the bag raises its quantity, not its lines",
+            "tests/ui/basket.ui.spec.ts:149 Shopping bag › Basket - Increase button raises the quantity by 1",
+            "tests/ui/basket.ui.spec.ts:162 Shopping bag › Basket - Decrease button lowers the quantity by 1",
+            "tests/ui/basket.ui.spec.ts:175 Shopping bag › Basket - Decrease button is disabled at quantity 1",
+            "tests/ui/basket.ui.spec.ts:185 Shopping bag › Basket - Typed quantity is kept after reloading the cart",
+            "tests/ui/basket.ui.spec.ts:201 Shopping bag › Basket - Typed quantity \"${typed}\" becomes 1",
+            "tests/ui/basket.ui.spec.ts:217 Shopping bag › Basket - Remove takes the line out of the bag",
+            "tests/ui/basket.ui.spec.ts:231 Shopping bag › Basket - Removing the last line shows the empty bag",
+            "tests/ui/basket.ui.spec.ts:242 Shopping bag › Basket - Header badge shows the count at 99 items",
+            "tests/ui/basket.ui.spec.ts:254 Shopping bag › Basket - Header badge shows 99+ above 99 items",
+            "tests/ui/basket.ui.spec.ts:266 Shopping bag › Basket - Another user's bag doesn't hold this user's items",
+            "tests/ui/basket.ui.spec.ts:278 Shopping bag › Basket - Bag keeps its items after logging out and back in",
+            "tests/ui/basket.ui.spec.ts:290 Shopping bag › Basket - Line shows the product's current price after a price change",
+            "tests/ui/basket.ui.spec.ts:318 Shopping bag › Basket - Placing an order empties the bag",
+            "tests/ui/basket.ui.spec.ts:334 Shopping bag, logged out › Basket - Cart sends a logged-out visitor to the login page"
+          ]
+        }
+      ],
+      "endpointItems": []
+    },
+    {
+      "id": "ordering",
+      "name": "Ordering",
+      "screens": {
+        "covered": 2,
+        "total": 2
+      },
+      "endpoints": {
+        "covered": 7,
+        "total": 7
+      },
+      "scenarios": {
+        "covered": 48,
+        "total": 59
+      },
+      "ui": {
+        "covered": 21,
+        "total": 23
+      },
+      "api": {
+        "covered": 27,
+        "total": 36
+      },
+      "rows": {
+        "covered": 45,
+        "total": 56
+      },
+      "status": "high",
+      "screenItems": [
+        {
+          "id": "webapp:/checkout",
+          "covered": true,
+          "rows": [
+            "ORD-WRITE-PLACE-ORDER",
+            "ORD-WRITE-PLACE-ORDER-TOTAL",
+            "ORD-WRITE-SHIPPING-ADDRESS",
+            "ORD-VAL-CHECKOUT-EMPTY-BAG",
+            "ORD-VAL-CHECKOUT-REQUIRED",
+            "ORD-VAL-CHECKOUT-WHITESPACE",
+            "ORD-UI-CHECKOUT-PREFILLED",
+            "ORD-ROUTE-CHECKOUT-BACK",
+            "ORD-AUTHZ-CHECKOUT-LOGIN"
+          ],
+          "tests": [
+            "tests/ui/ordering.ui.spec.ts:55 Ordering pages, logged out › Ordering - Checkout page sends a logged-out visitor to the login page",
+            "tests/ui/ordering.ui.spec.ts:74 Checkout form › Ordering - Checkout with ${label} blank shows its required message",
+            "tests/ui/ordering.ui.spec.ts:88 Checkout form › Ordering - Checkout counts a City of only spaces as blank",
+            "tests/ui/ordering.ui.spec.ts:101 Checkout form › Ordering - Checkout with an empty bag says the cart is empty and places no order",
+            "tests/ui/ordering.ui.spec.ts:112 Checkout form › Ordering - Checkout's Back to the shopping bag opens the cart",
+            "tests/ui/ordering.ui.spec.ts:126 Placing an order › Ordering - Placing an order opens the orders page, which lists it",
+            "tests/ui/ordering.ui.spec.ts:137 Placing an order › Ordering - New order's total is the bag's total at checkout",
+            "tests/ui/ordering.ui.spec.ts:162 Placing an order › Ordering - Order ships to the address entered at checkout, not the profile one",
+            "tests/ui/ordering.ui.spec.ts:351 Checkout form, prefilled › Ordering - Checkout ${label} starts filled from the user's profile"
+          ]
+        },
+        {
+          "id": "webapp:/user/orders",
+          "covered": true,
+          "rows": [
+            "ORD-READ-ORDERS-EMPTY",
+            "ORD-READ-ORDERS-ROW",
+            "ORD-READ-ORDERS-TOTAL",
+            "ORD-READ-ORDERS-OWN",
+            "ORD-WRITE-PLACE-ORDER",
+            "ORD-WRITE-PLACE-ORDER-TOTAL",
+            "ORD-WRITE-PLACE-ORDER-SUBMITTED",
+            "ORD-WRITE-CANCEL-SHOWN",
+            "ORD-ROUTE-ORDERS-START-SHOPPING",
+            "ORD-ROUTE-MY-ORDERS",
+            "ORD-AUTHZ-ORDERS-LOGIN",
+            "ORD-FX-STATUS-TO-PAID",
+            "ORD-FX-ORDERS-PAGE-REFRESH",
+            "ORD-FX-STOCK-REJECTED"
+          ],
+          "tests": [
+            "tests/api/ordering.api.spec.ts:147 Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted",
+            "tests/api/ordering.api.spec.ts:155 Ordering API, one order › Ordering - GET /api/orders lists each order's number, date, status and total",
+            "tests/api/ordering.api.spec.ts:167 Ordering API, one order › Ordering - GET /api/orders lists only the caller's orders",
+            "tests/ui/ordering.ui.spec.ts:22 Orders page › Ordering - Orders page says No orders yet for a user with none",
+            "tests/ui/ordering.ui.spec.ts:29 Orders page › Ordering - Empty orders page's Start shopping opens the catalog",
+            "tests/ui/ordering.ui.spec.ts:43 User menu › Ordering - User menu's My orders opens the orders page",
+            "tests/ui/ordering.ui.spec.ts:61 Ordering pages, logged out › Ordering - Orders page sends a logged-out visitor to the login page",
+            "tests/ui/ordering.ui.spec.ts:126 Placing an order › Ordering - Placing an order opens the orders page, which lists it",
+            "tests/ui/ordering.ui.spec.ts:137 Placing an order › Ordering - New order's total is the bag's total at checkout",
+            "tests/ui/ordering.ui.spec.ts:150 Placing an order › Ordering - New order starts as Submitted",
+            "tests/ui/ordering.ui.spec.ts:202 Orders page with orders › Ordering - Orders page lists an order's number",
+            "tests/ui/ordering.ui.spec.ts:211 Orders page with orders › Ordering - Orders page shows an order's date",
+            "tests/ui/ordering.ui.spec.ts:225 Orders page with orders › Ordering - Orders page shows an order's status",
+            "tests/ui/ordering.ui.spec.ts:235 Orders page with orders › Ordering - Orders page shows an order's total",
+            "tests/ui/ordering.ui.spec.ts:244 Orders page with orders › Ordering - Order's total is units times unit price over its lines, shown with two decimals",
+            "tests/ui/ordering.ui.spec.ts:255 Orders page with orders › Ordering - Orders page leaves out another user's orders",
+            "tests/ui/ordering.ui.spec.ts:267 Orders page with orders › Ordering - Order cancelled through the API shows Cancelled",
+            "tests/ui/ordering.ui.spec.ts:293 Order status over time › Ordering - Order for items in stock becomes Paid by itself",
+            "tests/ui/ordering.ui.spec.ts:303 Order status over time › Ordering - Open orders page shows an order's new status without a reload",
+            "tests/ui/ordering.ui.spec.ts:314 Order status over time › Ordering - Order for more units than in stock is cancelled"
+          ]
+        }
+      ],
+      "endpointItems": [
+        {
+          "id": "GET /api/orders",
+          "covered": true,
+          "rows": [
+            "ORD-READ-ORDERS-ROW",
+            "ORD-READ-ORDERS-OWN",
+            "ORD-READ-LIST-EMPTY",
+            "ORD-AUTHZ-API-TOKEN"
+          ],
+          "tests": [
+            "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:100 Ordering API, a buyer of its own › Ordering - GET /api/orders is empty for a user with no orders",
+            "tests/api/ordering.api.spec.ts:155 Ordering API, one order › Ordering - GET /api/orders lists each order's number, date, status and total",
+            "tests/api/ordering.api.spec.ts:167 Ordering API, one order › Ordering - GET /api/orders lists only the caller's orders",
+            "tests/ui/ordering.ui.spec.ts:202 Orders page with orders › Ordering - Orders page lists an order's number",
+            "tests/ui/ordering.ui.spec.ts:211 Orders page with orders › Ordering - Orders page shows an order's date",
+            "tests/ui/ordering.ui.spec.ts:225 Orders page with orders › Ordering - Orders page shows an order's status",
+            "tests/ui/ordering.ui.spec.ts:235 Orders page with orders › Ordering - Orders page shows an order's total",
+            "tests/ui/ordering.ui.spec.ts:255 Orders page with orders › Ordering - Orders page leaves out another user's orders"
+          ]
+        },
+        {
+          "id": "GET /api/orders/cardtypes",
+          "covered": true,
+          "rows": [
+            "ORD-READ-CARD-TYPES",
+            "ORD-AUTHZ-API-TOKEN"
+          ],
+          "tests": [
+            "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:75 Ordering API, reads › Ordering - GET /api/orders/cardtypes lists Amex, Visa and MasterCard"
+          ]
+        },
+        {
+          "id": "GET /api/orders/{orderId}",
+          "covered": true,
+          "rows": [
+            "ORD-READ-DETAIL",
+            "ORD-READ-DETAIL-NOT-FOUND",
+            "ORD-AUTHZ-API-TOKEN",
+            "ORD-FX-STOCK-REJECTED-DESCRIPTION"
+          ],
+          "tests": [
+            "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:82 Ordering API, reads › Ordering - GET /api/orders/{orderId} returns 404 for an order that does not exist",
+            "tests/api/ordering.api.spec.ts:178 Ordering API, one order › Ordering - GET /api/orders/{orderId} shows the order's status, address, lines and total",
+            "tests/api/ordering.api.spec.ts:417 Ordering API, orders eShop moves on › Ordering - Order cancelled for lack of stock names the products without stock"
+          ]
+        },
+        {
+          "id": "POST /api/orders",
+          "covered": true,
+          "rows": [
+            "ORD-WRITE-PLACE-ORDER-SUBMITTED",
+            "ORD-WRITE-CREATE-SAME-PRODUCT",
+            "ORD-WRITE-CREATE-DUPLICATE-REQUEST",
+            "ORD-VAL-CREATE-EMPTY-REQUEST-ID",
+            "ORD-VAL-CREATE-CARD-NUMBER-LENGTH",
+            "ORD-AUTHZ-API-TOKEN"
+          ],
+          "tests": [
+            "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:108 Ordering API, a buyer of its own › Ordering - POST /api/orders with an empty request id returns 400 and creates no order",
+            "tests/api/ordering.api.spec.ts:147 Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted",
+            "tests/api/ordering.api.spec.ts:222 Ordering API, one order › Ordering - POST /api/orders merges a product posted twice into one line",
+            "tests/api/ordering.api.spec.ts:232 Ordering API, one order › Ordering - POST /api/orders twice with one request id creates one order",
+            "tests/api/ordering.api.spec.ts:548 Ordering API, invalid orders › Ordering - POST /api/orders with a ${digits}-digit card number creates the order",
+            "tests/ui/ordering.ui.spec.ts:150 Placing an order › Ordering - New order starts as Submitted"
+          ]
+        },
+        {
+          "id": "POST /api/orders/draft",
+          "covered": true,
+          "rows": [
+            "ORD-READ-DRAFT-TOTAL",
+            "ORD-READ-DRAFT-SAME-PRODUCT",
+            "ORD-AUTHZ-API-TOKEN"
+          ],
+          "tests": [
+            "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:196 Ordering API, one order › Ordering - POST /api/orders/draft prices one line per product and creates no order",
+            "tests/api/ordering.api.spec.ts:212 Ordering API, one order › Ordering - POST /api/orders/draft merges a product posted twice into one line"
+          ]
+        },
+        {
+          "id": "PUT /api/orders/cancel",
+          "covered": true,
+          "rows": [
+            "ORD-WRITE-CANCEL",
+            "ORD-WRITE-CANCEL-AGAIN",
+            "ORD-VAL-CANCEL-PAID",
+            "ORD-VAL-CANCEL-SHIPPED",
+            "ORD-VAL-CANCEL-NOT-FOUND",
+            "ORD-VAL-CANCEL-EMPTY-REQUEST-ID",
+            "ORD-AUTHZ-API-TOKEN"
+          ],
+          "tests": [
+            "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:86 Ordering API, reads › Ordering - PUT /api/orders/cancel refuses an order that does not exist",
+            "tests/api/ordering.api.spec.ts:119 Ordering API, a buyer of its own › Ordering - PUT /api/orders/cancel with an empty request id returns 400 and leaves the order Submitted",
+            "tests/api/ordering.api.spec.ts:246 Ordering API, one order › Ordering - PUT /api/orders/cancel cancels a Submitted order",
+            "tests/api/ordering.api.spec.ts:256 Ordering API, one order › Ordering - PUT /api/orders/cancel on a Cancelled order leaves it Cancelled",
+            "tests/api/ordering.api.spec.ts:362 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid",
+            "tests/api/ordering.api.spec.ts:374 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped"
+          ]
+        },
+        {
+          "id": "PUT /api/orders/ship",
+          "covered": true,
+          "rows": [
+            "ORD-WRITE-SHIP",
+            "ORD-VAL-SHIP-NOT-PAID",
+            "ORD-VAL-SHIP-CANCELLED",
+            "ORD-VAL-SHIP-NOT-FOUND",
+            "ORD-VAL-SHIP-EMPTY-REQUEST-ID",
+            "ORD-AUTHZ-API-TOKEN"
+          ],
+          "tests": [
+            "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:92 Ordering API, reads › Ordering - PUT /api/orders/ship refuses an order that does not exist",
+            "tests/api/ordering.api.spec.ts:131 Ordering API, a buyer of its own › Ordering - PUT /api/orders/ship with an empty request id returns 400 and leaves the order Submitted",
+            "tests/api/ordering.api.spec.ts:268 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Submitted order, which stays Submitted",
+            "tests/api/ordering.api.spec.ts:279 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Cancelled order, which stays Cancelled",
+            "tests/api/ordering.api.spec.ts:351 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/ship ships a Paid order"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "identity",
+      "name": "Identity",
+      "screens": {
+        "covered": 2,
+        "total": 9
+      },
+      "endpoints": {
+        "covered": 1,
+        "total": 17
+      },
+      "scenarios": {
+        "covered": 3,
+        "total": 66
+      },
+      "ui": {
+        "covered": 2,
+        "total": 33
+      },
+      "api": {
+        "covered": 1,
+        "total": 33
+      },
+      "rows": {
+        "covered": 3,
+        "total": 48
+      },
+      "status": "low",
+      "screenItems": [
+        {
+          "id": "identity:/",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "identity:/account/accessdenied",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "identity:/account/login",
+          "covered": true,
+          "rows": [
+            "IDN-AUTH-UNKNOWN-USER"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:6 Identity login › Identity - Login rejects an unknown user at the credentials step"
+          ]
+        },
+        {
+          "id": "identity:/account/logout",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "identity:/diagnostics",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "identity:/grants",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "identity:/home/error",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "webapp:/user/login",
+          "covered": true,
+          "rows": [
+            "IDN-UI-HEADER-USER-NAME",
+            "IDN-UI-HEADER-SIGN-IN"
+          ],
+          "tests": [
+            "tests/ui/login.ui.spec.ts:7 Logged-in header as alice › Login - Account menu shows alice when logged in as alice",
+            "tests/ui/login.ui.spec.ts:18 Logged-in header as bob › Login - Account menu shows bob when logged in as bob",
+            "tests/ui/login.ui.spec.ts:29 Logged-in header as a new user › Login - Account menu shows a new user when logged in as them",
+            "tests/ui/login.ui.spec.ts:62 Header without a user › Login - Header shows Sign in when no one is logged in"
+          ]
+        },
+        {
+          "id": "webapp:/user/logout",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        }
+      ],
+      "endpointItems": [
+        {
+          "id": "GET /",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /.well-known/openid-configuration",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /Account/AccessDenied",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /Account/Login",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /Account/Logout",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /Diagnostics",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /Grants",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /Home/Error",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /connect/authorize",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /connect/endsession",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /connect/userinfo",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /signout-callback-oidc",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "POST /Account/Login",
+          "covered": true,
+          "rows": [
+            "IDN-AUTH-UNKNOWN-USER"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:6 Identity login › Identity - Login rejects an unknown user at the credentials step"
+          ]
+        },
+        {
+          "id": "POST /Account/Logout",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "POST /Grants/Revoke",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "POST /connect/token",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "POST /signin-oidc",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        }
+      ]
+    },
+    {
+      "id": "webhooks",
+      "name": "Webhooks (partner notifications)",
+      "screens": {
+        "covered": 0,
+        "total": 0
+      },
+      "endpoints": {
+        "covered": 0,
+        "total": 4
+      },
+      "scenarios": {
+        "covered": 0,
+        "total": 31
+      },
+      "ui": {
+        "covered": 0,
+        "total": 0
+      },
+      "api": {
+        "covered": 0,
+        "total": 31
+      },
+      "rows": {
+        "covered": 0,
+        "total": 31
+      },
+      "status": "low",
+      "screenItems": [],
+      "endpointItems": [
+        {
+          "id": "DELETE /api/webhooks/{id}",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /api/webhooks",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "GET /api/webhooks/{id}",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        },
+        {
+          "id": "POST /api/webhooks",
+          "covered": false,
+          "rows": [],
+          "tests": []
+        }
+      ]
+    },
+    {
+      "id": "assistant-bot",
+      "name": "Shopping assistant",
+      "screens": {
+        "covered": 1,
+        "total": 1
+      },
+      "endpoints": {
+        "covered": 0,
+        "total": 0
+      },
+      "scenarios": {
+        "covered": 20,
+        "total": 21
+      },
+      "ui": {
+        "covered": 20,
+        "total": 21
+      },
+      "api": {
+        "covered": 0,
+        "total": 0
+      },
+      "rows": {
+        "covered": 20,
+        "total": 21
+      },
+      "status": "high",
+      "screenItems": [
+        {
+          "id": "webapp:/#assistant",
+          "covered": true,
+          "rows": [
+            "AST-UI-BUTTON-EVERY-PAGE",
+            "AST-UI-STARTS-CLOSED",
+            "AST-UI-BUTTON-CONTROLS-PANEL",
+            "AST-UI-OPEN",
+            "AST-UI-OPEN-FOCUS",
+            "AST-UI-CLOSE",
+            "AST-UI-CLOSE-FOCUS",
+            "AST-UI-TOGGLE-CLOSES",
+            "AST-UI-OPEN-ACROSS-PAGES",
+            "AST-UI-NOTICE-NO-AI",
+            "AST-UI-SEND-DISABLED-NO-AI",
+            "AST-UI-ENTER-IGNORED-NO-AI",
+            "AST-ROUTE-LINK-OPENS",
+            "AST-ROUTE-LINK-CLEANED",
+            "AST-UI-WIDE-TOGGLE",
+            "AST-UI-WIDE-REMEMBERED",
+            "AST-UI-WIDE-NOT-ON-NARROW",
+            "AST-UI-DRAG-STAYS-IN-WINDOW",
+            "AST-UI-RESIZE-MINIMUM",
+            "AST-UI-GEOMETRY-REMEMBERED"
+          ],
+          "tests": [
+            "tests/ui/assistant.ui.spec.ts:15 Assistant opening and closing › Assistant - Starts closed in a new tab",
+            "tests/ui/assistant.ui.spec.ts:27 Assistant opening and closing › Assistant - Ask the assistant button controls the Shopping assistant panel",
+            "tests/ui/assistant.ui.spec.ts:31 Assistant opening and closing › Assistant - Ask the assistant opens the panel",
+            "tests/ui/assistant.ui.spec.ts:37 Assistant opening and closing › Assistant - Opening puts the cursor in the message box",
+            "tests/ui/assistant.ui.spec.ts:43 Assistant opening and closing › Assistant - Close assistant hides the panel",
+            "tests/ui/assistant.ui.spec.ts:51 Assistant opening and closing › Assistant - Closing returns focus to the Ask the assistant button",
+            "tests/ui/assistant.ui.spec.ts:59 Assistant opening and closing › Assistant - Ask the assistant closes an open panel",
+            "tests/ui/assistant.ui.spec.ts:70 Assistant button for an anonymous visitor › Assistant - Ask the assistant shows on an item page to an anonymous visitor",
+            "tests/ui/assistant.ui.spec.ts:84 Assistant for a logged-in user › Assistant - Ask the assistant shows on the cart page to a logged-in user",
+            "tests/ui/assistant.ui.spec.ts:91 Assistant for a logged-in user › Assistant - Shows it is not switched on to a logged-in user",
+            "tests/ui/assistant.ui.spec.ts:107 Assistant with no AI provider › Assistant - Shows it is not switched on to an anonymous visitor",
+            "tests/ui/assistant.ui.spec.ts:111 Assistant with no AI provider › Assistant - Send message is disabled",
+            "tests/ui/assistant.ui.spec.ts:115 Assistant with no AI provider › Assistant - Enter clears the message and adds nothing to the conversation",
+            "tests/ui/assistant.ui.spec.ts:130 Assistant while moving between pages › Assistant - Stays open when a new page loads in the same tab",
+            "tests/ui/assistant.ui.spec.ts:141 Assistant while moving between pages › Assistant - Stays open after following a catalog filter link",
+            "tests/ui/assistant.ui.spec.ts:165 Assistant wide view › Assistant - Toggle wide view widens the panel and shows as pressed",
+            "tests/ui/assistant.ui.spec.ts:172 Assistant wide view › Assistant - Toggle wide view again returns the panel to its normal width",
+            "tests/ui/assistant.ui.spec.ts:208 Assistant wide view › Assistant - Stays wide after following a catalog filter link",
+            "tests/ui/assistant.ui.spec.ts:249 Assistant in a 768px-wide window › Assistant - Offers no wide view in a 768px-wide window",
+            "tests/ui/assistant.ui.spec.ts:261 Assistant in a 769px-wide window › Assistant - Offers wide view in a window just wider than 768px",
+            "tests/ui/assistant.ui.spec.ts:278 Assistant dragging › Assistant - Dragging the header moves the panel by the same distance",
+            "tests/ui/assistant.ui.spec.ts:286 Assistant dragging › Assistant - Dragging past the top-left corner stops the panel 8px inside the window",
+            "tests/ui/assistant.ui.spec.ts:292 Assistant dragging › Assistant - Dragging past the bottom-right corner stops the panel 8px inside the window",
+            "tests/ui/assistant.ui.spec.ts:318 Assistant resizing › Assistant - Dragging the top-left corner grip enlarges the panel and keeps its bottom-right corner in place",
+            "tests/ui/assistant.ui.spec.ts:326 Assistant resizing › Assistant - Dragging the left edge grip widens the panel and keeps its height",
+            "tests/ui/assistant.ui.spec.ts:334 Assistant resizing › Assistant - Resizing stops at the minimum width of 320 pixels",
+            "tests/ui/assistant.ui.spec.ts:343 Assistant resizing › Assistant - Resizing stops at the minimum height, no shorter than 380 pixels",
+            "tests/ui/assistant.ui.spec.ts:359 Assistant position and size after a reload › Assistant - Opens where it was dragged to after the page reloads",
+            "tests/ui/assistant.ui.spec.ts:369 Assistant position and size after a reload › Assistant - Opens at the size it was resized to after the page reloads",
+            "tests/ui/assistant.ui.spec.ts:381 Links that ask for the assistant › Assistant - A link asking for the assistant opens the page with it open",
+            "tests/ui/assistant.ui.spec.ts:388 Links that ask for the assistant › Assistant - A link asking for the assistant leaves the address without the request but with its filter"
+          ]
+        }
+      ],
+      "endpointItems": []
+    }
+  ]
+}
