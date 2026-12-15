@@ -128,5 +128,35 @@
     "expected": "In wide view the assistant's header is inside the window and its 'Close assistant' and 'Toggle wide view' buttons can be clicked, as eShop keeps the panel inside the window everywhere else",
     "actual": "At 1280x720 the wide panel's top is above the window and the sticky site header covers 'Close assistant' and 'Toggle wide view', so neither can be clicked",
     "source": "src/WebApp/Components/Chatbot/ShowChatbotButton.razor.css:226,247"
+  },
+  "issue-2026-12-15-69009": {
+    "title": "PUT /api/catalog/items/{id} whose body carries a different id returns an undocumented 500",
+    "priority": "low",
+    "status": "open",
+    "module": "catalog",
+    "found": "writing",
+    "expected": "400, as the Catalog API's version 2.0 OpenAPI document lists for UpdateItem-V2, and the item is unchanged",
+    "actual": "500 'The property CatalogItem.Id is part of a key and so cannot be modified'; the item is unchanged",
+    "source": "src/Catalog.API/Apis/CatalogApi.cs:389-390"
+  },
+  "issue-2026-12-15-39459": {
+    "title": "PUT /api/catalog/items/{id} without a name fails in the database and returns an undocumented 500",
+    "priority": "medium",
+    "status": "open",
+    "module": "catalog",
+    "found": "writing",
+    "expected": "400, as the Catalog API's version 2.0 OpenAPI document lists for UpdateItem-V2 (Name is [Required]), and the item keeps its name",
+    "actual": "500, undocumented: the missing name fails in the database; the item keeps its name",
+    "source": "src/Catalog.API/Apis/CatalogApi.cs:389-390; src/Catalog.API/Model/CatalogItem.cs:9-10"
+  },
+  "issue-2026-12-15-69106": {
+    "title": "PUT /api/catalog/items (version 1.0) without an item id answers 404 'Item with id 0 not found.' instead of 400",
+    "priority": "low",
+    "status": "open",
+    "module": "catalog",
+    "found": "writing",
+    "expected": "400 'Item id must be provided in the request body.', as the handler's check and the version 1.0 OpenAPI document say",
+    "actual": "404 'Item with id 0 not found.': Id is an int that defaults to 0, so the null check never fires",
+    "source": "src/Catalog.API/Apis/CatalogApi.cs:364-369; src/Catalog.API/Model/CatalogItem.cs:7"
   }
 }

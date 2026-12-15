@@ -34,7 +34,13 @@ export interface PageParams {
   pageSize?: number;
 }
 
-type ApiVersion = '1.0' | '2.0';
+export type ApiVersion = '1.0' | '2.0';
+
+/** What an update was answered with, for tests that check a refusal. */
+export interface UpdateOutcome {
+  status: number;
+  detail?: string;
+}
 
 /** Every response is validated against the OpenAPI document of the API version it called. */
 const contracts: Record<ApiVersion, ContractValidator> = {
@@ -152,15 +158,28 @@ export class CatalogApiService {
     throw new Error('createItem: unreachable');
   }
 
-  async updateItem(id: number, patch: Partial<NewCatalogItem>): Promise<void> {
+  /**
+   * Changes the fields `patch` gives and keeps the rest: version 1.0 sends the item to
+   * `/api/catalog/items`, version 2.0 to the item's own address.
+   */
+  async updateItem(id: number, patch: Partial<NewCatalogItem>, version: ApiVersion = '1.0'): Promise<void> {
     const current = await this.getItem(id);
     const cleanPatch = Object.fromEntries(
       Object.entries(patch).filter(([, v]) => v !== undefined),
     );
     const merged: CatalogItem = { ...current, ...cleanPatch, id };
-    const response = await this.send('1.0', { method: 'put', path: '/api/catalog/items' },
-      () => this.request.put(`${this.baseUrl}/api/catalog/items`, { params: { 'api-version': '1.0' }, data: merged }));
-    if (response.status() !== 201) throw new Error(`PUT /api/catalog/items -> ${response.status()}`);
+    const response = version === '1.0' ? await this.sendUpdateV1(merged) : await this.sendUpdateV2(id, merged);
+    if (response.status() !== 201) throw new Error(`PUT ${updatePath(version, id)} -> ${response.status()}`);
+  }
+
+  /** Status and problem detail of a version 1.0 update whose body is sent as given. */
+  async updateItemV1Status(body: object): Promise<UpdateOutcome> {
+    return outcome(await this.sendUpdateV1(body));
+  }
+
+  /** Status and problem detail of a version 2.0 update of item `id`, with the body as given or none. */
+  async updateItemV2Status(id: number, body?: object): Promise<UpdateOutcome> {
+    return outcome(await this.sendUpdateV2(id, body));
   }
 
   async deleteItem(id: number): Promise<void> {
@@ -184,6 +203,19 @@ export class CatalogApiService {
       () => this.request.get(`${this.baseUrl}${path}`, { params: v1PageParams(page) }));
   }
 
+  private sendUpdateV1(body: object): Promise<APIResponse> {
+    return this.send('1.0', { method: 'put', path: '/api/catalog/items' },
+      () => this.request.put(`${this.baseUrl}${updatePath('1.0')}`, { params: { 'api-version': '1.0' }, data: body }));
+  }
+
+  private sendUpdateV2(id: number, body: object | undefined): Promise<APIResponse> {
+    return this.send('2.0', { method: 'put', path: '/api/catalog/items/{id}' },
+      () => this.request.put(`${this.baseUrl}${updatePath('2.0', id)}`, {
+        params: { 'api-version': '2.0' },
+        ...(body === undefined ? {} : { data: body }),
+      }));
+  }
+
   /** Sends a request and validates the response against the contract before anything reads it. */
   private async send(version: ApiVersion, operation: Operation, request: () => Promise<APIResponse>): Promise<APIResponse> {
     const response = await request();
@@ -195,6 +227,18 @@ export class CatalogApiService {
 /** The brand is an optional last path segment: left out, the path ends at `/brand`. */
 function itemsByTypeAndBrandPath(typeId: number | string, brandId: number | undefined): string {
   return `/api/catalog/items/type/${encodeURIComponent(String(typeId))}/brand${brandId === undefined ? '' : `/${brandId}`}`;
+}
+
+/** Version 1.0 takes the item's id from the body; version 2.0 from the path. */
+function updatePath(version: ApiVersion, id?: number): string {
+  return version === '1.0' ? '/api/catalog/items' : `/api/catalog/items/${id}`;
+}
+
+/** The status, and the problem detail when the response carries one (refusals do; a 201 has no body). */
+async function outcome(response: APIResponse): Promise<UpdateOutcome> {
+  const isProblem = (response.headers()['content-type'] ?? '').startsWith('application/problem+json');
+  const detail = isProblem ? ((await response.json()) as { detail?: string }).detail : undefined;
+  return { status: response.status(), ...(detail === undefined ? {} : { detail }) };
 }
 
 function v1PageParams({ pageIndex, pageSize }: PageParams): Record<string, string | number> {

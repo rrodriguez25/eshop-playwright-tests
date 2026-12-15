@@ -205,7 +205,28 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
       expect(updated.price).toBe(19.99);
     });
 
-    test('Catalog - Updating an item keeps fields the patch leaves undefined', async ({ catalogApi, testData }) => {
+    test("Catalog - Updating an item at its own address (version 2.0) changes the price it's fetched with", claims('CAT-WRITE-UPDATE-V2', 'api'), async ({ catalogApi, testData }) => {
+      const created = await testData.catalogItems.create({ price: 14.25 });
+
+      await catalogApi.updateItem(created.id, { price: 21.75 }, '2.0');
+
+      const updated = await catalogApi.getItem(created.id);
+      expect(updated.price).toBe(21.75);
+    });
+
+    for (const version of ['1.0', '2.0'] as const) {
+      test(`Catalog - Updating an item's stock without its price (version ${version}) saves the new stock`, claims('CAT-WRITE-UPDATE-KEEPS-PRICE', 'api'), async ({ catalogApi, testData }) => {
+        const created = await testData.catalogItems.create({ price: 14.25, availableStock: 10 });
+
+        await catalogApi.updateItem(created.id, { availableStock: 37 }, version);
+
+        const updated = await catalogApi.getItem(created.id);
+        expect(updated.availableStock).toBe(37);
+        expect(updated.price, 'price left as it was').toBe(created.price);
+      });
+    }
+
+    test('Catalog - Updating an item keeps fields the patch leaves undefined',async ({ catalogApi, testData }) => {
       const created = await testData.catalogItems.create();
       const patch = { description: 'explicit-patch-only', price: undefined } as Partial<NewCatalogItem>;
 
