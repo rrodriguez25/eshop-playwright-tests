@@ -48,9 +48,10 @@ export interface TwoTypesAndBrands {
 }
 
 /**
- * Two types and two brands for a test that creates items to tell them apart. They are the last
- * two of each list (sorted by name), so they aren't the first type and brand `buildCatalogItem`
- * gives other tests' items by default, and their lists stay short.
+ * Two types and two brands for a test that creates items to tell them apart, or that only needs
+ * an existing type and brand to filter by. They are the last two of each list (sorted by name),
+ * so they aren't the first type and brand `buildCatalogItem` gives other tests' items by default,
+ * and their lists stay short.
  */
 export async function twoTypesAndBrands(catalog: CatalogApiService): Promise<TwoTypesAndBrands> {
   const [types, brands] = await Promise.all([catalog.getTypes(), catalog.getBrands()]);
