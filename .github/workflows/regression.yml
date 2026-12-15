@@ -15,7 +15,9 @@ on:
   # when it is busy. Runs on the default branch only (GitHub runs schedules only there). GitHub
   # pauses schedules in a repository with no activity for 60 days.
   schedule:
-    - cron: '5 9 * * *'
+    # TEMPORARY: hourly at :35, so the first scheduled run (the one that measures coverage) comes
+    # soon after merging. Set back to '5 9 * * *' once it has run.
+    - cron: '35 * * * *'
 
 concurrency:
   group: regression-${{ github.ref }}
