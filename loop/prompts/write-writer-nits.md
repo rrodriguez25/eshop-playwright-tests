@@ -1,4 +1,4 @@
-Your batch passed review. The reviewer left these nits:
+{{rerun}}Your batch passed review. The reviewer left these nits:
 
 {{findings}}
 

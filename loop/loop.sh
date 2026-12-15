@@ -262,11 +262,18 @@ if [[ -n $RESUME_ID ]]; then
   RESUME_ENTRY=$(node "$LOOP_LIB/state.mjs" next "$RUN_DIR/state.tsv" 2>> "$RUN_DIR/run.log") ||
     stop_run "Couldn't resume: state.tsv names a step this script doesn't know; see run.log."
   log "Resuming batch $(node "$LOOP_LIB/state.mjs" get "$RUN_DIR/state.tsv" batch) at: $RESUME_ENTRY"
+  # A new batch reads the usage itself; a resume into the middle of one reads it here, so it
+  # doesn't start a call the limit would refuse.
+  if [[ $RESUME_ENTRY != new-batch ]]; then
+    usage_gate resume || stop_run "Stopped before resuming: $USAGE_STOP. $(after_reset)"
+  fi
 else
   log "Loop A, $MODE, $MODULE: run $RUN_ID (time limit $LOOP_TIMEOUT_MIN min)"
   preflight || stop_run "Preflight failed; see run.log."
   create_run_worktree "$MODE" "$MODULE" || stop_run "Couldn't create the run's worktree; see run.log."
   cd "$RUN_WORKTREE" || stop_run "Couldn't enter $RUN_WORKTREE."
+  # From here a Write run can be resumed: even a stop before batch 1 leaves a state.tsv.
+  if [[ $MODE == write ]]; then node "$LOOP_LIB/state.mjs" set "$RUN_DIR/state.tsv" batch=0 passed=0; fi
 fi
 
 NOTES_BLOCK="$RUN_DIR/notes-block.md"
@@ -287,14 +294,20 @@ fi
 state_set() { node "$LOOP_LIB/state.mjs" set "$RUN_DIR/state.tsv" "$@"; }
 state_get() { node "$LOOP_LIB/state.mjs" get "$RUN_DIR/state.tsv" "$1"; }
 
+# The line a resumed fix or nit round's prompt starts with. Those rounds resume the writer's
+# session, which remembers the cut-off attempt's edits; the reset before the round undid them.
+rerun_note() {
+  echo "Your previous attempt at this round was cut off (the run stopped and was resumed). The worktree was reset to $(git rev-parse --short HEAD), so none of that attempt's edits or commits exist any more: start the round again from the files as they are now."
+}
+
 # Reviews batch $1 from commit $2 until it passes; a fix round resumes the writer's session ($4).
 # Starts at review round $5 (default 1); with $6 set, starts with that round's fix instead, for a
 # resume after review round $5 asked for changes. Leaves the passing review in state (review_answer).
 review_batch() {
-  local n=$1 base=$2 writer_answer=$3 writer_session=$4 round=${5:-1} fix_first=${6:-} verdict review_answer
+  local n=$1 base=$2 writer_answer=$3 writer_session=$4 round=${5:-1} fix_first=${6:-} verdict review_answer rerun=""
   while :; do
     if [[ -n $fix_first ]]; then
-      review_answer=$(state_get review_answer)
+      review_answer=$(state_get review_answer) rerun="$(rerun_note)"$'\n\n'
       fix_first=""
     else
       node "$LOOP_LIB/report.mjs" batch "$writer_answer" > "$RUN_DIR/batch-$n.md"
@@ -319,11 +332,12 @@ review_batch() {
     node "$LOOP_LIB/json.mjs" get "$review_answer" summary > "$RUN_DIR/batch-$n-review-$round.summary.md"
     node "$LOOP_LIB/report.mjs" findings "$review_answer" > "$RUN_DIR/batch-$n-review-$round.findings.md"
     render "$LOOP_HOME/loop/prompts/write-writer-fix.md" "$RUN_DIR/batch-$n-fix-$round.task.md" \
-      round="$round" max_rounds="$LOOP_MAX_ROUNDS" \
+      rerun="$rerun" round="$round" max_rounds="$LOOP_MAX_ROUNDS" \
       review_summary="@$RUN_DIR/batch-$n-review-$round.summary.md" \
       findings="@$RUN_DIR/batch-$n-review-$round.findings.md" notes="@$NOTES_BLOCK"
     run_agent test-writer "batch-$n-fix-$round" write "$RUN_DIR/batch-$n-fix-$round.task.md" "$writer_session" ||
       stop_after_agent "batch-$n-fix-$round"
+    rerun=""
     writer_answer=$AGENT_ANSWER
     node "$LOOP_LIB/report.mjs" set-aside "$writer_answer" >> "$RUN_DIR/set-aside.txt"
     check_worktree "batch-$n-fix-$round"
@@ -348,7 +362,7 @@ drop_nit_fixes() {
 # Claude's usage limit, which stops it where a resume picks the round up. $4 = nits-review starts
 # at the nits' review, for a resume after the writer's part finished.
 nit_round() {
-  local n=$1 writer_session=$2 passed_review=$3 start=${4:-nits} before after nit_answer verdict
+  local n=$1 writer_session=$2 passed_review=$3 start=${4:-nits} rerun=${5:-} before after nit_answer verdict
   node "$LOOP_LIB/report.mjs" nits "$passed_review" > "$RUN_DIR/batch-$n-nits.findings.md"
   [[ -s $RUN_DIR/batch-$n-nits.findings.md ]] || return 0
 
@@ -360,7 +374,7 @@ nit_round() {
     state_set "nits_before=$before"
     log "Batch $n: nit round"
     render "$LOOP_HOME/loop/prompts/write-writer-nits.md" "$RUN_DIR/batch-$n-nits.task.md" \
-      findings="@$RUN_DIR/batch-$n-nits.findings.md" repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
+      rerun="$rerun" findings="@$RUN_DIR/batch-$n-nits.findings.md" repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
     if ! run_agent test-writer "batch-$n-nits" write "$RUN_DIR/batch-$n-nits.task.md" "$writer_session"; then
       # Out of quota is a pause, not a verdict on the nits: stop where a resume can pick them up.
       [[ $AGENT_STATUS == usage-limit ]] && stop_after_agent "batch-$n-nits"
@@ -406,7 +420,7 @@ nit_round() {
 # and a step a stop cut off starts again from the commit it started from. Returns 0 when the batch
 # is pushed or set aside; stops the run otherwise. Counts passed batches in write_mode's `passed`.
 run_batch() {
-  local n=$1 entry=$2 base writer_session writer_answer aside head round done_before done_after
+  local n=$1 entry=$2 base writer_session writer_answer aside head round done_before done_after rerun=""
   base=$(state_get base)
   done_before=$(node "$LOOP_LIB/rows.mjs" done "$RUN_DIR/coverage-before-$n.json")
 
@@ -458,7 +472,9 @@ run_batch() {
     nits)
       git reset -q --hard "$(state_get review_head)"
       check_worktree "batch-$n-nits"
-      nit_round "$n" "$writer_session" "$(state_get review_answer)" ;;
+      # Only a resume that starts at the nit round reruns it; a batch reaching it from its review doesn't.
+      [[ $2 == nits ]] && rerun="$(rerun_note)"$'\n\n'
+      nit_round "$n" "$writer_session" "$(state_get review_answer)" nits "$rerun" ;;
     nits-review)
       nit_round "$n" "$writer_session" "$(state_get review_answer)" nits-review ;;
   esac

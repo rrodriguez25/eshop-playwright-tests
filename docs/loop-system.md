@@ -398,7 +398,12 @@ command gives new ones. The time limit starts again, and batch counts carry on, 
   | `nits-review` | Coverage, push and pull request |
 
   A step a stop cut off starts again from the commit it started from, so a half-finished call's
-  commits are never reviewed or pushed. A step run again keeps its name (`batch-5-review-1`); its
+  commits are never reviewed or pushed. A rerun fix or nit round resumes the writer's session,
+  which remembers the undone attempt, so its prompt starts by saying the attempt was cut off and
+  reset (`{{rerun}}` in `write-writer-fix.md` and `write-writer-nits.md`, empty otherwise).
+  `state.tsv` is written as soon as the run's worktree exists, so even a stop before batch 1 can
+  be resumed. A resume into the middle of a batch reads Claude's usage first and stops again if
+  it's still over the limit. A step run again keeps its name (`batch-5-review-1`); its
   earlier record files are replaced, and `steps.tsv` keeps a line for each call.
 - **What it refuses** (exit 2, nothing changed): a run that isn't Write, a run that finished
   (`stop.txt` starts with `Done`), a record without `state.tsv` (runs started before resume
