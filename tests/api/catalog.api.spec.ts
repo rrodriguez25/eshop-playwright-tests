@@ -6,8 +6,12 @@ import { uniqueName } from '../../helpers/setup/unique';
 /** A page large enough to hold every item of one type or brand, or the whole catalog. */
 const WHOLE_LIST = { pageSize: 1000 };
 
-/** A picture file eShop ships in its Catalog API's Pics folder, the only pictures it serves. */
-const PICTURE_FILE = '7.webp';
+/**
+ * Seeded items, read only, whose pictures are files eShop ships in its Catalog API's Pics folder,
+ * the only pictures it serves (seeded item n names `n.webp`).
+ */
+const PICTURE_ITEM_ID = 7;
+const OTHER_PICTURE_ITEM_ID = 8;
 
 /** An id no item has: created items get ids from 10000 to 99999 (`CatalogApiService.createItem`). */
 const MISSING_ITEM_ID = 999_999_997;
@@ -265,15 +269,22 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
 
   test.describe('GET /api/catalog/items/:id/pic', () => {
     test("Catalog - Item picture is returned as an image of its file's type", claims('CAT-READ-PICTURE', 'api'), async ({ catalogApi, testData }) => {
-      const item = await testData.catalogItems.create({ pictureFileName: PICTURE_FILE });
+      // Two seeded items whose picture files differ: the test item names the first one's file.
+      const [named, other] = await Promise.all([catalogApi.getItem(PICTURE_ITEM_ID), catalogApi.getItem(OTHER_PICTURE_ITEM_ID)]);
+      const pictureFileName = named.pictureFileName ?? '';
+      expect(pictureFileName, `precondition: seeded item ${PICTURE_ITEM_ID} names a .webp file`).toMatch(/\.webp$/);
+      const item = await testData.catalogItems.create({ pictureFileName });
 
-      const picture = await catalogApi.getItemPicture(item.id);
+      const [picture, namedFile, otherFile] = await Promise.all([
+        catalogApi.getItemPicture(item.id),
+        catalogApi.getItemPicture(PICTURE_ITEM_ID),
+        catalogApi.getItemPicture(OTHER_PICTURE_ITEM_ID),
+      ]);
 
       expect(picture.status).toBe(200);
       expect(picture.contentType).toBe('image/webp');
-      // A WebP file is a RIFF container: 'RIFF', four bytes of size, then 'WEBP'.
-      expect(picture.body.subarray(0, 4).toString('latin1'), 'RIFF signature').toBe('RIFF');
-      expect(picture.body.subarray(8, 12).toString('latin1'), 'WebP signature').toBe('WEBP');
+      expect(picture.body.equals(namedFile.body), `bytes of ${pictureFileName}`).toBe(true);
+      expect(picture.body.equals(otherFile.body), `bytes of another item's file, ${other.pictureFileName ?? 'none'}`).toBe(false);
     });
 
     test('Catalog - Picture of an item with no picture name returns 404', claims('CAT-VAL-PICTURE-NONE', 'api'), async ({ catalogApi, testData }) => {
@@ -305,8 +316,8 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
       const picture = await catalogApi.getItemPicture(item.id);
 
       expect(picture.status).toBe(404);
-      // The service has already checked that a problem details body is well formed.
-      expect(picture.contentType, 'a problem details body, not the settings file').toMatch(/^application\/problem\+json/);
+      // 'ConnectionStrings' is a section of that settings file (src/Catalog.API/appsettings.json).
+      expect(picture.body.toString('utf8'), 'body served').not.toContain('ConnectionStrings');
     });
   });
 
