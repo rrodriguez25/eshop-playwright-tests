@@ -283,9 +283,9 @@ test('Coverage page - The trend card shows today and a column per window', () =>
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145), coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS);
   const card = trendCard(html);
 
-  assert.match(card, /Scenario coverage/);
-  assert.match(card, /All modules/);
-  assert.match(card, />46%</);
+  assert.match(card, /<h2>Scenario coverage change <span class="muted small">All modules<\/span><\/h2>/);
+  assert.doesNotMatch(card, /class="n"/, 'the Scenarios tile above already shows today\'s figure');
+  assert.equal(card.match(/40% → 46%/g)?.length, 3, 'each window shows its from → to percents');
   for (const window of ['Last 7 days', 'Last 30 days', 'Last 90 days']) assert.ok(card.includes(window), window);
   assert.match(card, /<span style="color:var\(--pass\)">\+6 pts<\/span>/);
   assert.match(card, /58 → 74 \(\+16\)/);
@@ -294,6 +294,20 @@ test('Coverage page - The trend card shows today and a column per window', () =>
   assert.equal(card.match(/since 2026-12-01 \(first\)/g)?.length, 2, '30 and 90 days reach past the first measurement');
   assert.equal(card.match(/vs 2026-12-01/g)?.length, 1, '7 days reaches it');
   assert.doesNotMatch(card, /[+−-]\d+%/, 'a change is written in pts, never %');
+});
+
+test('Coverage page - The tile and the module column call the level a rating', () => {
+  const html = renderCoveragePage(COVERAGE, [], LINKS);
+
+  assert.match(html, /<div class="l">Coverage rating<\/div>/);
+  assert.match(html, /<th>Rating<\/th>/);
+  assert.doesNotMatch(html, />Overall<|<th>Status<\/th>/);
+});
+
+test('Coverage page - A window with an unknown percent shows a dash for it', () => {
+  const card = trendCard(renderCoveragePage(COVERAGE, [coverageEntry('2026-12-08', null), coverageEntry('2026-12-15', 0.46)], LINKS));
+
+  assert.match(card, /— → 46%/);
 });
 
 test('Coverage page - A drop is red and written with a minus', () => {

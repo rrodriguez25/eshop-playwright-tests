@@ -106,7 +106,6 @@ details>summary{cursor:pointer}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .placeholder{color:var(--ink-soft);font-style:italic}
 .trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
-.trend-grid .n{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
 .trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .trend-grid .small{font-variant-numeric:tabular-nums}
 `;
