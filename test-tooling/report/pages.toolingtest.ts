@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderBadge } from './badge';
 import type { CoverageReport, ModuleCoverage } from './coverage';
-import type { SummaryHistoryEntry } from './history';
+import type { CoverageHistoryEntry, SummaryHistoryEntry } from './history';
 import { collectMetadata, toolVersions, type RunMetadata } from './metadata';
 import { makeTempDir } from '../test-support';
 import { renderCoveragePage } from './coverage-page';
@@ -269,6 +269,76 @@ test('Metadata - Reads versions and the run URL from the environment', () => {
   assert.match(metadata.playwright, /^\d+\.\d+\.\d+/);
   assert.match(metadata.chromium, /^\d+\./);
   assert.equal(metadata.node, process.version);
+});
+
+function coverageEntry(date: string, scenarios: number | null, covered?: number, owed?: number): CoverageHistoryEntry {
+  const counts = covered === undefined || owed === undefined ? {} : { scenariosCovered: covered, scenariosOwed: owed };
+  return { date: `${date}T09:05:00Z`, commit: 'abc1234', screens: 0.5, endpoints: 0.6, scenarios, ui: 0.5, api: 0.4, ...counts };
+}
+
+const LINKS = { summary: 'https://site/latest/' };
+const trendCard = (html: string) => html.match(/<section class="card trend">[\s\S]*?<\/section>/)?.[0] ?? '';
+
+test('Coverage page - The trend card shows today and a column per window', () => {
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145), coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS);
+  const card = trendCard(html);
+
+  assert.match(card, /Scenario coverage/);
+  assert.match(card, /All modules/);
+  assert.match(card, />46%</);
+  for (const window of ['Last 7 days', 'Last 30 days', 'Last 90 days']) assert.ok(card.includes(window), window);
+  assert.match(card, /<span style="color:var\(--pass\)">\+6 pts<\/span>/);
+  assert.match(card, /58 → 74 \(\+16\)/);
+  assert.match(card, /145 → 160 \(\+15\)/);
+  assert.match(card, /tests added; catalog grew/);
+  assert.equal(card.match(/since 2026-12-01 \(first\)/g)?.length, 2, '30 and 90 days reach past the first measurement');
+  assert.equal(card.match(/vs 2026-12-01/g)?.length, 1, '7 days reaches it');
+  assert.doesNotMatch(card, /[+−-]\d+%/, 'a change is written in pts, never %');
+});
+
+test('Coverage page - A drop is red and written with a minus', () => {
+  const card = trendCard(renderCoveragePage(COVERAGE, [coverageEntry('2026-12-08', 0.5), coverageEntry('2026-12-15', 0.46)], LINKS));
+
+  assert.match(card, /<span style="color:var\(--fail\)">−4 pts<\/span>/);
+  assert.match(card, /Covered —/, 'no counts before the change was recorded');
+});
+
+test('Coverage page - No change is 0 pts, uncoloured', () => {
+  const card = trendCard(renderCoveragePage(COVERAGE, [coverageEntry('2026-12-08', 0.46), coverageEntry('2026-12-15', 0.46)], LINKS));
+
+  assert.match(card, /<span>0 pts<\/span>/);
+});
+
+test('Coverage page - One measurement says No earlier measurement', () => {
+  const card = trendCard(renderCoveragePage(COVERAGE, [coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS));
+
+  assert.equal(card.match(/No earlier measurement/g)?.length, 3);
+});
+
+test('Coverage page - The graph has a 7 / 30 / 90 switch with 30 shown without script', () => {
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145), coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS);
+
+  for (const days of ['7', '30', '90']) assert.match(html, new RegExp(`<button type="button" data-range="${days}" aria-pressed="${days === '30'}">${days} days</button>`));
+  assert.match(html, /<div data-panel="7" hidden>/);
+  assert.match(html, /<div data-panel="30">/);
+  assert.match(html, /<div data-panel="90" hidden>/);
+  assert.match(html, /<script>[\s\S]*data-range[\s\S]*<\/script>/);
+});
+
+test('Coverage page - The graph plots covered and owed as counts', () => {
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145), coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS);
+  const panel = html.match(/<div data-panel="30">[\s\S]*?<\/div><\/div>/)?.[0] ?? '';
+
+  assert.match(panel, /<title>Owed 2026-12-15: 160<\/title>/);
+  assert.match(panel, /<title>Covered 2026-12-01: 58<\/title>/);
+  assert.match(panel, /<title>Scenarios 2026-12-15: 46%<\/title>/);
+});
+
+test('Coverage page - No history shows placeholders, not a broken card', () => {
+  const html = renderCoveragePage(COVERAGE, [], LINKS);
+
+  assert.match(html, /No history yet/);
+  assert.doesNotMatch(html, /data-panel/);
 });
 
 test('Metadata - Versions read unknown when the packages are not where expected', () => {

@@ -26,7 +26,7 @@ A run on `main` also updates the shared folders:
 | `latest/` | A full copy of the last complete main run's folder: `latest/summary/` is the link to share. |
 | `badge/readiness.svg` | The README's badge: `GO 96%` in green or `NO-GO 82.4%` in red. |
 | `coverage/` | The coverage page and `coverage.json`, from the last run that measured it: the scheduled run, or one started by hand on main with "measure coverage" ticked. |
-| `history/` | `summary-history.jsonl` (the trend), `coverage-history.jsonl` and Allure's `history.jsonl`, the last 100 runs each. |
+| `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so the 90-day window has data however many runs measured it. |
 
 Scoped tests publish the same three folders for their selection: the verdict and the expected
 count cover only the tests they selected, and the page is titled `Scoped tests on <branch>`. A
@@ -112,6 +112,20 @@ shard reported at all, nothing is published.
   least one covered row, from any module's catalog. Items marked unreachable are left out.
 - **Scenarios**: the UI and API tests the catalog owes, covered. The module's status follows it:
   **High** 80% and over, **Moderate** 50–79%, **Low** under 50%, **No catalog** when nothing is owed.
+- **Scenario coverage over time:** a card for all modules shows today's scenario coverage and its
+  change over the last 7, 30 and 90 days.
+  - Each window compares today with the newest day at least that many days earlier. When the
+    history is shorter, it compares with the oldest day and says "since <date> (first)". With no
+    earlier day, it says "No earlier measurement".
+  - A change is in percentage points, written "pts", green up and red down. Beside it are the
+    covered and owed scenario counts before and after, and a note on which moved: "tests added",
+    "fewer covered tests (skipped, removed or blocked)", "catalog grew", "rows retired", or both.
+    Net counts only. Why: coverage falls when the catalog grows, even with no test lost, and the
+    note says which it was.
+  - Measurements written before the counts were recorded show "—" for them.
+- **Over time:** a graph of the Screens, Endpoints and Scenarios percentages, and of the covered
+  and owed counts, with a 7, 30 or 90 day switch (30 without JavaScript). A day counts once, with
+  its last measurement, since a manual "measure coverage" run can add a second one.
 
 ## A full Regression on a branch
 
