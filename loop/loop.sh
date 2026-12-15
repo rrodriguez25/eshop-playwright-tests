@@ -3,6 +3,7 @@
 # script in .loop/launch/, not typed by hand.
 #
 #   loop/loop.sh <mode> <module> [options]
+#   loop/loop.sh --resume <run id> [options]
 #
 # Exit codes: 0 the run finished, 1 it stopped for a person, 2 the command was wrong.
 set -uo pipefail
@@ -23,6 +24,11 @@ load_config
 usage() {
   cat << 'EOF'
 Usage: loop/loop.sh <mode> <module> [options]
+       loop/loop.sh --resume <run id> [options]
+
+--resume carries a stopped Write run on from the step that stopped, in the same record, worktree,
+branch and pull request, with its options and notes; options given here override them, and the
+time limit starts again.
 
 Modes:
   write      Tests for the module's approved rows that are missing one (Write)
@@ -55,11 +61,50 @@ fail_usage() {
 # --- The command line -------------------------------------------------------------------------
 
 [[ ${1:-} == -h || ${1:-} == --help ]] && { usage; exit 0; }
-(( $# >= 2 )) || fail_usage "A mode and a module are required."
-MODE=$1 MODULE=$2
-shift 2
 
-ROWS=- NOTES_FILE="" LOOP_LOCAL=0
+ROWS=- NOTES_FILE="" LOOP_LOCAL=0 RESUME_ID=""
+LOOP_RUNS_DIR=${LOOP_RUNS_DIR:-$LOOP_HOME/.loop/runs}
+
+# A --resume the run record says can't be carried on. Nothing has run yet.
+refuse_resume() {
+  echo "loop.sh: can't resume $RESUME_ID: $*" >&2
+  exit 2
+}
+# A value from the resumed run's run-info.tsv; the last line for a key wins.
+resumed_info() { sed -n "s/^$1\t//p" "$LOOP_RUNS_DIR/$RESUME_ID/run-info.tsv" | tail -n 1 | tr -d '\r'; }
+
+if [[ ${1:-} == --resume ]]; then
+  [[ -n ${2:-} && ${2:-} != --* ]] || fail_usage "--resume needs a run id."
+  RESUME_ID=$2
+  shift 2
+  resume_dir="$LOOP_RUNS_DIR/$RESUME_ID"
+  [[ -f $resume_dir/run-info.tsv ]] || { echo "loop.sh: No run record for $RESUME_ID in $LOOP_RUNS_DIR." >&2; exit 2; }
+  [[ $(resumed_info mode) == write ]] ||
+    refuse_resume "only Write runs can be resumed; start a new $(resumed_info mode) run instead."
+  if [[ -s $resume_dir/stop.txt ]] && grep -q '^Done' "$resume_dir/stop.txt"; then
+    refuse_resume "it already finished: $(head -n 1 "$resume_dir/stop.txt")"
+  fi
+  [[ -s $resume_dir/state.tsv ]] ||
+    refuse_resume "its record has no state.tsv (it was started before runs could be resumed); start a new run."
+  [[ -d $LOOP_HOME/.loop/worktrees/$RESUME_ID ]] ||
+    refuse_resume "its worktree .loop/worktrees/$RESUME_ID is gone."
+  # The run's own settings; options given after the run id override them below.
+  MODE=write MODULE=$(resumed_info module) ROWS=$(resumed_info rows)
+  NOTES_FILE=$(resumed_info notes)
+  [[ -n $NOTES_FILE && $NOTES_FILE != /* ]] && NOTES_FILE="$LOOP_HOME/$NOTES_FILE"
+  LOOP_TIMEOUT_MIN=$(resumed_info timeout_min) LOOP_MAX_ROUNDS=$(resumed_info max_rounds)
+  LOOP_MAX_BATCHES=$(resumed_info max_batches) LOOP_REPEAT_EACH=$(resumed_info repeat_each)
+  LOOP_BUDGET_USD=$(resumed_info budget_usd) LOOP_BASE_BRANCH=$(resumed_info base_branch)
+  LOOP_LOCAL=$(resumed_info local)
+  # Runs from before the usage check have no usage_stop_pct: they get config.sh's.
+  pct=$(resumed_info usage_stop_pct)
+  [[ -n $pct ]] && LOOP_USAGE_STOP_PCT=$pct
+else
+  (( $# >= 2 )) || fail_usage "A mode and a module are required."
+  MODE=$1 MODULE=$2
+  shift 2
+fi
+
 need_value() { (( $2 >= 2 )) || fail_usage "$1 needs a value."; }
 need_number() { [[ $2 =~ ^[0-9]+$ ]] || fail_usage "$1 takes a whole number, not '$2'."; }
 while (( $# )); do
@@ -102,24 +147,47 @@ fi
 
 # --- The run's record, lock and end -----------------------------------------------------------
 
-RUN_STAMP=$(date +%Y-%m-%d-%H%M%S)
-RUN_ID="$RUN_STAMP-$MODE-$MODULE"
-RUN_DIR="$LOOP_HOME/.loop/runs/$RUN_ID"
+if [[ -n $RESUME_ID ]]; then
+  # A resume carries on the run's record, branch and worktree; only the time limit starts again.
+  RUN_ID=$RESUME_ID RUN_STAMP=${RESUME_ID:0:17}
+else
+  RUN_STAMP=$(date +%Y-%m-%d-%H%M%S)
+  RUN_ID="$RUN_STAMP-$MODE-$MODULE"
+fi
+RUN_DIR="$LOOP_RUNS_DIR/$RUN_ID"
 RUN_BRANCH="" RUN_WORKTREE=""
 LOOP_DEADLINE=$(( $(date +%s) + LOOP_TIMEOUT_MIN * 60 ))
 mkdir -p "$RUN_DIR"
 
-{
-  printf 'run_id\t%s\nmode\t%s\nmodule\t%s\nstarted\t%s\nrows\t%s\nnotes\t%s\n' \
-    "$RUN_ID" "$MODE" "$MODULE" "$(date '+%Y-%m-%d %H:%M')" "$ROWS" "${NOTES_FILE#"$LOOP_HOME"/}"
+# The settings this part of the run uses. A resume appends them, so the last value of a key is the
+# one in force; run_id, mode, module and started stay the first run's.
+run_settings() {
   printf 'timeout_min\t%s\nmax_rounds\t%s\nmax_batches\t%s\nrepeat_each\t%s\nbudget_usd\t%s\n' \
     "$LOOP_TIMEOUT_MIN" "$LOOP_MAX_ROUNDS" "$LOOP_MAX_BATCHES" "$LOOP_REPEAT_EACH" "${LOOP_BUDGET_USD:-}"
   printf 'usage_stop_pct\t%s\n' "$LOOP_USAGE_STOP_PCT"
   printf 'base_branch\t%s\nlocal\t%s\nmodels\t%s\n' "$LOOP_BASE_BRANCH" "$LOOP_LOCAL" \
     "miner $LOOP_MODEL_MINER/$LOOP_MAX_TURNS_MINER, writer $LOOP_MODEL_WRITER/$LOOP_MAX_TURNS_WRITER, reviewer $LOOP_MODEL_REVIEWER/$LOOP_MAX_TURNS_REVIEWER turns"
-} > "$RUN_DIR/run-info.tsv"
+}
+if [[ -z $RESUME_ID ]]; then
+  {
+    printf 'run_id\t%s\nmode\t%s\nmodule\t%s\nstarted\t%s\nrows\t%s\nnotes\t%s\n' \
+      "$RUN_ID" "$MODE" "$MODULE" "$(date '+%Y-%m-%d %H:%M')" "$ROWS" "${NOTES_FILE#"$LOOP_HOME"/}"
+    run_settings
+  } > "$RUN_DIR/run-info.tsv"
+fi
 
 acquire_lock || exit 1
+
+# Only with the lock held, so a resume refused because the run is still going changes nothing:
+# the stop being resumed moves to stops.txt, with when it happened (the summary lists them), and
+# the settings this part uses are appended.
+if [[ -n $RESUME_ID ]]; then
+  if [[ -s $RUN_DIR/stop.txt ]]; then
+    echo "$(date -r "$RUN_DIR/stop.txt" '+%Y-%m-%d %H:%M') $(tr '\n' ' ' < "$RUN_DIR/stop.txt" | sed 's/ *$//')" >> "$RUN_DIR/stops.txt"
+    : > "$RUN_DIR/stop.txt"
+  fi
+  { printf 'resumed\t%s\n' "$(date '+%Y-%m-%d %H:%M')"; run_settings; } >> "$RUN_DIR/run-info.tsv"
+fi
 
 # Every way out writes the summary, refreshes the pull request's description and frees the lock.
 finish() {
@@ -182,10 +250,24 @@ coverage_report() {
 
 # --- Before any agent runs ----------------------------------------------------------------------
 
-log "Loop A, $MODE, $MODULE: run $RUN_ID (time limit $LOOP_TIMEOUT_MIN min)"
-preflight || stop_run "Preflight failed; see run.log."
-create_run_worktree "$MODE" "$MODULE" || stop_run "Couldn't create the run's worktree; see run.log."
-cd "$RUN_WORKTREE" || stop_run "Couldn't enter $RUN_WORKTREE."
+RESUME_ENTRY=new-batch
+if [[ -n $RESUME_ID ]]; then
+  log "Loop A, $MODE, $MODULE: resumed run $RUN_ID (time limit $LOOP_TIMEOUT_MIN min)"
+  preflight || stop_run "Preflight failed; see run.log."
+  RUN_BRANCH="loop/$MODE-$MODULE-$RUN_STAMP"
+  RUN_WORKTREE="$LOOP_HOME/.loop/worktrees/$RUN_ID"
+  cd "$RUN_WORKTREE" || stop_run "Couldn't enter $RUN_WORKTREE."
+  [[ $(git rev-parse --abbrev-ref HEAD) == "$RUN_BRANCH" ]] ||
+    stop_run "Couldn't resume: the worktree is on $(git rev-parse --abbrev-ref HEAD), not $RUN_BRANCH."
+  RESUME_ENTRY=$(node "$LOOP_LIB/state.mjs" next "$RUN_DIR/state.tsv" 2>> "$RUN_DIR/run.log") ||
+    stop_run "Couldn't resume: state.tsv names a step this script doesn't know; see run.log."
+  log "Resuming batch $(node "$LOOP_LIB/state.mjs" get "$RUN_DIR/state.tsv" batch) at: $RESUME_ENTRY"
+else
+  log "Loop A, $MODE, $MODULE: run $RUN_ID (time limit $LOOP_TIMEOUT_MIN min)"
+  preflight || stop_run "Preflight failed; see run.log."
+  create_run_worktree "$MODE" "$MODULE" || stop_run "Couldn't create the run's worktree; see run.log."
+  cd "$RUN_WORKTREE" || stop_run "Couldn't enter $RUN_WORKTREE."
+fi
 
 NOTES_BLOCK="$RUN_DIR/notes-block.md"
 if [[ -n $NOTES_FILE ]]; then
@@ -591,6 +673,6 @@ mine_mode() {
 }
 
 case $MODE in
-  write) write_mode ;;
+  write) write_mode "$RESUME_ENTRY" ;;
   mine | harvest) mine_mode ;;
 esac
