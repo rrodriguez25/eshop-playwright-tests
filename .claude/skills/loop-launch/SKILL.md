@@ -25,10 +25,11 @@ whole job: hand back the `.cmd` path and stop.
      means `mine`; "scenarios from existing tests" means `harvest`;
    - **the module,** an id from `test-tooling/modules.json`;
    - **details:** a subset (`--rows`), limits (`--timeout`, `--max-rounds`, `--max-batches`,
-     `--repeat-each`, `--budget-usd`), `--base-branch` to try an unmerged loop change, `--local`
-     for a trial that pushes nothing, and anything else as notes.
+     `--repeat-each`, `--budget-usd`, `--usage-stop-pct`), `--base-branch` to try an unmerged loop
+     change, `--local` for a trial that pushes nothing, and anything else as notes.
 
-   A loop or mode that doesn't exist (`refresh`, Loop B) isn't launched: say so.
+   A loop or mode that doesn't exist (`refresh`, Loop B) isn't launched: say so. A request to
+   carry on, continue or resume a run that stopped is a resume: see [Resuming a run](#resuming-a-run).
 2. **Check the request against the repo** before writing anything:
    - **The main checkout** (the first entry in `git worktree list`) is the folder runs start from,
      and its `loop/` is the code that runs. Run `git -C <main checkout> fetch` and
@@ -80,6 +81,24 @@ whole job: hand back the `.cmd` path and stop.
    Then stop. Once the person says they started it, a session may watch it read-only: the run's
    folder is the newest `.loop/runs/<date>-<time>-<mode>-<module>/`, and `run.log` has a line per
    step, the push and the pull request.
+
+## Resuming a run
+
+A Write run that stopped (Claude's usage limit, the time limit, a failed call, a stop for a person
+once the cause is fixed) carries on with `loop.sh --resume <run id>`, from the step that stopped
+(`docs/loop-system.md`, "Resuming a run").
+
+1. **Find the run:** the id is the folder name in `.loop/runs/`; its `stop.txt` says why it stopped.
+   It must be a Write run, `stop.txt` must not start with `Done`, the record must have a
+   `state.tsv` (runs started before resume existed don't) and `.loop/worktrees/<run id>` must
+   still exist. If not, say why and offer a new run instead. After a usage-limit stop, check the
+   reset time in `stop.txt` has passed.
+2. **Check the main checkout** as in step 2 above: the resume runs its `loop/` code.
+3. **Write the files:** `node loop/lib/launch-files.mjs resume <run id> --why "<one line>"`, with
+   any limits to change (`--timeout`, `--max-rounds`, …). A resume keeps the run's rows, notes,
+   base branch and `--local`, so there's no notes file to write.
+4. **Hand back** the `.cmd` as in step 5, saying which step the run picks up at (`state.tsv`'s
+   `step`) and that the pull request and its description carry on.
 
 ## Common mistakes
 

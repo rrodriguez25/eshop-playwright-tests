@@ -8,7 +8,8 @@
 # Saves to $RUN_DIR: <step>.prompt.md, <step>.json (the raw result), <step>.stderr,
 # <step>.answer.json (the agent's answer), and one line in steps.tsv.
 # Sets:
-#   AGENT_STATUS   ok | needs-human | time | turns | failed
+#   AGENT_STATUS   ok | needs-human | time | turns | usage-limit | failed
+#   AGENT_LIMIT_TEXT  with usage-limit, Claude's message ("You've hit your 5-hour limit · resets …")
 #   AGENT_SESSION  the session id, to resume it later
 #   AGENT_ANSWER   the path of <step>.answer.json
 # Returns 0 when AGENT_STATUS is ok, 1 otherwise.
@@ -37,7 +38,7 @@ agent_uses_browser() { [[ $1 == scenario-miner || $1 == test-writer ]]; }
 
 run_agent() {
   local agent=$1 step=$2 schema=$3 prompt_file=$4 resume=${5:-}
-  AGENT_STATUS=failed
+  AGENT_STATUS=failed AGENT_LIMIT_TEXT=""
   AGENT_ANSWER="$RUN_DIR/$step.answer.json"
 
   local skill
@@ -90,11 +91,14 @@ run_agent() {
     timeout "${left}s" claude "${args[@]}" -- "$prompt" \
     > "$RUN_DIR/$step.json" 2> "$RUN_DIR/$step.stderr" || code=$?
 
-  local subtype is_error answer_status cost turns denied
-  IFS=$'\t' read -r subtype is_error answer_status cost turns denied \
+  local subtype is_error answer_status cost turns denied api_error
+  IFS=$'\t' read -r subtype is_error answer_status cost turns denied api_error \
     < <(node "$LOOP_LIB/json.mjs" result "$RUN_DIR/$step.json" "$AGENT_ANSWER")
 
-  if (( code == 124 )); then
+  if [[ $api_error == usage_limit_reached ]]; then
+    AGENT_STATUS=usage-limit
+    AGENT_LIMIT_TEXT=$(node "$LOOP_LIB/json.mjs" get "$RUN_DIR/$step.json" result)
+  elif (( code == 124 )); then
     AGENT_STATUS=time
   elif [[ $subtype == error_max_turns ]]; then
     AGENT_STATUS=turns
@@ -114,4 +118,34 @@ run_agent() {
     >> "$RUN_DIR/steps.tsv"
   log "$step: $AGENT_STATUS (answer: $answer_status, \$$cost, $turns turns, ${took}s, $denied refused calls; exit $code)"
   [[ $AGENT_STATUS == ok ]]
+}
+
+# Reads Claude's usage with a headless /usage (free: it runs no model) and logs it. Returns 1,
+# with USAGE_STOP saying which window and when it resets, when the 5-hour or the weekly window is
+# at or above LOOP_USAGE_STOP_PCT; returns 0 when it's below, the check is off (0) or the text
+# can't be read (usage.mjs prints only clear readings).
+#   usage_gate <label>   label names the record files: usage-<label>.json
+usage_gate() {
+  local label=$1 window pct resets readings="" over=""
+  local file="$RUN_DIR/usage-$label.json"
+  USAGE_STOP=""
+  (( LOOP_USAGE_STOP_PCT > 0 )) || return 0
+  # MSYS_NO_PATHCONV: Git Bash would otherwise turn "/usage" into a Windows path.
+  MSYS_NO_PATHCONV=1 timeout 60 claude -p "/usage" --output-format json \
+    > "$file" 2> "$RUN_DIR/usage-$label.stderr" || true
+  while IFS=$'\t' read -r window pct resets; do
+    [[ -n $window ]] || continue
+    readings+="${readings:+, }$window $pct% (resets $resets)"
+    if [[ -z $over ]] && (( pct >= LOOP_USAGE_STOP_PCT )); then
+      over="$window usage is at $pct% (limit $LOOP_USAGE_STOP_PCT%), resets $resets"
+    fi
+  done < <(node "$LOOP_LIB/usage.mjs" parse "$file")
+  if [[ -n $readings ]]; then
+    log "Claude usage ($label): $readings"
+  else
+    log "Claude usage ($label): couldn't read it; going on without the check"
+  fi
+  [[ -z $over ]] && return 0
+  USAGE_STOP="Claude's $over"
+  return 1
 }

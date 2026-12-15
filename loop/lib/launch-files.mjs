@@ -3,9 +3,13 @@
 // loop-launch skill calls it; it never starts the run (docs/loop-system.md, "Starting a run").
 //
 //   node loop/lib/launch-files.mjs <mode> <module> --why "<one line>" [options] < notes.md
+//   node loop/lib/launch-files.mjs resume <run id> --why "<one line>" [limits]
 //
 // Options are loop.sh's, passed through: --rows, --timeout, --max-rounds, --max-batches,
-// --repeat-each, --budget-usd, --base-branch, --local. Two more are the launcher's own:
+// --repeat-each, --budget-usd, --usage-stop-pct, --base-branch, --local. A resume takes only the
+// limits (the number options) and writes no notes file: the run keeps its own rows, notes, base
+// branch and --local, and its files are named <date>-a-resume-<run id>. Two more are the
+// launcher's own:
 //   --dir <folder>      where to write (default: .loop/launch in the repository's main checkout,
 //                       the one the person runs loops from, even when called from a worktree)
 //   --date YYYY-MM-DD   the date in the file names (default: today)
@@ -17,7 +21,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const MODES = ['write', 'mine', 'harvest'];
-const NUMBER_OPTIONS = ['timeout', 'max-rounds', 'max-batches', 'repeat-each', 'budget-usd'];
+const NUMBER_OPTIONS = ['timeout', 'max-rounds', 'max-batches', 'repeat-each', 'budget-usd', 'usage-stop-pct'];
 const TEXT_OPTIONS = ['rows', 'base-branch'];
 
 function fail(message) {
@@ -48,12 +52,59 @@ function mainCheckout() {
   return first.slice('worktree '.length).trim();
 }
 
+// The .cmd beside a launch script: Git Bash runs the .sh of the same name.
+function cmdFile(title) {
+  return ['@echo off', `rem ${title}. Runs the launch script beside this file with Git Bash.`,
+    'call "%~dp0..\\..\\loop\\launch.cmd" "%~dpn0.sh"', ''].join('\r\n');
+}
+
+// `resume <run id>`: a .sh and .cmd that carry a stopped Write run on (loop.sh --resume). No notes
+// file and no --rows, --base-branch or --local: a resume keeps the run's own. Exits when done.
+function resume(runId, options) {
+  if (!/^\d{4}-\d{2}-\d{2}-\d{6}-write-[a-z0-9-]+$/.test(runId ?? '')) {
+    fail(`resume needs a Write run's id (<date>-<time>-write-<module>), not '${runId ?? ''}'`);
+  }
+  const why = options.why?.trim();
+  if (!why || /[\r\n]/.test(why)) fail('--why needs one line saying what was asked for');
+  for (const name of Object.keys(options)) {
+    if (!['why', 'dir', 'date', ...NUMBER_OPTIONS].includes(name)) fail(`--${name} can't be given to a resume: it keeps the run's own`);
+  }
+  for (const name of NUMBER_OPTIONS) {
+    if (name in options && !/^\d+(\.\d+)?$/.test(options[name])) fail(`--${name} must be a number`);
+  }
+  const date = options.date ?? new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail('--date must be YYYY-MM-DD');
+  const dir = options.dir ? resolve(options.dir) : join(mainCheckout(), '.loop', 'launch');
+
+  mkdirSync(dir, { recursive: true });
+  let name = `${date}-a-resume-${runId}`;
+  for (let n = 2; ['.sh', '.cmd'].some((ext) => existsSync(join(dir, name + ext))); n++) name = `${date}-a-resume-${runId}-${n}`;
+  const title = `Loop A, resume ${runId}`;
+  const args = [`loop/loop.sh --resume ${runId}`];
+  for (const opt of NUMBER_OPTIONS) if (opt in options) args.push(`--${opt} ${options[opt]}`);
+  const sh = [
+    '#!/usr/bin/env bash',
+    `# ${title}. Asked for on ${date}: ${why}`,
+    '# Run it from your own terminal; loop.sh refuses to start from a Claude session.',
+    'set -euo pipefail',
+    'cd "$(git rev-parse --show-toplevel)"',
+    `exec ${args.join(' \\\n  ')}`,
+    '',
+  ].join('\n');
+  writeFileSync(join(dir, `${name}.sh`), sh);
+  writeFileSync(join(dir, `${name}.cmd`), cmdFile(title));
+  console.log(join(dir, `${name}.sh`));
+  console.log(join(dir, `${name}.cmd`));
+  process.exit(0);
+}
+
 // A value for bash, in single quotes.
 function quote(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`;
 }
 
 const { mode, module, options } = parse(process.argv.slice(2));
+if (mode === 'resume') resume(module, options);
 if (!MODES.includes(mode)) fail(`mode must be one of ${MODES.join(', ')}, not '${mode ?? ''}'`);
 const why = options.why?.trim();
 if (!why || /[\r\n]/.test(why)) fail('--why needs one line saying what was asked for');
@@ -98,12 +149,7 @@ const sh = [
   '',
 ].join('\n');
 const notesFile = `${notes || 'No notes: the run does what its mode and options say.'}\n`;
-const cmd = [
-  '@echo off',
-  `rem ${title}. Runs the launch script beside this file with Git Bash.`,
-  'call "%~dp0..\\..\\loop\\launch.cmd" "%~dpn0.sh"',
-  '',
-].join('\r\n');
+const cmd = cmdFile(title);
 
 writeFileSync(join(dir, `${name}.sh`), sh);
 writeFileSync(join(dir, `${name}.notes.md`), notesFile);

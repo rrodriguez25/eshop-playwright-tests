@@ -240,6 +240,29 @@ test('body: a run that finished has no early-stop note, and one with no batch sa
   assert.doesNotMatch(body, /stopped early/);
 });
 
+test('body: a resumed run lists its earlier stops under the last one', () => {
+  const { dir, put } = runDir();
+  put('stops.txt', "2026-12-15 00:37 Stopped at batch-1-review-1: Claude's usage limit was reached (You've hit your 5-hour limit · resets 4am (America/Toronto)). Resume after the reset: loop/loop.sh --resume 2026-12-10-1530-write-ordering\n");
+  put('stop.txt', 'Done: no row this run asked for is missing a test. 1 batch(es) passed review.\n');
+  const out = join(dir, 'report.md');
+
+  run('body', dir, out);
+  const text = readFileSync(out, 'utf8');
+
+  assert.match(text, /Done: no row this run asked for is missing a test\.[^\n]*\n\nEarlier stops, each resumed:\n- 2026-12-15 00:37 Stopped at batch-1-review-1: Claude's usage limit was reached/);
+  assert.doesNotMatch(text, /The run stopped early/);
+});
+
+test('body: a run with no earlier stop has no Earlier stops line', () => {
+  const { dir, put } = runDir();
+  put('stop.txt', 'Done: no row this run asked for is missing a test. 1 batch(es) passed review.\n');
+  const out = join(dir, 'report.md');
+
+  run('body', dir, out);
+
+  assert.doesNotMatch(readFileSync(out, 'utf8'), /Earlier stops/);
+});
+
 test('body, Mine: an Inventory section says what the regenerated inventory changed', () => {
   const dir = mkdtempSync(join(tmpdir(), 'loop-report-'));
   writeFileSync(join(dir, 'run-info.tsv'), 'run_id\tr2\nmode\tmine\nmodule\tidentity\n');

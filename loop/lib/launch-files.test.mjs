@@ -72,3 +72,32 @@ test('a wrong request writes nothing and exits 2', () => {
   }
   assert.ok(existsSync(script));
 });
+
+test('resume: writes a .sh that resumes the run, with its options, and a .cmd, but no notes', () => {
+  const r = launch(['resume', '2026-12-15-001417-write-catalog', '--why', 'carry on after the usage limit', '--timeout', '180']);
+
+  assert.equal(r.code, 0, r.err);
+  const name = '2026-12-11-a-resume-2026-12-15-001417-write-catalog';
+  const sh = readFileSync(join(r.dir, `${name}.sh`), 'utf8');
+  assert.match(sh, /^#!\/usr\/bin\/env bash\n# Loop A, resume 2026-12-15-001417-write-catalog\. Asked for on 2026-12-11: carry on after the usage limit\n/);
+  assert.match(sh, /exec loop\/loop\.sh --resume 2026-12-15-001417-write-catalog \\\n {2}--timeout 180\n$/);
+  assert.equal(existsSync(join(r.dir, `${name}.notes.md`)), false);
+  assert.match(readFileSync(join(r.dir, `${name}.cmd`), 'utf8'), /^@echo off\r\nrem Loop A, resume 2026-12-15-001417-write-catalog\./);
+  assert.equal(r.out.length, 2);
+});
+
+test('resume: a run id that is not a Write run id is refused, writing nothing', () => {
+  for (const id of ['2026-12-15-001417-mine-catalog', 'catalog', '']) {
+    const r = launch(['resume', id, '--why', 'carry on']);
+
+    assert.equal(r.code, 2, id);
+    assert.deepEqual(readdirSync(r.dir), [], id);
+  }
+});
+
+test("resume: --rows is refused, since a resume keeps the run's own rows and notes", () => {
+  const r = launch(['resume', '2026-12-15-001417-write-catalog', '--why', 'carry on', '--rows', 'CAT-*']);
+
+  assert.equal(r.code, 2);
+  assert.match(r.err, /--rows/);
+});

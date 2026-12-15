@@ -1,4 +1,4 @@
-The reviewer's verdict on your batch is changes-needed (review round {{round}} of
+{{rerun}}The reviewer's verdict on your batch is changes-needed (review round {{round}} of
 {{max_rounds}}). Its summary:
 
 {{review_summary}}

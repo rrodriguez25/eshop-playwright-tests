@@ -8,9 +8,9 @@
 //   node report.mjs body <run-dir> <out.md>          The run's report: the pull request's description and summary.md.
 //
 // `body` reads what loop.sh leaves in the run's folder: run-info.tsv (key, value), steps.tsv (one
-// line per agent call, from run-agent.sh), attention.txt (the script's own notes) and stop.txt
-// (why the run stopped). Write: batch-<n>-write / -fix-<r> / -review-<r>.answer.json and
-// batch-<n>.outcome (pass, or why the batch stopped); after a nit round, batch-<n>-nits /
+// line per agent call, from run-agent.sh), attention.txt (the script's own notes), stop.txt (why
+// the run stopped) and stops.txt (a resumed run's earlier stops, one per line). Write:
+// batch-<n>-write / -fix-<r> / -review-<r>.answer.json and batch-<n>.outcome (pass, or why the batch stopped); after a nit round, batch-<n>-nits /
 // -nits-review.answer.json and batch-<n>-nits.outcome (fixed, all disputed, or dropped: why). Mine and Harvest: <mode>.answer.json,
 // <mode>-fix.answer.json after a fix round, and checks.txt (the script's checks).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -144,6 +144,8 @@ function body(dir) {
 
   out.push(`## Loop A, Write: ${info.module ?? '?'}`, '');
   out.push(`Run \`${info.run_id ?? '?'}\`, started ${info.started ?? '?'}. ${stop}`);
+  const earlier = readLines(join(dir, 'stops.txt'));
+  if (earlier.length) out.push('', 'Earlier stops, each resumed:', list(earlier));
   if (info.rows && info.rows !== '-') out.push('', `Rows asked for: \`${info.rows}\``);
   if (info.notes) out.push('', `The requester's notes for this run are in \`${info.notes}\` on the machine that ran it.`);
 
