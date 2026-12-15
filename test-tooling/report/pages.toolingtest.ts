@@ -10,7 +10,7 @@ import { renderSummaryPage, type SummaryPageInput, type SummaryTest } from './su
 import type { RunCounts, Verdict } from './verdict';
 
 const METADATA: RunMetadata = {
-  title: 'Regression on main', startedAt: '2026-12-14T04:00:00Z', branch: 'main', eshopRef: 'abc', suiteCommit: 'def',
+  title: 'Regression on main', environment: 'Local', startedAt: '2026-12-14T04:00:00Z', branch: 'main', eshopRef: 'abc', suiteCommit: 'def',
   runnerOs: 'Linux', node: 'v26.0.0', playwright: '1.65.1', chromium: '159.0', shards: 2, runUrl: 'https://github.com/o/r/actions/runs/1',
 };
 
@@ -181,6 +181,22 @@ test('Summary page - Tabs link the coverage page and both reports', () => {
   assert.match(html, /aria-current="page">Run summary</);
 });
 
+test('Coverage page - The description has one line per point', () => {
+  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/' });
+
+  assert.match(html, /<ul class="notes muted small"><li>Measured 2026-12-13 at abc1234\.<\/li>\s*<li>A screen or endpoint is reached when a covered scenario row names it\.<\/li>\s*<li>Scenarios count the UI and API tests the catalog owes\.<\/li>\s*<li>High: 80% and over · Moderate: 50–79% · Low: under 50%\.<\/li><\/ul>/);
+});
+
+test('Coverage page - Module cells show covered of total and the percent', () => {
+  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/' });
+  const catalog = html.match(/<tr><td>Catalog<\/td>[\s\S]*?<\/tr>/)?.[0] ?? '';
+
+  assert.match(catalog, /<td class="num">1\/2 <span class="muted">50%<\/span><\/td>/, 'screens');
+  assert.match(catalog, /<td class="num">1\/1 <span class="muted">100%<\/span><\/td>/, 'endpoints');
+  assert.match(catalog, /<td class="num">9\/10 <span class="muted">90%<\/span><\/td>/, 'scenarios');
+  assert.match(html, /<tr><td>Webhooks<\/td>[\s\S]*?<td class="num">—<\/td>/, 'nothing owed shows a dash');
+});
+
 test('Coverage page - Null report renders the not-measured message', () => {
   const html = renderCoveragePage(null, [], { summary: 'https://site/latest/' });
 
@@ -211,6 +227,21 @@ test('Badge - GO is green with the floored rate, INCOMPLETE is never produced', 
   assert.ok(go.includes('release readiness') && go.includes('GO 96%') && go.includes('#2e7d32'));
   assert.ok(noGo.includes('NO-GO 89.9%') && noGo.includes('#c62828'));
   assert.throws(() => renderBadge(incomplete), /INCOMPLETE/);
+});
+
+test('Metadata - Environment comes from TEST_ENVIRONMENT, Local when unset', () => {
+  const versions = { playwright: '1', chromium: '1' };
+
+  assert.equal(collectMetadata({}, '2026-12-14T04:00:00Z', versions).environment, 'Local');
+  assert.equal(collectMetadata({ TEST_ENVIRONMENT: 'QA' }, '2026-12-14T04:00:00Z', versions).environment, 'QA');
+});
+
+test('Summary page - Run details are three per row, Environment first, eShop short and linked', () => {
+  const html = renderSummaryPage(input({ metadata: { ...METADATA, environment: 'Local', eshopRef: 'ab10e4c68fd26369578ebfb3fd1ccf3b867d0444' } }));
+
+  assert.match(html, /\.meta\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(html, /<div class="meta"><span>Environment: <b>Local<\/b><\/span>/);
+  assert.ok(html.includes('eShop: <b><a href="https://github.com/dotnet/eShop/commit/ab10e4c68fd26369578ebfb3fd1ccf3b867d0444">ab10e4c</a></b>'));
 });
 
 test('Metadata - A scoped run is titled Scoped tests, with the pull request branch', () => {

@@ -7,6 +7,8 @@ import { isRecord } from '../json';
 
 export interface RunMetadata {
   title: string;
+  /** Where the tested eShop runs: Local (started in the runner), or a named QA, Release or Production environment. */
+  environment: string;
   startedAt: string;
   branch: string;
   eshopRef: string;
@@ -73,6 +75,7 @@ export function collectMetadata(env: NodeJS.ProcessEnv, startedAt: string, versi
     startedAt,
     branch,
     eshopRef: env.ESHOP_REF ?? 'unknown',
+    environment: env.TEST_ENVIRONMENT || 'Local',
     suiteCommit: env.GITHUB_SHA ?? 'local',
     runnerOs: [env.RUNNER_OS, env.ImageOS].filter(Boolean).join(' ') || process.platform,
     node: process.version,

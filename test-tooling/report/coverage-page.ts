@@ -15,6 +15,11 @@ function pct(ratio: Ratio): string {
   return value === null ? '—' : `${Math.round(value * 100)}%`;
 }
 
+/** A module cell: covered/total and the percent, or a dash when nothing is owed. */
+function cell(ratio: Ratio): string {
+  return percent(ratio) === null ? '—' : `${ratio.covered}/${ratio.total} <span class="muted">${pct(ratio)}</span>`;
+}
+
 const pill = (status: CoverageStatus) => `<span class="pill ${status}">${STATUS_LABELS[status]}</span>`;
 
 function totals(figures: CoverageFigures): string {
@@ -49,8 +54,8 @@ function itemList(title: string, items: ItemCoverage[]): string {
 }
 
 function modules(report: CoverageReport): string {
-  const table = report.modules.map((m) => `<tr><td>${e(m.name)}</td><td class="num">${pct(m.screens)}</td><td class="num">${pct(m.endpoints)}</td>
-<td class="num">${pct(m.ui)}</td><td class="num">${pct(m.api)}</td><td class="num">${pct(m.scenarios)}</td><td>${pill(m.status)}</td></tr>`).join('');
+  const table = report.modules.map((m) => `<tr><td>${e(m.name)}</td><td class="num">${cell(m.screens)}</td><td class="num">${cell(m.endpoints)}</td>
+<td class="num">${cell(m.ui)}</td><td class="num">${cell(m.api)}</td><td class="num">${cell(m.scenarios)}</td><td>${pill(m.status)}</td></tr>`).join('');
   const details = report.modules.map((m) => `<details><summary><b>${e(m.name)}</b> · ${m.rows.covered} of ${m.rows.total} rows covered</summary>
 ${itemList('Screens', m.screenItems)}${itemList('Endpoints', m.endpointItems)}${m.screenItems.length + m.endpointItems.length === 0 ? '<p class="placeholder">No screens or endpoints</p>' : ''}</details>`).join('');
   return `<section class="card"><h2>Modules</h2><table><thead><tr><th>Module</th><th class="num">Screens</th><th class="num">Endpoints</th>
@@ -62,9 +67,10 @@ export function renderCoveragePage(report: CoverageReport | null, entries: Cover
   const body = report === null
     ? '<section class="card"><h1>Coverage</h1><p class="placeholder">Coverage not measured yet: the daily scheduled Regression on main measures it.</p></section>'
     : [
-      `<section class="card"><h1>Coverage</h1><p class="muted small">Measured ${e(report.measuredAt.slice(0, 10))} at ${e(report.commit.slice(0, 7))}.
-A screen or endpoint is reached when a covered scenario row names it; scenarios count the UI and API tests the catalog owes.
-High 80% and over, Moderate 50–79%, Low under 50%.</p></section>`,
+      `<section class="card"><h1>Coverage</h1><ul class="notes muted small"><li>Measured ${e(report.measuredAt.slice(0, 10))} at ${e(report.commit.slice(0, 7))}.</li>
+<li>A screen or endpoint is reached when a covered scenario row names it.</li>
+<li>Scenarios count the UI and API tests the catalog owes.</li>
+<li>High: 80% and over · Moderate: 50–79% · Low: under 50%.</li></ul></section>`,
       totals(report.totals), history(entries), modules(report),
     ].join('\n');
   return renderLayout({

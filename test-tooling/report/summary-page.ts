@@ -50,13 +50,18 @@ function header(input: SummaryPageInput): string {
   const meaning = { GO: 'Ready to release', 'NO-GO': 'Not ready to release', INCOMPLETE: "No verdict: the run didn't test everything" }[verdict.kind];
   const reasons = verdict.kind === 'INCOMPLETE' ? `<ul>${verdict.reasons.map((r) => `<li>${e(r)}</li>`).join('')}</ul>` : '';
   const run = m.runUrl ? `<a href="${e(m.runUrl)}">GitHub Actions run</a>` : 'local run';
+  // The eShop commit the suite tested, short and linked to dotnet/eShop (a 40-character sha wraps).
+  const eshop = /^[0-9a-f]{40}$/.test(m.eshopRef)
+    ? `<a href="https://github.com/dotnet/eShop/commit/${m.eshopRef}">${m.eshopRef.slice(0, 7)}</a>` : e(m.eshopRef);
+  // Three per row: where and on what first, then the tools.
   const meta: [string, string][] = [
-    ['Started', m.startedAt.replace('T', ' ').slice(0, 16) + ' UTC'], ['Branch', m.branch], ['eShop', m.eshopRef],
-    ['Suite commit', m.suiteCommit.slice(0, 7)], ['Runner', m.runnerOs], ['Node', m.node],
-    ['Playwright', m.playwright], ['Chromium', m.chromium], ['Shards', String(m.shards)],
+    ['Environment', e(m.environment)], ['Branch', e(m.branch)], ['Started', e(m.startedAt.replace('T', ' ').slice(0, 16) + ' UTC')],
+    ['eShop', eshop], ['Suite commit', e(m.suiteCommit.slice(0, 7))], ['Shards', e(String(m.shards))],
+    ['Runner', e(m.runnerOs)], ['Node', e(m.node)], ['Playwright', e(m.playwright)],
+    ['Chromium', e(m.chromium)],
   ];
   return `<section class="card header"><div><h1>${e(m.title)}</h1><p class="muted small">${run}</p>
-<div class="meta">${meta.map(([k, v]) => `<span>${k}: <b>${e(v)}</b></span>`).join('')}</div></div>
+<div class="meta">${meta.map(([k, v]) => `<span>${k}: <b>${v}</b></span>`).join('')}</div></div>
 <div class="banner ${verdict.kind.toLowerCase()}"><div class="verdict">${e(headline)}</div><div>${e(meaning)}</div>${reasons}</div></section>`;
 }
 
