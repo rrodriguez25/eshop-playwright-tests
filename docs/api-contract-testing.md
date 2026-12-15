@@ -14,6 +14,11 @@ pnpm test:contract        # the @api-contract specs only
   service and before anything reads it (`ContractValidator` in `api/contract.ts`). A mismatch
   throws a `ContractError`. Why: every API call in every test then checks the contract too, not
   only the contract specs.
+- A refusal of a version that has no document of its own (no `api-version`, an unsupported
+  version, or a version that lacks the operation) is checked against a document that has the
+  operation and lists the refusal; the service method says which one
+  (`CatalogApiService.callWithVersion` uses version 1.0). Why: the version asked for describes
+  nothing, so the closest published contract is the one to hold the 400 to.
 - Validate against the documents in `api/generated/`, never against a hand-written schema. Why:
   the suite tests the contract eShop publishes, so drift shows up as a failure.
 
