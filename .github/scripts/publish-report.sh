@@ -49,6 +49,11 @@ write_index() {
   } > index.html
 }
 
+# Playwright's report follows the system theme, and its dark mode greys the tag colours: open it
+# in light mode unless the reader picked a theme in its settings (kept in localStorage.theme).
+sed -i 's|<head>|<head><script>try{if(!localStorage.theme)localStorage.theme="light-mode"}catch(e){}</script>|' \
+  "$GITHUB_WORKSPACE/$REPORT/index.html"
+
 site_built=false
 mkdir -p runs
 if [[ ${ALLURE:-false} == true ]]; then
@@ -97,11 +102,15 @@ if [[ $site_built == true ]]; then
   # report:site has already written the verdict and the summary's link to the job summary.
   url="$site_url/runs/$folder/summary/"
   echo "Summary: $url"
-  echo "Allure report: $site_url/runs/$folder/allure/ · Playwright report: $site_url/runs/$folder/playwright/" >> "$GITHUB_STEP_SUMMARY"
+  {
+    echo "- [Allure report]($site_url/runs/$folder/allure/)"
+    echo "- [Playwright report]($site_url/runs/$folder/playwright/)"
+  } >> "$GITHUB_STEP_SUMMARY"
 else
   url="$site_url/runs/$folder/"
   if [[ -d runs/$folder/playwright ]]; then url+="playwright/"; fi
   echo "Report: $url"
-  echo "### Playwright report: $url" >> "$GITHUB_STEP_SUMMARY"
+  printf '### Reports\n\n- [Playwright report](%s)\n' "$url" >> "$GITHUB_STEP_SUMMARY"
 fi
-echo "Pages can take a minute to publish a new report. Every report: $site_url/" >> "$GITHUB_STEP_SUMMARY"
+# One link per bullet: GitHub's Markdown joins lines that have no blank line between them.
+printf -- '- [Every report](%s/)\n\nPages can take a minute to publish a new report.\n' "$site_url" >> "$GITHUB_STEP_SUMMARY"

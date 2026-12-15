@@ -110,5 +110,5 @@ const reasons = verdict.kind === 'INCOMPLETE' ? ` (${verdict.reasons.join('; ')}
 console.log(`Verdict: ${verdict.kind} ${rate}${reasons}`);
 const summaryUrl = `${siteUrl}/${runFolder}/summary/`;
 if (process.env.GITHUB_STEP_SUMMARY) {
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Release readiness: ${verdict.kind} ${rate}${reasons}\n\n[Run summary](${summaryUrl})\n`);
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Release readiness: ${verdict.kind} ${rate}${reasons}\n\n- [Run summary](${summaryUrl})\n`);
 }
