@@ -132,7 +132,7 @@ written like any other row.
 11. **Commit and report; never push or open a pull request.** The loop script does that once
     `test-reviewer` passes the batch; review findings come back to you to fix. The report
     has: rows or cases per batch and the tests for them; for acceptance criteria, the cases
-    derived and the candidate rows no catalog row states; bugs logged, with their evidence; rows
+    derived and the candidate rows no catalog row states; bugs logged, with their expected, actual and source (what was given to `bugs:add`); rows
     left unclaimed and why; what was mapped or added and for which test; data the tests leave
     behind; and the checks run with their counts.
 

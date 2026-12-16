@@ -41,9 +41,11 @@
         "properties": {
           "id": { "type": "string" },
           "title": { "type": "string" },
-          "evidence": { "type": "string", "description": "Expected, actual, and the eShop file:line." }
+          "expected": { "type": "string", "description": "What eShop should do, as given to bugs:add --expected." },
+          "actual": { "type": "string", "description": "What eShop does instead, as given to bugs:add --actual." },
+          "source": { "type": "string", "description": "The eShop file:line behind it, as given to bugs:add --source." }
         },
-        "required": ["id", "title", "evidence"]
+        "required": ["id", "title", "expected", "actual", "source"]
       }
     },
     "disputed": {

@@ -324,8 +324,9 @@ writer's and the reviewer's JSON results:
   rewritten after each batch, so the total grows as batches land.
 - **Added:** each batch, with the rows its tests claim and the tests, page objects, fixtures and
   helpers it added.
-- **Issues found:** bugs logged in `data/bugs.json`, with their evidence, and rows left blocked
-  by a known bug.
+- **Issues found:** bugs logged in `data/bugs.json`, each with its Expected, Actual and Source on
+  a line of their own, and rows left blocked by a known bug. Why separate lines: a reviewer
+  compares expected with actual, and one run-on sentence hides where one ends.
 - **Needs attention,** in three groups by what the person merging does with each item (an
   empty group is left out):
   - **Fix or decide before merging:** rows set aside and why, findings the writer disputed, the
