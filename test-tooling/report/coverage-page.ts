@@ -23,14 +23,17 @@ function cell(ratio: Ratio): string {
 
 const pill = (status: CoverageStatus) => `<span class="pill ${status}">${STATUS_LABELS[status]}</span>`;
 
+/**
+ * Label first, then the figure. The overall score is the scenarios figure, with the rating it
+ * earns, so scenarios get no tile of their own.
+ */
 function totals(figures: CoverageFigures): string {
-  const tile = (label: string, ratio: Ratio, detail: string) =>
-    `<div class="kpi"><div class="n">${pct(ratio)}</div><div class="l">${label}</div><div class="small muted">${detail}</div></div>`;
+  const tile = (label: string, figure: string, detail: string) =>
+    `<div class="kpi"><div class="t">${label}</div><div class="n">${figure}</div><div class="small muted">${detail}</div></div>`;
   return `<section class="kpis">
-${tile('Screens', figures.screens, `${figures.screens.covered} of ${figures.screens.total} reached`)}
-${tile('Endpoints', figures.endpoints, `${figures.endpoints.covered} of ${figures.endpoints.total} reached`)}
-${tile('Scenarios', figures.scenarios, `UI ${pct(figures.ui)} · API ${pct(figures.api)}`)}
-<div class="kpi"><div class="n">${pill(figures.status)}</div><div class="l">Coverage rating</div></div></section>`;
+${tile('Screens', pct(figures.screens), `${figures.screens.covered} of ${figures.screens.total} reached`)}
+${tile('Endpoints', pct(figures.endpoints), `${figures.endpoints.covered} of ${figures.endpoints.total} reached`)}
+${tile('Overall coverage score', `${pct(figures.scenarios)} ${pill(figures.status)}`, `Scenarios: UI ${pct(figures.ui)} · API ${pct(figures.api)}`)}</section>`;
 }
 
 const DEFAULT_RANGE: WindowDays = 30;
@@ -63,7 +66,7 @@ ${countLine('Covered', change.covered)}${countLine('Owed', change.owed)}
 ${change.note === null ? '' : `<div class="small muted">${e(change.note)}</div>`}<div class="small muted">${baseline}</div></div>`;
 }
 
-/** How scenario coverage moved over each window. Today's figure is the Scenarios tile above. */
+/** How scenario coverage moved over each window. Today's figure is the Overall coverage score tile above. */
 function trend(daily: CoverageHistoryEntry[]): string {
   return `<section class="card trend"><h2>Scenario coverage change <span class="muted small">All modules</span></h2><div class="trend-grid">
 ${WINDOWS.map((days) => windowColumn(daily, days)).join('\n')}</div></section>`;
@@ -127,17 +130,17 @@ ${itemList('Screens', m.screenItems)}${itemList('Endpoints', m.endpointItems)}${
 
 export function renderCoveragePage(report: CoverageReport | null, entries: CoverageHistoryEntry[], links: { summary: string }): string {
   const body = report === null
-    ? '<section class="card"><h1>Coverage</h1><p class="placeholder">Coverage not measured yet: the daily scheduled Regression on main measures it.</p></section>'
+    ? '<section class="card"><h1>Coverage metrics</h1><p class="placeholder">Coverage not measured yet: the daily scheduled Regression on main measures it.</p></section>'
     : [
-      `<section class="card"><h1>Coverage</h1><ul class="notes muted small"><li>Measured ${e(report.measuredAt.slice(0, 10))} at ${e(report.commit.slice(0, 7))}.</li>
+      `<section class="card"><h1>Coverage metrics</h1><ul class="notes muted small"><li>Measured ${e(report.measuredAt.slice(0, 10))} at ${e(report.commit.slice(0, 7))}.</li>
 <li>A screen or endpoint is reached when a covered scenario row names it.</li>
 <li>Scenarios count the UI and API tests the catalog owes.</li>
 <li>High: 80% and over · Moderate: 50–79% · Low: under 50%.</li></ul></section>`,
       totals(report.totals), history(entries), modules(report),
     ].join('\n');
   return renderLayout({
-    title: 'Coverage',
-    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage', href: './', current: true }],
+    title: 'Coverage metrics',
+    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage metrics', href: './', current: true }],
     body,
     script: report !== null && entries.length > 0 ? RANGE_SCRIPT : undefined,
   });

@@ -171,7 +171,7 @@ export function renderSummaryPage(input: SummaryPageInput): string {
     title: `${input.metadata.title}: ${input.verdict.kind}`,
     tabs: [
       { label: 'Run summary', href: './', current: true },
-      { label: 'Coverage', href: input.links.coverage },
+      { label: 'Coverage metrics', href: input.links.coverage },
       { label: 'Full Allure report ↗', href: input.links.allure, external: true },
       { label: 'Playwright report ↗', href: input.links.playwright, external: true },
     ],

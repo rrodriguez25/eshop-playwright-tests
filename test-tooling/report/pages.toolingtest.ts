@@ -175,7 +175,7 @@ test('Summary page - Evidence links: screenshot under evidenceBase, trace throug
 test('Summary page - Tabs link the coverage page and both reports', () => {
   const html = renderSummaryPage(input());
 
-  assert.match(html, /<a href="https:\/\/site\/coverage\/">Coverage<\/a>/);
+  assert.match(html, /<a href="https:\/\/site\/coverage\/">Coverage metrics<\/a>/);
   assert.match(html, /<a href="https:\/\/site\/runs\/1\/allure\/" target="_blank" rel="noopener">Full Allure report ↗<\/a>/);
   assert.match(html, /<a href="https:\/\/site\/runs\/1\/playwright\/" target="_blank" rel="noopener">Playwright report ↗<\/a>/);
   assert.match(html, /aria-current="page">Run summary</);
@@ -296,12 +296,24 @@ test('Coverage page - The trend card shows today and a column per window', () =>
   assert.doesNotMatch(card, /[+−-]\d+%/, 'a change is written in pts, never %');
 });
 
-test('Coverage page - The tile and the module column call the level a rating', () => {
+test('Coverage page - Three tiles, label first: Screens, Endpoints and the overall score with its rating', () => {
+  const html = renderCoveragePage(COVERAGE, [], LINKS);
+  const tiles = html.match(/<section class="kpis">[\s\S]*?<\/section>/)?.[0] ?? '';
+
+  assert.equal(tiles.match(/class="kpi"/g)?.length, 3);
+  assert.match(tiles, /<div class="t">Screens<\/div><div class="n">50%<\/div><div class="small muted">2 of 4 reached<\/div>/);
+  assert.match(tiles, /<div class="t">Endpoints<\/div><div class="n">100%<\/div>/);
+  assert.match(tiles, /<div class="t">Overall coverage score<\/div><div class="n">75% <span class="pill moderate">Moderate<\/span><\/div><div class="small muted">Scenarios: UI 75% · API —<\/div>/);
+  assert.doesNotMatch(tiles, /Coverage rating|>Scenarios<\/div>/, 'one tile holds the score; no separate Scenarios or rating tile');
+  assert.match(html, /<th>Rating<\/th>/);
+});
+
+test('Coverage page - The tab, heading and title say Coverage metrics', () => {
   const html = renderCoveragePage(COVERAGE, [], LINKS);
 
-  assert.match(html, /<div class="l">Coverage rating<\/div>/);
-  assert.match(html, /<th>Rating<\/th>/);
-  assert.doesNotMatch(html, />Overall<|<th>Status<\/th>/);
+  assert.match(html, /<title>Coverage metrics<\/title>/);
+  assert.match(html, /<h1>Coverage metrics<\/h1>/);
+  assert.match(html, /aria-current="page"[^>]*>Coverage metrics<\/a>|>Coverage metrics<\/a>/);
 });
 
 test('Coverage page - A window with an unknown percent shows a dash for it', () => {

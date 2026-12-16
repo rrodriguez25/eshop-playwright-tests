@@ -86,6 +86,7 @@ main{max-width:1280px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .kpi .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 .kpi .l{font-size:13px;color:var(--ink-soft)}
+.kpi .t{font-size:16px;font-weight:600;color:var(--ink);margin-bottom:2px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12px;color:var(--ink-soft);font-weight:600}
