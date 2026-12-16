@@ -157,7 +157,10 @@ export function buildSite(input: SiteInput): SiteOutcome {
       date: report.measuredAt, commit: report.commit,
       screens: percent(report.totals.screens), endpoints: percent(report.totals.endpoints),
       scenarios: percent(report.totals.scenarios), ui: percent(report.totals.ui), api: percent(report.totals.api),
-      scenariosCovered: report.totals.scenarios.covered, scenariosOwed: report.totals.scenarios.total, tests: report.tests,
+      scenariosCovered: report.totals.scenarios.covered, scenariosOwed: report.totals.scenarios.total,
+      // What `playwright test --list` counted for this run: every project, a test generated in a loop
+      // once per value. Only a full Regression on main measures coverage, so it's the whole suite.
+      tests: input.expectedTests,
     };
     appendJsonLineWithinDays(coverageHistoryFile, entry, COVERAGE_HISTORY_DAYS);
     written.push('history/coverage-history.jsonl');
