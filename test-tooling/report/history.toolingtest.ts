@@ -50,6 +50,8 @@ test('History - A coverage entry is read with or without its scenario counts', (
   assert.equal(isCoverageHistoryEntry({ ...entry(1), scenariosCovered: 5, scenariosOwed: 10 }), true);
   assert.equal(isCoverageHistoryEntry(entry(1)), true);
   assert.equal(isCoverageHistoryEntry({ ...entry(1), scenariosOwed: '10' }), false);
+  assert.equal(isCoverageHistoryEntry({ ...entry(1), tests: 219 }), true);
+  assert.equal(isCoverageHistoryEntry({ ...entry(1), tests: '219' }), false);
 });
 
 test('History - Appending within days drops entries older than the window', () => {

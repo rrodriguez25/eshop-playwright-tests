@@ -57,7 +57,7 @@ function moduleCoverage(id: string, name: string, covered: number, total: number
   };
 }
 const COVERAGE: CoverageReport = {
-  measuredAt: '2026-12-13T04:10:00Z', commit: 'abc1234',
+  measuredAt: '2026-12-13T04:10:00Z', commit: 'abc1234', tests: 12,
   totals: { screens: ratio(2, 4), endpoints: ratio(2, 2), scenarios: ratio(9, 12), ui: ratio(9, 12), api: ratio(0, 0), rows: ratio(9, 12), status: 'moderate' },
   modules: [
     moduleCoverage('catalog', 'Catalog', 9, 10, 'high'),
@@ -65,6 +65,21 @@ const COVERAGE: CoverageReport = {
     { ...moduleCoverage('webhooks', 'Webhooks', 0, 0, 'none'), screenItems: [], endpointItems: [] },
   ],
 };
+
+test('Coverage page - Modules are ordered by scenario coverage, highest first, no catalog last; By module keeps its order', () => {
+  const report = { ...COVERAGE, modules: [
+    { ...moduleCoverage('webhooks', 'Webhooks', 0, 0, 'none'), screenItems: [], endpointItems: [] },
+    moduleCoverage('basket', 'Basket', 1, 4, 'low'),
+    moduleCoverage('catalog', 'Catalog', 9, 10, 'high'),
+    moduleCoverage('ordering', 'Ordering', 3, 5, 'moderate'),
+  ] };
+  const html = renderCoveragePage(report, [], LINKS);
+  const table = html.match(/<tbody>[\s\S]*?<\/tbody>/)?.[0] ?? '';
+  const details = html.slice(html.indexOf('<details>'));
+
+  assert.deepEqual([...table.matchAll(/<tr><td>(\w+)<\/td>/g)].map((m) => m[1]), ['Catalog', 'Ordering', 'Basket', 'Webhooks']);
+  assert.deepEqual([...details.matchAll(/<summary><b>(\w+)<\/b>/g)].map((m) => m[1]), ['Webhooks', 'Basket', 'Catalog', 'Ordering']);
+});
 
 test('Summary page - Test titles and errors are escaped', () => {
   const html = renderSummaryPage(input({
@@ -175,7 +190,7 @@ test('Summary page - Evidence links: screenshot under evidenceBase, trace throug
 test('Summary page - Tabs link the coverage page and both reports', () => {
   const html = renderSummaryPage(input());
 
-  assert.match(html, /<a href="https:\/\/site\/coverage\/">Coverage<\/a>/);
+  assert.match(html, /<a href="https:\/\/site\/coverage\/">Coverage Metrics<\/a>/);
   assert.match(html, /<a href="https:\/\/site\/runs\/1\/allure\/" target="_blank" rel="noopener">Full Allure report ↗<\/a>/);
   assert.match(html, /<a href="https:\/\/site\/runs\/1\/playwright\/" target="_blank" rel="noopener">Playwright report ↗<\/a>/);
   assert.match(html, /aria-current="page">Run summary</);
@@ -184,7 +199,7 @@ test('Summary page - Tabs link the coverage page and both reports', () => {
 test('Coverage page - The description has one line per point', () => {
   const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/' });
 
-  assert.match(html, /<ul class="notes muted small"><li>Measured 2026-12-13 at abc1234\.<\/li>\s*<li>A screen or endpoint is reached when a covered scenario row names it\.<\/li>\s*<li>Scenarios count the UI and API tests the catalog owes\.<\/li>\s*<li>High: 80% and over · Moderate: 50–79% · Low: under 50%\.<\/li><\/ul>/);
+  assert.match(html, /<ul class="notes muted small"><li>Measured 2026-12-13 at abc1234\.<\/li>\s*<li>A screen or endpoint is reached when a covered scenario row names it\.<\/li>\s*<li>Scenarios count the tests the catalog owes\.<\/li>\s*<li>High: 80% and over · Moderate: 50–79% · Low: under 50%\.<\/li><\/ul>/);
 });
 
 test('Coverage page - Module cells show covered of total and the percent', () => {
@@ -271,37 +286,52 @@ test('Metadata - Reads versions and the run URL from the environment', () => {
   assert.equal(metadata.node, process.version);
 });
 
-function coverageEntry(date: string, scenarios: number | null, covered?: number, owed?: number): CoverageHistoryEntry {
+function coverageEntry(date: string, scenarios: number | null, covered?: number, owed?: number, tests?: number): CoverageHistoryEntry {
   const counts = covered === undefined || owed === undefined ? {} : { scenariosCovered: covered, scenariosOwed: owed };
-  return { date: `${date}T09:05:00Z`, commit: 'abc1234', screens: 0.5, endpoints: 0.6, scenarios, ui: 0.5, api: 0.4, ...counts };
+  const testCount = tests === undefined ? {} : { tests };
+  return { date: `${date}T09:05:00Z`, commit: 'abc1234', screens: 0.5, endpoints: 0.6, scenarios, ui: 0.5, api: 0.4, ...counts, ...testCount };
 }
 
 const LINKS = { summary: 'https://site/latest/' };
 const trendCard = (html: string) => html.match(/<section class="card trend">[\s\S]*?<\/section>/)?.[0] ?? '';
 
 test('Coverage page - The trend card shows today and a column per window', () => {
-  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145), coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS);
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
   const card = trendCard(html);
 
-  assert.match(card, /<h2>Scenario coverage change <span class="muted small">All modules<\/span><\/h2>/);
+  assert.match(card, /<h2>Coverage Trend <span class="muted small">Overall Coverage Score · All modules<\/span><\/h2>/);
   assert.doesNotMatch(card, /class="n"/, 'the Scenarios tile above already shows today\'s figure');
   assert.equal(card.match(/40% → 46%/g)?.length, 3, 'each window shows its from → to percents');
   for (const window of ['Last 7 days', 'Last 30 days', 'Last 90 days']) assert.ok(card.includes(window), window);
   assert.match(card, /<span style="color:var\(--pass\)">\+6 pts<\/span>/);
-  assert.match(card, /58 → 74 \(\+16\)/);
-  assert.match(card, /145 → 160 \(\+15\)/);
-  assert.match(card, /tests added; catalog grew/);
+  assert.match(card, /Tests 210 → 219 \(\+9\)/);
+  assert.doesNotMatch(card, /Tested/);
+  assert.match(card, /Scenarios 145 → 160 \(\+15\)/);
+  assert.doesNotMatch(card, /Covered|Owed/);
+  assert.match(card, /more scenarios tested; catalog grew/);
   assert.equal(card.match(/since 2026-12-01 \(first\)/g)?.length, 2, '30 and 90 days reach past the first measurement');
   assert.equal(card.match(/vs 2026-12-01/g)?.length, 1, '7 days reaches it');
   assert.doesNotMatch(card, /[+−-]\d+%/, 'a change is written in pts, never %');
 });
 
-test('Coverage page - The tile and the module column call the level a rating', () => {
+test('Coverage page - Three tiles, label first: Screens, Endpoints and the overall score with its rating', () => {
+  const html = renderCoveragePage(COVERAGE, [], LINKS);
+  const tiles = html.match(/<section class="kpis">[\s\S]*?<\/section>/)?.[0] ?? '';
+
+  assert.equal(tiles.match(/class="kpi"/g)?.length, 3);
+  assert.match(tiles, /<div class="t">Screens<\/div><div class="n">50%<\/div><div class="small muted">2 of 4 reached<\/div>/);
+  assert.match(tiles, /<div class="t">Endpoints<\/div><div class="n">100%<\/div>/);
+  assert.match(tiles, /<div class="t">Overall Coverage Score<\/div><div class="n">75% <span class="pill moderate">Moderate<\/span><\/div><div class="small muted">Scenarios: UI 75% · API —<\/div>/);
+  assert.doesNotMatch(tiles, /Coverage rating|>Scenarios<\/div>/, 'one tile holds the score; no separate Scenarios or rating tile');
+  assert.match(html, /<th>Rating<\/th>/);
+});
+
+test('Coverage page - The tab, heading and title say Coverage Metrics', () => {
   const html = renderCoveragePage(COVERAGE, [], LINKS);
 
-  assert.match(html, /<div class="l">Coverage rating<\/div>/);
-  assert.match(html, /<th>Rating<\/th>/);
-  assert.doesNotMatch(html, />Overall<|<th>Status<\/th>/);
+  assert.match(html, /<title>Coverage Metrics<\/title>/);
+  assert.match(html, /<h1>Coverage Metrics<\/h1>/);
+  assert.match(html, /aria-current="page"[^>]*>Coverage Metrics<\/a>|>Coverage Metrics<\/a>/);
 });
 
 test('Coverage page - A window with an unknown percent shows a dash for it', () => {
@@ -314,7 +344,7 @@ test('Coverage page - A drop is red and written with a minus', () => {
   const card = trendCard(renderCoveragePage(COVERAGE, [coverageEntry('2026-12-08', 0.5), coverageEntry('2026-12-15', 0.46)], LINKS));
 
   assert.match(card, /<span style="color:var\(--fail\)">−4 pts<\/span>/);
-  assert.match(card, /Covered —/, 'no counts before the change was recorded');
+  assert.match(card, /Tests —/, 'no counts before the change was recorded');
 });
 
 test('Coverage page - No change is 0 pts, uncoloured', () => {
@@ -337,7 +367,7 @@ test('Coverage page - One measurement says No earlier measurement', () => {
 });
 
 test('Coverage page - The graph has a 7 / 30 / 90 switch with 30 shown without script', () => {
-  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145), coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS);
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
 
   for (const days of ['7', '30', '90']) assert.match(html, new RegExp(`<button type="button" data-range="${days}" aria-pressed="${days === '30'}">${days} days</button>`));
   assert.match(html, /<div data-panel="7" hidden>/);
@@ -346,13 +376,50 @@ test('Coverage page - The graph has a 7 / 30 / 90 switch with 30 shown without s
   assert.match(html, /<script>[\s\S]*data-range[\s\S]*<\/script>/);
 });
 
-test('Coverage page - Each range is one graph of the three percents', () => {
-  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145), coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS);
-  const panel = html.match(/<div data-panel="30">[\s\S]*?<\/div><\/div>/)?.[0] ?? '';
+test('Coverage page - Each range is one graph of the three percents, without the test count', () => {
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
+  const panel = html.match(/<div data-panel="30">[\s\S]*?<\/svg>/)?.[0] ?? '';
 
   assert.equal(panel.match(/<svg/g)?.length, 1);
   assert.match(panel, /<title>Scenarios 2026-12-15: 46%<\/title>/);
+  assert.doesNotMatch(panel, /data-series="tests"|Tests 2026-12-15/, 'the test count is in the Coverage Trend card only');
   assert.doesNotMatch(html, /Owed 2026-12-15|Scenarios covered and owed/);
+});
+
+test('Coverage page - Coverage Over Time and Suite Growth are two cards, each with its own range switch', () => {
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
+  const cards = [...html.matchAll(/<section class="card graph">[\s\S]*?<\/section>/g)].map((m) => m[0]);
+
+  assert.equal(cards.length, 2);
+  assert.match(cards[0] ?? '', /^<section class="card graph"><h2>Coverage Over Time <span class="muted small">Screens · Endpoints · Scenarios<\/span><\/h2>/);
+  assert.match(cards[1] ?? '', /^<section class="card graph"><h2>Suite Growth <span class="muted small">Scenarios owed · Tests<\/span><\/h2>/);
+  for (const card of cards) assert.equal(card.match(/data-range="30"/g)?.length, 1, 'each card has its own switch');
+  assert.match(cards[0] ?? '', /<\/h2><p class="graph-intro muted small">How much of eShop the suite reaches, day by day\./);
+  assert.match(cards[1] ?? '', /<\/h2><p class="graph-intro muted small">How the scenario catalog and the test suite grow\./);
+  for (const card of cards) assert.doesNotMatch(card, /UI and API test/, 'tests are just tests');
+  assert.doesNotMatch(html, /<h2>Over time<\/h2>/);
+  for (const card of cards) assert.doesNotMatch(card, /<h3>/, 'one graph per card, named by its title');
+});
+
+test('Coverage page - Suite Growth counts scenarios and tests, in every range', () => {
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
+  const panels = [...html.matchAll(/<div data-panel="30">[\s\S]*?<\/svg>/g)].map((m) => m[0]);
+
+  assert.equal(panels.length, 2, 'a percent graph and a count graph for 30 days');
+  assert.match(panels[1] ?? '', /<title>Scenarios 2026-12-15: 160<\/title>/);
+  assert.match(panels[1] ?? '', /<title>Tests 2026-12-15: 219<\/title>/);
+  assert.doesNotMatch(panels[1] ?? '', /Tested|74<\/title>/, 'scenarios with a test stay out: the percent graph shows them');
+  assert.equal(html.match(/<div data-panel="7" hidden>/g)?.length, 2);
+});
+
+test('Coverage page - A checkbox per line shows or hides it in every range', () => {
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
+
+  for (const key of ['screens', 'endpoints', 'scenarios', 'count-scenarios', 'count-tests']) {
+    assert.match(html, new RegExp(`<label class="series-toggle"><input type="checkbox" data-toggle="${key}" checked>`), key);
+  }
+  assert.equal(html.match(/class="series-toggle"/g)?.length, 5);
+  assert.match(html, /<script>[\s\S]*data-toggle[\s\S]*<\/script>/);
 });
 
 test('Coverage page - No history shows placeholders, not a broken card', () => {

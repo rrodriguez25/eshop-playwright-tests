@@ -23,14 +23,17 @@ function cell(ratio: Ratio): string {
 
 const pill = (status: CoverageStatus) => `<span class="pill ${status}">${STATUS_LABELS[status]}</span>`;
 
+/**
+ * Label first, then the figure. The overall score is the scenarios figure, with the rating it
+ * earns, so scenarios get no tile of their own.
+ */
 function totals(figures: CoverageFigures): string {
-  const tile = (label: string, ratio: Ratio, detail: string) =>
-    `<div class="kpi"><div class="n">${pct(ratio)}</div><div class="l">${label}</div><div class="small muted">${detail}</div></div>`;
+  const tile = (label: string, figure: string, detail: string) =>
+    `<div class="kpi"><div class="t">${label}</div><div class="n">${figure}</div><div class="small muted">${detail}</div></div>`;
   return `<section class="kpis">
-${tile('Screens', figures.screens, `${figures.screens.covered} of ${figures.screens.total} reached`)}
-${tile('Endpoints', figures.endpoints, `${figures.endpoints.covered} of ${figures.endpoints.total} reached`)}
-${tile('Scenarios', figures.scenarios, `UI ${pct(figures.ui)} · API ${pct(figures.api)}`)}
-<div class="kpi"><div class="n">${pill(figures.status)}</div><div class="l">Coverage rating</div></div></section>`;
+${tile('Screens', pct(figures.screens), `${figures.screens.covered} of ${figures.screens.total} reached`)}
+${tile('Endpoints', pct(figures.endpoints), `${figures.endpoints.covered} of ${figures.endpoints.total} reached`)}
+${tile('Overall Coverage Score', `${pct(figures.scenarios)} ${pill(figures.status)}`, `Scenarios: UI ${pct(figures.ui)} · API ${pct(figures.api)}`)}</section>`;
 }
 
 const DEFAULT_RANGE: WindowDays = 30;
@@ -59,47 +62,102 @@ function windowColumn(daily: CoverageHistoryEntry[], days: WindowDays): string {
   const baseline = e(change.sinceFirst ? `since ${dayLabel(change.from)} (first)` : `vs ${dayLabel(change.from)}`);
   return `<div>${title}<div class="pts">${ptsChange(change.pts)}</div>
 <div class="small">${percentOf(change.from)} → ${percentOf(change.to)}</div>
-${countLine('Covered', change.covered)}${countLine('Owed', change.owed)}
+${countLine('Tests', change.tests)}${countLine('Scenarios', change.owed)}
 ${change.note === null ? '' : `<div class="small muted">${e(change.note)}</div>`}<div class="small muted">${baseline}</div></div>`;
 }
 
-/** How scenario coverage moved over each window. Today's figure is the Scenarios tile above. */
+/** How scenario coverage moved over each window. Today's figure is the Overall Coverage Score tile above. */
 function trend(daily: CoverageHistoryEntry[]): string {
-  return `<section class="card trend"><h2>Scenario coverage change <span class="muted small">All modules</span></h2><div class="trend-grid">
+  return `<section class="card trend"><h2>Coverage Trend <span class="muted small">Overall Coverage Score · All modules</span></h2><div class="trend-grid">
 ${WINDOWS.map((days) => windowColumn(daily, days)).join('\n')}</div></section>`;
 }
 
-function panel(daily: CoverageHistoryEntry[], days: WindowDays): string {
+interface Line {
+  label: string;
+  key: string;
+  color: string;
+  value: (entry: CoverageHistoryEntry) => number | null;
+}
+
+/** The percent graph's lines. */
+const PERCENT_LINES: Line[] = [
+  { label: 'Screens', key: 'screens', color: chartColor.series[0] ?? chartColor.inkSoft, value: (x) => x.screens },
+  { label: 'Endpoints', key: 'endpoints', color: chartColor.series[1] ?? chartColor.inkSoft, value: (x) => x.endpoints },
+  { label: 'Scenarios', key: 'scenarios', color: chartColor.series[2] ?? chartColor.inkSoft, value: (x) => x.scenarios },
+];
+
+/**
+ * The count graph's lines: the scenarios the catalog owes and the tests in the suite.
+ * Scenarios keeps its colour from the percent graph; Tests is the ink colour, distinct in both themes.
+ */
+const COUNT_LINES: Line[] = [
+  { label: 'Scenarios', key: 'count-scenarios', color: chartColor.series[2] ?? chartColor.inkSoft, value: (x) => x.scenariosOwed ?? null },
+  { label: 'Tests', key: 'count-tests', color: chartColor.ink, value: (x) => x.tests ?? null },
+];
+
+function panel(daily: CoverageHistoryEntry[], days: WindowDays, lines: Line[], label: string, counts: boolean): string {
   const points = lastDays(daily, days);
-  const chart = lineChart([
-    { label: 'Screens', points: points.map((x) => x.screens) },
-    { label: 'Endpoints', points: points.map((x) => x.endpoints) },
-    { label: 'Scenarios', points: points.map((x) => x.scenarios) },
-  ], points.map(dayLabel), { label: `Coverage, last ${days} days` });
+  const chart = lineChart(lines.map((line) => ({ label: line.label, key: line.key, color: line.color, points: points.map(line.value) })),
+    points.map(dayLabel), { label: `${label}, last ${days} days`, toggled: true, counts });
   return `<div data-panel="${days}"${days === DEFAULT_RANGE ? '' : ' hidden'}>${chart}</div>`;
 }
 
-/** The graph, one point per day, with a switch between the windows; 30 days without script. */
-function overTime(daily: CoverageHistoryEntry[]): string {
-  const buttons = WINDOWS.map((days) => `<button type="button" data-range="${days}" aria-pressed="${days === DEFAULT_RANGE}">${days} days</button>`).join('');
-  return `<section class="card"><h2>Over time</h2><div class="filters" role="group" aria-label="Range">${buttons}</div>
-${WINDOWS.map((days) => panel(daily, days)).join('\n')}</section>`;
+/** One checkbox per line, with its colour, showing or hiding that line in every range. */
+function seriesToggles(lines: Line[], label: string): string {
+  const toggles = lines.map((line) =>
+    `<label class="series-toggle"><input type="checkbox" data-toggle="${line.key}" checked><i style="background:${line.color}"></i>${line.label}</label>`);
+  return `<div class="legend" role="group" aria-label="${label} lines">${toggles.join('')}</div>`;
 }
 
+/**
+ * A graph card, one point per day, with its own window switch (30 days without script) and a
+ * checkbox per line.
+ */
+function graphCard(daily: CoverageHistoryEntry[], title: string, subtitle: string, intro: string, lines: Line[], counts: boolean): string {
+  const buttons = WINDOWS.map((days) => `<button type="button" data-range="${days}" aria-pressed="${days === DEFAULT_RANGE}">${days} days</button>`).join('');
+  return `<section class="card graph"><h2>${title} <span class="muted small">${subtitle}</span></h2><p class="graph-intro muted small">${intro}</p><div class="filters" role="group" aria-label="${title} range">${buttons}</div>
+${WINDOWS.map((days) => panel(daily, days, lines, title, counts)).join('\n')}
+${seriesToggles(lines, title)}</section>`;
+}
+
+const COVERAGE_INTRO = 'How much of eShop the suite reaches, day by day. <b>Screens</b> and <b>Endpoints</b>: the share of '
+  + 'eShop\'s pages and API endpoints that at least one tested scenario uses. <b>Scenarios</b>: the share of the '
+  + 'tests the catalog calls for that exist, the Overall Coverage Score.';
+
+const GROWTH_INTRO = 'How the scenario catalog and the test suite grow. <b>Scenarios</b>: the tests the catalog '
+  + 'calls for. <b>Tests</b>: every test in the suite, whether it covers a scenario or not. One test can cover '
+  + 'several scenarios, so the lines need not meet; when Scenarios climbs faster than tests are written for it, '
+  + 'coverage drops with no test lost.';
+
+/** Coverage in percent, then the catalog's and the suite's size: two cards. */
+function overTime(daily: CoverageHistoryEntry[]): string {
+  return `${graphCard(daily, 'Coverage Over Time', 'Screens · Endpoints · Scenarios', COVERAGE_INTRO, PERCENT_LINES, false)}
+${graphCard(daily, 'Suite Growth', 'Scenarios owed · Tests', GROWTH_INTRO, COUNT_LINES, true)}`;
+}
+
+/** A card's switch changes only its own card's graphs. */
 const RANGE_SCRIPT = `
 (function () {
-  var buttons = document.querySelectorAll('[data-range]');
-  buttons.forEach(function (button) {
-    button.addEventListener('click', function () {
-      var range = button.getAttribute('data-range');
-      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
-      document.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== range; });
+  document.querySelectorAll('.card.graph').forEach(function (card) {
+    var buttons = card.querySelectorAll('[data-range]');
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var range = button.getAttribute('data-range');
+        buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
+        card.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== range; });
+      });
+    });
+  });
+  document.querySelectorAll('[data-toggle]').forEach(function (box) {
+    box.addEventListener('change', function () {
+      var key = box.getAttribute('data-toggle');
+      document.querySelectorAll('[data-series="' + key + '"]').forEach(function (g) { g.style.display = box.checked ? '' : 'none'; });
     });
   });
 })();`;
 
 function history(entries: CoverageHistoryEntry[]): string {
-  if (entries.length === 0) return '<section class="card"><h2>Over time</h2><p class="placeholder">No history yet</p></section>';
+  if (entries.length === 0) return '<section class="card"><h2>Coverage Over Time</h2><p class="placeholder">No history yet</p></section>';
   const daily = dailyPoints(entries);
   return `${trend(daily)}\n${overTime(daily)}`;
 }
@@ -115,8 +173,12 @@ function itemList(title: string, items: ItemCoverage[]): string {
   return `<h3>${title}</h3><table><thead><tr><th>Item</th><th>State</th><th>Rows and tests</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+/** Highest scenario coverage first; a module with no catalog (no percent) last; ties keep the module list's order. */
+const byScenarioCoverage = (a: CoverageReport['modules'][number], b: CoverageReport['modules'][number]) =>
+  (percent(b.scenarios) ?? -1) - (percent(a.scenarios) ?? -1);
+
 function modules(report: CoverageReport): string {
-  const table = report.modules.map((m) => `<tr><td>${e(m.name)}</td><td class="num">${cell(m.screens)}</td><td class="num">${cell(m.endpoints)}</td>
+  const table = [...report.modules].sort(byScenarioCoverage).map((m) => `<tr><td>${e(m.name)}</td><td class="num">${cell(m.screens)}</td><td class="num">${cell(m.endpoints)}</td>
 <td class="num">${cell(m.ui)}</td><td class="num">${cell(m.api)}</td><td class="num">${cell(m.scenarios)}</td><td>${pill(m.status)}</td></tr>`).join('');
   const details = report.modules.map((m) => `<details><summary><b>${e(m.name)}</b> · ${m.rows.covered} of ${m.rows.total} rows covered</summary>
 ${itemList('Screens', m.screenItems)}${itemList('Endpoints', m.endpointItems)}${m.screenItems.length + m.endpointItems.length === 0 ? '<p class="placeholder">No screens or endpoints</p>' : ''}</details>`).join('');
@@ -127,17 +189,17 @@ ${itemList('Screens', m.screenItems)}${itemList('Endpoints', m.endpointItems)}${
 
 export function renderCoveragePage(report: CoverageReport | null, entries: CoverageHistoryEntry[], links: { summary: string }): string {
   const body = report === null
-    ? '<section class="card"><h1>Coverage</h1><p class="placeholder">Coverage not measured yet: the daily scheduled Regression on main measures it.</p></section>'
+    ? '<section class="card"><h1>Coverage Metrics</h1><p class="placeholder">Coverage not measured yet: the daily scheduled Regression on main measures it.</p></section>'
     : [
-      `<section class="card"><h1>Coverage</h1><ul class="notes muted small"><li>Measured ${e(report.measuredAt.slice(0, 10))} at ${e(report.commit.slice(0, 7))}.</li>
+      `<section class="card"><h1>Coverage Metrics</h1><ul class="notes muted small"><li>Measured ${e(report.measuredAt.slice(0, 10))} at ${e(report.commit.slice(0, 7))}.</li>
 <li>A screen or endpoint is reached when a covered scenario row names it.</li>
-<li>Scenarios count the UI and API tests the catalog owes.</li>
+<li>Scenarios count the tests the catalog owes.</li>
 <li>High: 80% and over · Moderate: 50–79% · Low: under 50%.</li></ul></section>`,
       totals(report.totals), history(entries), modules(report),
     ].join('\n');
   return renderLayout({
-    title: 'Coverage',
-    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage', href: './', current: true }],
+    title: 'Coverage Metrics',
+    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage Metrics', href: './', current: true }],
     body,
     script: report !== null && entries.length > 0 ? RANGE_SCRIPT : undefined,
   });

@@ -157,7 +157,7 @@ export function buildSite(input: SiteInput): SiteOutcome {
       date: report.measuredAt, commit: report.commit,
       screens: percent(report.totals.screens), endpoints: percent(report.totals.endpoints),
       scenarios: percent(report.totals.scenarios), ui: percent(report.totals.ui), api: percent(report.totals.api),
-      scenariosCovered: report.totals.scenarios.covered, scenariosOwed: report.totals.scenarios.total,
+      scenariosCovered: report.totals.scenarios.covered, scenariosOwed: report.totals.scenarios.total, tests: report.tests,
     };
     appendJsonLineWithinDays(coverageHistoryFile, entry, COVERAGE_HISTORY_DAYS);
     written.push('history/coverage-history.jsonl');

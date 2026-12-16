@@ -86,6 +86,7 @@ main{max-width:1280px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .kpi .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 .kpi .l{font-size:13px;color:var(--ink-soft)}
+.kpi .t{font-size:16px;font-weight:600;color:var(--ink);margin-bottom:2px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12px;color:var(--ink-soft);font-weight:600}
@@ -104,6 +105,10 @@ details>summary{cursor:pointer}
 .evidence img{max-width:100%;border:1px solid var(--line);border-radius:6px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink-soft)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.series-toggle{cursor:pointer;user-select:none}
+.graph-intro{margin:-4px 0 12px;max-width:760px;line-height:1.5}
+.series-toggle input{margin:0 6px 0 0;vertical-align:-2px}
+.series-toggle i{width:14px}
 .placeholder{color:var(--ink-soft);font-style:italic}
 .trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
