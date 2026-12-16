@@ -110,28 +110,33 @@ function seriesToggles(lines: Line[], label: string): string {
 }
 
 /**
- * Two graphs, one point per day: coverage percents, then the scenario and test counts. One switch
- * sets both graphs' window (30 days without script); a checkbox per line shows or hides it.
+ * A graph card, one point per day, with its own window switch (30 days without script) and a
+ * checkbox per line.
  */
-function overTime(daily: CoverageHistoryEntry[]): string {
+function graphCard(daily: CoverageHistoryEntry[], title: string, subtitle: string, lines: Line[], counts: boolean): string {
   const buttons = WINDOWS.map((days) => `<button type="button" data-range="${days}" aria-pressed="${days === DEFAULT_RANGE}">${days} days</button>`).join('');
-  const graph = (lines: Line[], label: string, counts: boolean) =>
-    `${WINDOWS.map((days) => panel(daily, days, lines, label, counts)).join('\n')}\n${seriesToggles(lines, label)}`;
-  return `<section class="card"><h2>Over time</h2><div class="filters" role="group" aria-label="Range">${buttons}</div>
-<h3>Coverage</h3>
-${graph(PERCENT_LINES, 'Coverage', false)}
-<h3>Scenarios and tests</h3>
-${graph(COUNT_LINES, 'Scenarios and tests', true)}</section>`;
+  return `<section class="card graph"><h2>${title} <span class="muted small">${subtitle}</span></h2><div class="filters" role="group" aria-label="${title} range">${buttons}</div>
+${WINDOWS.map((days) => panel(daily, days, lines, title, counts)).join('\n')}
+${seriesToggles(lines, title)}</section>`;
 }
 
+/** Coverage in percent, then the catalog's and the suite's size: two cards. */
+function overTime(daily: CoverageHistoryEntry[]): string {
+  return `${graphCard(daily, 'Coverage Over Time', 'Screens · Endpoints · Scenarios', PERCENT_LINES, false)}
+${graphCard(daily, 'Suite Growth', 'Scenarios owed · UI and API tests', COUNT_LINES, true)}`;
+}
+
+/** A card's switch changes only its own card's graphs. */
 const RANGE_SCRIPT = `
 (function () {
-  var buttons = document.querySelectorAll('[data-range]');
-  buttons.forEach(function (button) {
-    button.addEventListener('click', function () {
-      var range = button.getAttribute('data-range');
-      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
-      document.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== range; });
+  document.querySelectorAll('.card.graph').forEach(function (card) {
+    var buttons = card.querySelectorAll('[data-range]');
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var range = button.getAttribute('data-range');
+        buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
+        card.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== range; });
+      });
     });
   });
   document.querySelectorAll('[data-toggle]').forEach(function (box) {
@@ -143,7 +148,7 @@ const RANGE_SCRIPT = `
 })();`;
 
 function history(entries: CoverageHistoryEntry[]): string {
-  if (entries.length === 0) return '<section class="card"><h2>Over time</h2><p class="placeholder">No history yet</p></section>';
+  if (entries.length === 0) return '<section class="card"><h2>Coverage Over Time</h2><p class="placeholder">No history yet</p></section>';
   const daily = dailyPoints(entries);
   return `${trend(daily)}\n${overTime(daily)}`;
 }

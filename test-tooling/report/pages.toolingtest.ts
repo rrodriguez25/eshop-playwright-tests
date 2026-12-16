@@ -386,17 +386,27 @@ test('Coverage page - Each range is one graph of the three percents, without the
   assert.doesNotMatch(html, /Owed 2026-12-15|Scenarios covered and owed/);
 });
 
-test('Coverage page - A second graph counts scenarios and tests, in every range, under the same switch', () => {
+test('Coverage page - Coverage Over Time and Suite Growth are two cards, each with its own range switch', () => {
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
+  const cards = [...html.matchAll(/<section class="card graph">[\s\S]*?<\/section>/g)].map((m) => m[0]);
+
+  assert.equal(cards.length, 2);
+  assert.match(cards[0] ?? '', /^<section class="card graph"><h2>Coverage Over Time <span class="muted small">Screens · Endpoints · Scenarios<\/span><\/h2>/);
+  assert.match(cards[1] ?? '', /^<section class="card graph"><h2>Suite Growth <span class="muted small">Scenarios owed · UI and API tests<\/span><\/h2>/);
+  for (const card of cards) assert.equal(card.match(/data-range="30"/g)?.length, 1, 'each card has its own switch');
+  assert.doesNotMatch(html, /<h2>Over time<\/h2>/);
+  for (const card of cards) assert.doesNotMatch(card, /<h3>/, 'one graph per card, named by its title');
+});
+
+test('Coverage page - Suite Growth counts scenarios and tests, in every range', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
   const panels = [...html.matchAll(/<div data-panel="30">[\s\S]*?<\/svg>/g)].map((m) => m[0]);
 
-  assert.match(html, /<h3>Scenarios and tests<\/h3>/);
   assert.equal(panels.length, 2, 'a percent graph and a count graph for 30 days');
   assert.match(panels[1] ?? '', /<title>Scenarios 2026-12-15: 160<\/title>/);
   assert.match(panels[1] ?? '', /<title>Tests 2026-12-15: 219<\/title>/);
   assert.doesNotMatch(panels[1] ?? '', /Tested|74<\/title>/, 'scenarios with a test stay out: the percent graph shows them');
   assert.equal(html.match(/<div data-panel="7" hidden>/g)?.length, 2);
-  assert.equal(html.match(/data-range="30"/g)?.length, 1, 'one switch for both graphs');
 });
 
 test('Coverage page - A checkbox per line shows or hides it in every range', () => {
