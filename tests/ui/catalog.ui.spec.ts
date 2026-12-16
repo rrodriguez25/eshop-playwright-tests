@@ -186,6 +186,81 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
     await expect(homePage.typeFilter(type.name)).toHaveAccessibleName(`${type.name} 0`);
     await expect(homePage.typeFilter(type.name)).toBeDisabled();
   });
+
+  test('Catalog - The All brands count is the number of products of the chosen type, whatever brand is chosen', claims('CAT-READ-FACETS-TOTALS', 'ui'), async ({ homePage, catalogApi }) => {
+    // The second seeded type: it shares products with both seeded brands, so neither filter option is disabled.
+    const { types: [, type], brands: [brand] } = await seededTypesAndBrands(catalogApi);
+    const [ofType, ofTypeAndBrand] = await Promise.all([
+      catalogApi.getItems({ type: [type.id], pageSize: 1 }),
+      catalogApi.getItems({ type: [type.id], brand: [brand.id], pageSize: 1 }),
+    ]);
+    // Precondition: other brands have products of the type too, so a count narrowed by the chosen brand would differ.
+    expect(Number(ofTypeAndBrand.count), `products of type ${type.name} and brand ${brand.name}`).toBeLessThan(Number(ofType.count));
+    await homePage.gotoWithQuery({ brand: brand.id });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.chooseType(type.name);
+
+    await expect(homePage.allBrandsLink).toHaveAccessibleName(`${HomePage.TEXTS.allOption} ${ofType.count}`);
+  });
+
+  test('Catalog - The All types count is the number of products of the chosen brands, whatever type is chosen', claims('CAT-READ-FACETS-TOTALS', 'ui'), async ({ homePage, catalogApi }) => {
+    // The second seeded type: it shares products with both seeded brands, so neither filter option is disabled.
+    const { types: [, type], brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
+    const [ofBrands, ofBrandsAndType] = await Promise.all([
+      catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageSize: 1 }),
+      catalogApi.getItems({ brand: [brand.id, otherBrand.id], type: [type.id], pageSize: 1 }),
+    ]);
+    // Precondition: the brands have products of other types too, so a count narrowed by the chosen type would differ.
+    expect(Number(ofBrandsAndType.count), `products of brands ${brand.name}, ${otherBrand.name} and type ${type.name}`).toBeLessThan(Number(ofBrands.count));
+    await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.chooseBrand(otherBrand.name);
+
+    await expect(homePage.allTypesLink).toHaveAccessibleName(`${HomePage.TEXTS.allOption} ${ofBrands.count}`);
+  });
+
+  test('Catalog - With no type chosen, the All brands count is the number of products in the catalog', claims('CAT-READ-FACETS-TOTALS', 'ui'), async ({ homePage }) => {
+    // The unfiltered count above the grid is the whole catalog. Other tests create and delete
+    // items, and the page reads the count and the filters with separate requests, so the page is
+    // opened again until no change falls between them.
+    await expect(async () => {
+      await homePage.goto();
+
+      await homePage.verifyPageIsOpen();
+      await expect(homePage.allBrandsLink).toHaveAccessibleName(`${HomePage.TEXTS.allOption} ${await homePage.productTotal()}`);
+    }).toPass({ timeout: 30_000 });
+  });
+
+  test('Catalog - With no brand chosen, the All types count is the number of products in the catalog', claims('CAT-READ-FACETS-TOTALS', 'ui'), async ({ homePage }) => {
+    // As above: the page is opened again until no item another test creates or deletes falls
+    // between its two requests.
+    await expect(async () => {
+      await homePage.goto();
+
+      await homePage.verifyPageIsOpen();
+      await expect(homePage.allTypesLink).toHaveAccessibleName(`${HomePage.TEXTS.allOption} ${await homePage.productTotal()}`);
+    }).toPass({ timeout: 30_000 });
+  });
+
+  test('Catalog - The brand filters list the brands in alphabetical order', claims('CAT-UI-FILTER-ORDER', 'ui'), async ({ homePage, catalogApi }) => {
+    const brands = (await catalogApi.getBrands()).map(brand => brand.brand);
+
+    await homePage.goto();
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.brandFilterLabels).toHaveText([HomePage.TEXTS.allOption, ...brands.sort(nameOrder)]);
+  });
+
+  test('Catalog - The type filters list the types in alphabetical order', claims('CAT-UI-FILTER-ORDER', 'ui'), async ({ homePage, catalogApi }) => {
+    const types = (await catalogApi.getTypes()).map(type => type.type);
+
+    await homePage.goto();
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.typeFilterLabels).toHaveText([HomePage.TEXTS.allOption, ...types.sort(nameOrder)]);
+  });
 });
 
 /**

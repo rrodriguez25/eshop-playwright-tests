@@ -317,6 +317,58 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
 
       expect(facets.typeCounts).toEqual([]);
     });
+
+    test('Catalog - Filter brand total is the number of items of the types asked for, whatever brands are asked for', claims('CAT-READ-FACETS-TOTALS', 'api'), async ({ catalogApi }) => {
+      const { types: [type], brands: [brand] } = await seededTypesAndBrands(catalogApi);
+      const [ofType, ofTypeAndBrand] = await Promise.all([
+        catalogApi.getItems({ type: [type.id], pageSize: 1 }),
+        catalogApi.getItems({ type: [type.id], brand: [brand.id], pageSize: 1 }),
+      ]);
+      // Precondition: other brands have items of the type too, so a total narrowed by the brand would differ.
+      expect(Number(ofTypeAndBrand.count), `items of type ${type.name} and brand ${brand.name}`).toBeLessThan(Number(ofType.count));
+
+      const facets = await catalogApi.getFacets({ type: [type.id], brand: [brand.id] });
+
+      expect(Number(facets.brandTotal), `items of type ${type.name}`).toBe(Number(ofType.count));
+    });
+
+    test('Catalog - Filter type total is the number of items of the brands asked for, whatever types are asked for', claims('CAT-READ-FACETS-TOTALS', 'api'), async ({ catalogApi }) => {
+      const { types: [type], brands } = await seededTypesAndBrands(catalogApi);
+      const brandIds = brands.map(brand => brand.id);
+      const [ofBrands, ofBrandsAndType] = await Promise.all([
+        catalogApi.getItems({ brand: brandIds, pageSize: 1 }),
+        catalogApi.getItems({ brand: brandIds, type: [type.id], pageSize: 1 }),
+      ]);
+      // Precondition: the brands have items of other types too, so a total narrowed by the type would differ.
+      expect(Number(ofBrandsAndType.count), `items of the brands and type ${type.name}`).toBeLessThan(Number(ofBrands.count));
+
+      const facets = await catalogApi.getFacets({ type: [type.id], brand: brandIds });
+
+      expect(Number(facets.typeTotal), `items of brands ${brands.map(brand => brand.name).join(', ')}`).toBe(Number(ofBrands.count));
+    });
+
+    test('Catalog - Filter brand total with no type asked for is the number of items in the catalog', claims('CAT-READ-FACETS-TOTALS', 'api'), async ({ catalogApi }) => {
+      const { brands: [brand] } = await seededTypesAndBrands(catalogApi);
+
+      // Other tests create and delete items meanwhile, so the two counts are read together and
+      // read again until no change falls between them.
+      await expect(async () => {
+        const [facets, catalog] = await Promise.all([catalogApi.getFacets({ brand: [brand.id] }), catalogApi.getItems({ pageSize: 1 })]);
+
+        expect(Number(facets.brandTotal), 'count of the whole catalog').toBe(Number(catalog.count));
+      }).toPass({ timeout: 15_000 });
+    });
+
+    test('Catalog - Filter type total with no brand asked for is the number of items in the catalog', claims('CAT-READ-FACETS-TOTALS', 'api'), async ({ catalogApi }) => {
+      const { types: [type] } = await seededTypesAndBrands(catalogApi);
+
+      // As above: the counts are read again until no item another test creates or deletes falls between them.
+      await expect(async () => {
+        const [facets, catalog] = await Promise.all([catalogApi.getFacets({ type: [type.id] }), catalogApi.getItems({ pageSize: 1 })]);
+
+        expect(Number(facets.typeTotal), 'count of the whole catalog').toBe(Number(catalog.count));
+      }).toPass({ timeout: 15_000 });
+    });
   });
 
   test.describe('GET /api/catalog/items/:id', () => {
@@ -394,6 +446,18 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
       expect(brands.length).toBeGreaterThan(0);
       expect(brands[0]).toMatchObject({ id: expect.any(Number), brand: expect.any(String) });
     });
+
+    test('Catalog - Type list is in alphabetical order', claims('CAT-UI-FILTER-ORDER', 'api'), async ({ catalogApi }) => {
+      const types = (await catalogApi.getTypes()).map(type => type.type);
+
+      expect(types).toEqual([...types].sort(alphabetical));
+    });
+
+    test('Catalog - Brand list is in alphabetical order', claims('CAT-UI-FILTER-ORDER', 'api'), async ({ catalogApi }) => {
+      const brands = (await catalogApi.getBrands()).map(brand => brand.brand);
+
+      expect(brands).toEqual([...brands].sort(alphabetical));
+    });
   });
 
   test.describe('POST, PUT and DELETE /api/catalog/items', () => {
@@ -468,6 +532,9 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
   });
 
 });
+
+/** Alphabetical order of names, ignoring case and accents. */
+const alphabetical = new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare;
 
 /** Ids and counts as numbers, in id order, so two lists of counts compare whatever their order. */
 function byId(counts: { id?: number | string; count: number | string }[]): { id: number; count: number }[] {

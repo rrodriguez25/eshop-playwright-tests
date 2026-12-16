@@ -68,6 +68,10 @@ export class HomePage extends BasePage {
   readonly selectedBrandFilters: Locator;
   /** The selected type options, or "All" when no type is selected. */
   readonly selectedTypeFilters: Locator;
+  /** Each brand option's label without its count, in the order listed: "All" first, then the brands. */
+  readonly brandFilterLabels: Locator;
+  /** Each type option's label without its count, in the order listed: "All" first, then the types. */
+  readonly typeFilterLabels: Locator;
 
   // Results
   /** "101 products", "1 product". Rendered only when there are results. */
@@ -125,6 +129,9 @@ export class HomePage extends BasePage {
     // Selection shows only as the "active" class; no attribute or role exposes it.
     this.selectedBrandFilters = this.brandFilterGroup.getByRole('link').and(page.locator('.active'));
     this.selectedTypeFilters = this.typeFilterGroup.getByRole('link').and(page.locator('.active'));
+    // An option's label and count are two plain spans in its link; only the count's class tells them apart.
+    this.brandFilterLabels = this.brandFilterGroup.getByRole('link').locator('span:not(.catalog-search-tag-count)');
+    this.typeFilterLabels = this.typeFilterGroup.getByRole('link').locator('span:not(.catalog-search-tag-count)');
 
     this.productCount = page.getByText(/^\d+ products?$/);
     this.sortCombobox = page.getByRole('combobox', { name: new RegExp(`^${HomePage.TEXTS.sortLabel} `) });
@@ -339,6 +346,16 @@ export class HomePage extends BasePage {
         async () => Math.min(...parsePrices(await this.productPrices.allTextContents())),
         { message: `the cheapest product on the page costs at least $${minimum}`, timeout: 5_000 },
       ).toBeGreaterThanOrEqual(minimum);
+    });
+  }
+
+  /** The number of matching products the catalog shows above the grid ("101 products" is 101). */
+  async productTotal(): Promise<number> {
+    return test.step('Read the number of matching products', async () => {
+      const text = await this.productCount.textContent();
+      const total = Number(text?.match(/^(\d+) products?$/)?.[1]);
+      if (!Number.isInteger(total)) throw new Error(`"${text}" is not a product count`);
+      return total;
     });
   }
 
