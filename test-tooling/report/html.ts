@@ -106,6 +106,7 @@ details>summary{cursor:pointer}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink-soft)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .series-toggle{cursor:pointer;user-select:none}
+.legend+h3{margin-top:22px}
 .series-toggle input{margin:0 6px 0 0;vertical-align:-2px}
 .series-toggle i{width:14px}
 .placeholder{color:var(--ink-soft);font-style:italic}

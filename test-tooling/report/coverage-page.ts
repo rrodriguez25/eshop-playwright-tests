@@ -2,7 +2,7 @@
  * The coverage page: how much of each module's scenario catalog the suite covers, measured by the
  * daily scheduled Regression on main. Rules: docs/reporting.md.
  */
-import { lineChart, seriesKey } from './charts';
+import { lineChart } from './charts';
 import { dailyPoints, lastDays, windowChange, WINDOWS, type Counts, type WindowDays } from './coverage-trend';
 import { percent, type CoverageFigures, type CoverageReport, type CoverageStatus, type ItemCoverage, type Ratio } from './coverage';
 import type { CoverageHistoryEntry } from './history';
@@ -72,29 +72,56 @@ function trend(daily: CoverageHistoryEntry[]): string {
 ${WINDOWS.map((days) => windowColumn(daily, days)).join('\n')}</div></section>`;
 }
 
-function panel(daily: CoverageHistoryEntry[], days: WindowDays): string {
+interface Line {
+  label: string;
+  key: string;
+  color: string;
+  value: (entry: CoverageHistoryEntry) => number | null;
+}
+
+/** The percent graph's lines. */
+const PERCENT_LINES: Line[] = [
+  { label: 'Screens', key: 'screens', color: chartColor.series[0] ?? chartColor.inkSoft, value: (x) => x.screens },
+  { label: 'Endpoints', key: 'endpoints', color: chartColor.series[1] ?? chartColor.inkSoft, value: (x) => x.endpoints },
+  { label: 'Scenarios', key: 'scenarios', color: chartColor.series[2] ?? chartColor.inkSoft, value: (x) => x.scenarios },
+];
+
+/**
+ * The count graph's lines: the scenarios the catalog owes and the UI and API tests in the suite.
+ * Scenarios keeps its colour from the percent graph; Tests is the ink colour, distinct in both themes.
+ */
+const COUNT_LINES: Line[] = [
+  { label: 'Scenarios', key: 'count-scenarios', color: chartColor.series[2] ?? chartColor.inkSoft, value: (x) => x.scenariosOwed ?? null },
+  { label: 'Tests', key: 'count-tests', color: chartColor.ink, value: (x) => x.tests ?? null },
+];
+
+function panel(daily: CoverageHistoryEntry[], days: WindowDays, lines: Line[], label: string, counts: boolean): string {
   const points = lastDays(daily, days);
-  const chart = lineChart([
-    { label: 'Screens', points: points.map((x) => x.screens) },
-    { label: 'Endpoints', points: points.map((x) => x.endpoints) },
-    { label: 'Scenarios', points: points.map((x) => x.scenarios) },
-  ], points.map(dayLabel), { label: `Coverage, last ${days} days`, toggled: true });
+  const chart = lineChart(lines.map((line) => ({ label: line.label, key: line.key, color: line.color, points: points.map(line.value) })),
+    points.map(dayLabel), { label: `${label}, last ${days} days`, toggled: true, counts });
   return `<div data-panel="${days}"${days === DEFAULT_RANGE ? '' : ' hidden'}>${chart}</div>`;
 }
 
 /** One checkbox per line, with its colour, showing or hiding that line in every range. */
-function seriesToggles(): string {
-  const toggles = ['Screens', 'Endpoints', 'Scenarios'].map((label, i) =>
-    `<label class="series-toggle"><input type="checkbox" data-toggle="${seriesKey(label)}" checked><i style="background:${chartColor.series[i] ?? chartColor.inkSoft}"></i>${label}</label>`);
-  return `<div class="legend" role="group" aria-label="Lines">${toggles.join('')}</div>`;
+function seriesToggles(lines: Line[], label: string): string {
+  const toggles = lines.map((line) =>
+    `<label class="series-toggle"><input type="checkbox" data-toggle="${line.key}" checked><i style="background:${line.color}"></i>${line.label}</label>`);
+  return `<div class="legend" role="group" aria-label="${label} lines">${toggles.join('')}</div>`;
 }
 
-/** The graph, one point per day, with a switch between the windows (30 days without script) and a checkbox per line. */
+/**
+ * Two graphs, one point per day: coverage percents, then the scenario and test counts. One switch
+ * sets both graphs' window (30 days without script); a checkbox per line shows or hides it.
+ */
 function overTime(daily: CoverageHistoryEntry[]): string {
   const buttons = WINDOWS.map((days) => `<button type="button" data-range="${days}" aria-pressed="${days === DEFAULT_RANGE}">${days} days</button>`).join('');
+  const graph = (lines: Line[], label: string, counts: boolean) =>
+    `${WINDOWS.map((days) => panel(daily, days, lines, label, counts)).join('\n')}\n${seriesToggles(lines, label)}`;
   return `<section class="card"><h2>Over time</h2><div class="filters" role="group" aria-label="Range">${buttons}</div>
-${WINDOWS.map((days) => panel(daily, days)).join('\n')}
-${seriesToggles()}</section>`;
+<h3>Coverage</h3>
+${graph(PERCENT_LINES, 'Coverage', false)}
+<h3>Scenarios and tests</h3>
+${graph(COUNT_LINES, 'Scenarios and tests', true)}</section>`;
 }
 
 const RANGE_SCRIPT = `

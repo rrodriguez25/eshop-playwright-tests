@@ -26,6 +26,25 @@ test('Charts - A toggled chart drops its end names and legend: the page names th
   assert.doesNotMatch(svg, /stroke-dasharray|text-anchor="start"/, 'no count line, no right-hand axis');
 });
 
+test('Charts - A count chart scales from 0 to the next ten above its largest value, labels counts, and takes each series\' key and colour', () => {
+  const svg = lineChart([
+    { label: 'Scenarios', key: 'count-scenarios', color: 'var(--s3)', points: [145, 160] },
+    { label: 'Tests', key: 'count-tests', color: 'var(--ink)', points: [null, 219] },
+  ], ['2026-12-08', '2026-12-15'], { counts: true, toggled: true });
+
+  for (const tick of ['0', '110', '220']) assert.match(svg, new RegExp(`text-anchor="end"[^>]*>${tick}</text>`), tick);
+  assert.doesNotMatch(svg, />\d+%<\/text>/, 'no percent axis');
+  assert.match(svg, /<g data-series="count-scenarios"><path[^>]*style="stroke:var\(--s3\)"/);
+  assert.match(svg, /<title>Tests 2026-12-15: 219<\/title>/);
+  assert.match(svg, /<title>Scenarios 2026-12-08: 145<\/title>/);
+});
+
+test('Charts - A count chart with no values still draws an axis to 10', () => {
+  const svg = lineChart([{ label: 'Tests', points: [null, null] }], ['a', 'b'], { counts: true });
+
+  assert.match(svg, /text-anchor="end"[^>]*>10<\/text>/);
+});
+
 test('Charts - A line chart takes its accessible name from the label option', () => {
   const svg = lineChart([{ label: 'Scenarios', points: [0.4, 0.46] }], ['2026-12-08', '2026-12-15'], { label: 'Coverage, last 7 days' });
 

@@ -70,6 +70,10 @@ ${bars}
 export interface ChartSeries {
   label: string;
   points: (number | null)[];
+  /** The `data-series` key; defaults to the label's. Set it when two charts on a page share a label. */
+  key?: string;
+  /** The line's colour; defaults to the series colour for its position. */
+  color?: string;
 }
 
 export interface LineChartOptions {
@@ -80,14 +84,19 @@ export interface LineChartOptions {
    * end names and legend: an end name would stay when its line is hidden.
    */
   toggled?: boolean;
+  /** The values are counts: the axis runs from 0 to the next ten at or above the largest, at least 10. */
+  counts?: boolean;
 }
 
 /** The `data-series` key of a series, which the page's checkboxes use to show or hide it. */
 export const seriesKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
+const countMax = (series: ChartSeries[]) =>
+  Math.max(10, Math.ceil(Math.max(0, ...series.flatMap((s) => s.points.map((v) => v ?? 0))) / 10) * 10);
+
 /**
- * Up to three series of fractions (0–1, null for a gap) over the same labels, named at their ends
- * unless toggled. Each series is a `<g data-series>`.
+ * Up to three series over the same labels, null for a gap: fractions (0–1) on a percent axis, or
+ * counts with `counts`. Named at their ends unless toggled. Each series is a `<g data-series>`.
  */
 export function lineChart(series: ChartSeries[], labels: string[], options: LineChartOptions = {}): string {
   const width = 640;
@@ -99,19 +108,21 @@ export function lineChart(series: ChartSeries[], labels: string[], options: Line
   const plotW = width - left - right;
   const plotH = height - top - bottom;
   const x = (i: number) => left + (labels.length <= 1 ? plotW / 2 : (plotW * i) / (labels.length - 1));
-  const y = (v: number) => top + plotH * (1 - v);
-  const grid = [0, 0.5, 1].map((v) => `<line x1="${left}" x2="${left + plotW}" y1="${y(v)}" y2="${y(v)}" style="stroke:${chartColor.line}"/>
-<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">${v * 100}%</text>`).join('');
+  const max = options.counts ? countMax(series) : 1;
+  const y = (v: number) => top + plotH * (1 - v / max);
+  const format = (v: number) => (options.counts ? String(v) : `${Math.round(v * 100)}%`);
+  const grid = [0, max / 2, max].map((v) => `<line x1="${left}" x2="${left + plotW}" y1="${y(v)}" y2="${y(v)}" style="stroke:${chartColor.line}"/>
+<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">${format(v)}</text>`).join('');
   const ends: { label: string; x: number; y: number }[] = [];
   const lines = series.slice(0, 3).map((s, index) => {
-    const color = chartColor.series[index] ?? chartColor.inkSoft;
+    const color = s.color ?? chartColor.series[index] ?? chartColor.inkSoft;
     const points = s.points.map((v, i) => (v === null ? null : { x: x(i), y: y(v), v, label: labels[i] ?? '' }));
     const path = points.reduce((d, p, i) => (p === null ? d : `${d}${i === 0 || points[i - 1] === null ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`), '');
     const dots = points.map((p) => (p === null ? '' : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" style="fill:${color};stroke:${chartColor.surface}" stroke-width="2">
-<title>${escapeHtml(s.label)} ${escapeHtml(p.label)}: ${Math.round(p.v * 100)}%</title></circle>`)).join('');
+<title>${escapeHtml(s.label)} ${escapeHtml(p.label)}: ${format(p.v)}</title></circle>`)).join('');
     const last = [...points].reverse().find((p) => p !== null);
     if (last) ends.push({ label: s.label, x: last.x + 8, y: last.y + 4 });
-    return `<g data-series="${seriesKey(s.label)}"><path d="${path}" fill="none" style="stroke:${color}" stroke-width="2"/>${dots}</g>`;
+    return `<g data-series="${s.key ?? seriesKey(s.label)}"><path d="${path}" fill="none" style="stroke:${color}" stroke-width="2"/>${dots}</g>`;
   }).join('');
   // End labels at least a line apart, top to bottom, so close series stay readable.
   const LABEL_GAP = 13;
@@ -122,6 +133,6 @@ export function lineChart(series: ChartSeries[], labels: string[], options: Line
   const names = options.toggled ? '' : ends.map((end) => `<text x="${end.x.toFixed(1)}" y="${end.y.toFixed(1)}" font-size="11" style="fill:${chartColor.ink}">${escapeHtml(end.label)}</text>`).join('');
   const axis = `<text x="${left}" y="${height - 6}" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(labels[0] ?? '')}</text>
 <text x="${left + plotW}" y="${height - 6}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(labels.at(-1) ?? '')}</text>`;
-  const legend = options.toggled ? '' : `<div class="legend">${series.slice(0, 3).map((s, i) => `<span><i style="background:${chartColor.series[i] ?? chartColor.inkSoft}"></i>${escapeHtml(s.label)}</span>`).join('')}</div>`;
+  const legend = options.toggled ? '' : `<div class="legend">${series.slice(0, 3).map((s, i) => `<span><i style="background:${s.color ?? chartColor.series[i] ?? chartColor.inkSoft}"></i>${escapeHtml(s.label)}</span>`).join('')}</div>`;
   return `<svg viewBox="0 0 ${width} ${height}" width="100%" style="max-width:760px" role="img" aria-label="${escapeHtml(options.label ?? 'Coverage over time')}">${grid}${lines}${names}${axis}</svg>${legend}`;
 }

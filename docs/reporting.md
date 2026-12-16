@@ -129,12 +129,18 @@ shard reported at all, nothing is published.
     and the note says which it was; the test count shows the suite growing even when a new test
     covers a scenario that already had one.
   - Measurements written before the counts were recorded show "—" for them.
-- **Over time:** one graph of the Screens, Endpoints and Scenarios percentages, with a 7, 30 or 90
-  day switch (30 without JavaScript). A checkbox per line shows or hides it in every range;
-  without JavaScript all lines show. The test count stays out of the graph: a count beside
-  percents needs a second scale, and where its line sits against theirs would mean nothing; the
-  Coverage Trend card gives it per window. A day counts once, with its last measurement, since a
-  manual "measure coverage" run can add a second one.
+- **Over time:** two graphs, one point per day, under one 7, 30 or 90 day switch (30 without
+  JavaScript):
+  - **Coverage:** the Screens, Endpoints and Scenarios percentages.
+  - **Scenarios and tests:** the counts of scenarios the catalog owes and of tests. Tests is every
+    `test()` call under `tests/ui` and `tests/api`, read from the code, so database tests and
+    preflight checks are left out and a test generated in a loop counts once.
+
+  Counts get a graph of their own. Why: on the percent graph they would need a second scale, and
+  where a count line sat against the percent lines would mean nothing. Scenarios with a test stay
+  out of the count graph, since the percent graph shows them. A checkbox per line shows or hides
+  it in every range; without JavaScript all lines show. A day counts once, with its last
+  measurement, since a manual "measure coverage" run can add a second one.
 - **Modules** and **By module** show the latest measurement only. Modules is ordered by scenario
   coverage, highest first, with modules that have no catalog last; By module keeps the module
   list's order.
