@@ -1,6 +1,6 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
 import type { PaginatedCatalogItems } from '../../api/catalog-api-service';
-import { HomePage, parsePrices, type SortOption } from '../../pages/home-page';
+import { HomePage, type SortOption } from '../../pages/home-page';
 import { itemCountsByBrand, itemCountsByType, seededTypesAndBrands, typeAndBrandWithNoProducts, typeAndBrandWithOneProduct, type NamedId } from '../../helpers/api/catalog';
 
 /**
@@ -449,7 +449,7 @@ test.describe('Catalog sort', { tag: '@catalog' }, () => {
     await expect(homePage.productLinks, 'the first page has loaded').toHaveCount(HomePage.PAGE_SIZE);
     await homePage.sortBy(priceAscending);
     // Sorted from low to high, the last product on the page is the dearest one shown.
-    const lastPrice = Math.max(...parsePrices(await homePage.productPrices.allTextContents()));
+    const lastPrice = await homePage.highestPrice();
 
     await homePage.nextPageLink.click();
 

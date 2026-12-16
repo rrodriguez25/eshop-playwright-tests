@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BasePage } from './base-page';
 import { ItemPage } from './item-page';
 
-export type SortOption =(typeof HomePage.TEXTS.sortOptions)[keyof typeof HomePage.TEXTS.sortOptions];
+export type SortOption = (typeof HomePage.TEXTS.sortOptions)[keyof typeof HomePage.TEXTS.sortOptions];
 
 /**
  * The catalog at `/`: brand and type filters, product grid, sort control, pagination and the
@@ -323,10 +323,17 @@ export class HomePage extends BasePage {
       ).toBeGreaterThanOrEqual(minimum);
     });
   }
+
+  /** The highest price among the products on the current page. */
+  async highestPrice(): Promise<number> {
+    return test.step('Read the highest price on the page', async () =>
+      Math.max(...parsePrices(await this.productPrices.allTextContents())),
+    );
+  }
 }
 
 /** The amounts of prices as the catalog shows them ("$1,299.99" is 1299.99). */
-export function parsePrices(texts: string[]): number[] {
+function parsePrices(texts: string[]): number[] {
   return texts.map(text => {
     const amount = Number(text.replace(/[$,\s]/g, ''));
     if (Number.isNaN(amount)) throw new Error(`"${text}" is not a price`);
