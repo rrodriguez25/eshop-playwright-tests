@@ -1,12 +1,9 @@
 import { claims, expect, test } from '../../fixtures/test';
-import { enterWrongPasswords, webAppAccountName } from '../../helpers/api/identity';
+import { CREDENTIALS_REFUSED, enterWrongPasswords, webAppAccountName } from '../../helpers/api/identity';
 import { uniqueName } from '../../helpers/setup/unique';
 
 /** Identity locks an account after this many wrong passwords in a row (ASP.NET Identity's default, eShop `src/Identity.API/Program.cs:14`). */
 const LOCKOUT_LIMIT = 5;
-
-/** What the `identity` fixture's login throws when Identity answers 'Invalid username or password'. */
-const CREDENTIALS_REFUSED = 'Identity rejected the username or password';
 
 test.describe('Identity login', { tag: '@identity' }, () => {
   // An unknown username never counts toward a real account's lockout, so this is safe to repeat.
@@ -14,7 +11,7 @@ test.describe('Identity login', { tag: '@identity' }, () => {
     const username = uniqueName('unknown-user');
 
     await expect(identity.logIn({ username, password: 'Not-the-password1$' }))
-      .rejects.toThrow(`Login as ${username} failed at submit credentials: Identity rejected the username or password`);
+      .rejects.toThrow(`Login as ${username} failed at submit credentials: ${CREDENTIALS_REFUSED}`);
   });
 
   // A user of its own: wrong passwords count toward Identity's lockout. The client throws this
@@ -24,7 +21,7 @@ test.describe('Identity login', { tag: '@identity' }, () => {
     const user = await testData.users.create();
 
     await expect(identity.logIn({ username: user.username, password: `${user.password}-wrong` }))
-      .rejects.toThrow(`Login as ${user.username} failed at submit credentials: Identity rejected the username or password`);
+      .rejects.toThrow(`Login as ${user.username} failed at submit credentials: ${CREDENTIALS_REFUSED}`);
   });
 
   test('Identity - Login with the right password signs the user in to the web app as them', claims('IDN-AUTH-LOGIN-SUCCESS', 'api'), async ({ identity, testData, playwright, baseURL }) => {

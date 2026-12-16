@@ -13,7 +13,7 @@ type LogsIn = { logIn(credentials: Credentials): Promise<unknown> };
  * or password': the one answer that means Identity counted the attempt as a failed sign-in
  * (eShop `src/Identity.API/Quickstart/Account/AccountController.cs:95,130-131`).
  */
-const CREDENTIALS_REFUSED = 'Identity rejected the username or password';
+export const CREDENTIALS_REFUSED = 'Identity rejected the username or password';
 
 /**
  * The signed-in user's name in the web app's account menu, which only renders for a logged-in
@@ -21,6 +21,9 @@ const CREDENTIALS_REFUSED = 'Identity rejected the username or password';
  * HTML, so the class name is the only hook.
  */
 const ACCOUNT_NAME = /<p\b[^>]*class="user-menu-name"[^>]*>([^<]*)<\/p>/i;
+
+/** The account menu's button, rendered beside the name only for a logged-in user (`UserMenu.razor:11`). */
+const ACCOUNT_BUTTON = /<button\b[^>]*aria-label="Account"/i;
 
 /**
  * Posts `count` logins with a wrong password for `user`, one after another, so that each one counts
@@ -46,7 +49,12 @@ export async function enterWrongPasswords(identity: LogsIn, user: Credentials, c
 /**
  * Opens the web app's home page over HTTP with `session` and returns the name its account menu
  * shows, or `undefined` when the page renders no account menu (no one is logged in). The name comes
- * from the web app's own login cookie, so it says whose session it is.
+ * from the web app's own login cookie, so it says whose session it is. Throws when the page has
+ * the account menu's button but no name where the regex expects it: the menu's markup changed.
+ *
+ * It lives in `helpers/api`, not `helpers/ui`, because it runs in the API project with no browser:
+ * one HTTP GET with a session the `identity` fixture made over HTTP. A browser test checks the same
+ * name with `HeaderBar.verifyLoggedInAs`, which finds it by role and text.
  */
 export async function webAppAccountName(request: APIRequest, baseURL: string | undefined, session: SessionState): Promise<string | undefined> {
   return test.step("Read the web app's account name for the session", async () => {
@@ -57,7 +65,12 @@ export async function webAppAccountName(request: APIRequest, baseURL: string | u
       if (!response.ok()) {
         throw new Error(`GET ${baseURL}/ -> ${response.status()}`);
       }
-      return ACCOUNT_NAME.exec(await response.text())?.[1]?.trim();
+      const html = await response.text();
+      const name = ACCOUNT_NAME.exec(html)?.[1]?.trim();
+      if (name === undefined && ACCOUNT_BUTTON.test(html)) {
+        throw new Error("webAppAccountName: the web app's home page shows the account menu, but its user name wasn't found in the HTML (UserMenu.razor's markup may have changed)");
+      }
+      return name;
     } finally {
       await context.dispose();
     }
