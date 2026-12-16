@@ -1,32 +1,33 @@
 {
-  "measuredAt": "2026-12-15T20:12:48.193Z",
-  "commit": "3970768",
+  "measuredAt": "2026-12-16T17:38:07.340Z",
+  "commit": "64b796b",
+  "tests": 288,
   "totals": {
     "screens": {
       "covered": 8,
       "total": 15
     },
     "endpoints": {
-      "covered": 22,
+      "covered": 24,
       "total": 44
     },
     "scenarios": {
-      "covered": 134,
+      "covered": 175,
       "total": 291
     },
     "ui": {
-      "covered": 71,
+      "covered": 101,
       "total": 139
     },
     "api": {
-      "covered": 63,
+      "covered": 74,
       "total": 152
     },
     "rows": {
-      "covered": 131,
+      "covered": 166,
       "total": 264
     },
-    "status": "low"
+    "status": "moderate"
   },
   "modules": [
     {
@@ -37,34 +38,114 @@
         "total": 2
       },
       "endpoints": {
-        "covered": 14,
+        "covered": 16,
         "total": 16
       },
       "scenarios": {
-        "covered": 37,
+        "covered": 78,
         "total": 87
       },
       "ui": {
-        "covered": 2,
+        "covered": 32,
         "total": 35
       },
       "api": {
-        "covered": 35,
+        "covered": 46,
         "total": 52
       },
       "rows": {
-        "covered": 37,
+        "covered": 72,
         "total": 81
       },
-      "status": "low",
+      "status": "high",
       "screenItems": [
         {
           "id": "webapp:/",
           "covered": true,
           "rows": [
-            "CAT-UI-HOME-OPENS"
+            "CAT-UI-HOME-OPENS",
+            "CAT-READ-FILTER-BRAND-ANY",
+            "CAT-READ-FILTER-BRAND-AND-TYPE",
+            "CAT-READ-FACETS-BRAND-COUNTS",
+            "CAT-READ-FACETS-TYPE-COUNTS",
+            "CAT-READ-FACETS-TOTALS",
+            "CAT-UI-CATALOG-CARD",
+            "CAT-UI-CATALOG-PAGE-SIZE",
+            "CAT-UI-CATALOG-COUNT-ONE",
+            "CAT-UI-CATALOG-PAGING",
+            "CAT-UI-CATALOG-PAGING-ENDS",
+            "CAT-UI-CATALOG-PAGING-NUMBERS",
+            "CAT-UI-CATALOG-ONE-PAGE",
+            "CAT-UI-CATALOG-EMPTY",
+            "CAT-UI-FILTER-TYPE",
+            "CAT-UI-FILTER-FIRST-PAGE",
+            "CAT-UI-FILTER-TOGGLE",
+            "CAT-UI-FILTER-ALL",
+            "CAT-UI-FILTER-CLEAR-ALL",
+            "CAT-UI-FILTER-BADGE",
+            "CAT-UI-FILTER-EMPTY-OPTION",
+            "CAT-UI-FILTER-ORDER",
+            "CAT-UI-SORT",
+            "CAT-UI-SORT-KEPT",
+            "CAT-ROUTE-SHOP-ALL"
           ],
           "tests": [
+            "tests/api/catalog.api.spec.ts:64 Catalog API › GET /api/catalog/items › Catalog - Item list filtered by two brands lists the items of either brand",
+            "tests/api/catalog.api.spec.ts:77 Catalog API › GET /api/catalog/items › Catalog - Item list filtered by type and brand lists only items of both",
+            "tests/api/catalog.api.spec.ts:291 Catalog API › GET /api/catalog/items/facets › Catalog - Filter counts give each brand its number of items within the types asked for",
+            "tests/api/catalog.api.spec.ts:301 Catalog API › GET /api/catalog/items/facets › Catalog - Filter counts give each type its number of items within the brands asked for",
+            "tests/api/catalog.api.spec.ts:321 Catalog API › GET /api/catalog/items/facets › Catalog - Filter brand total is the number of items of the types asked for, whatever brands are asked for",
+            "tests/api/catalog.api.spec.ts:335 Catalog API › GET /api/catalog/items/facets › Catalog - Filter type total is the number of items of the brands asked for, whatever types are asked for",
+            "tests/api/catalog.api.spec.ts:350 Catalog API › GET /api/catalog/items/facets › Catalog - Filter brand total with no type asked for is the number of items in the catalog",
+            "tests/api/catalog.api.spec.ts:362 Catalog API › GET /api/catalog/items/facets › Catalog - Filter type total with no brand asked for is the number of items in the catalog",
+            "tests/api/catalog.api.spec.ts:452 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Type list is in alphabetical order",
+            "tests/api/catalog.api.spec.ts:458 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Brand list is in alphabetical order",
+            "tests/ui/catalog.ui.spec.ts:11 Catalog filters › Catalog - Choosing a second brand lists the products of either brand",
+            "tests/ui/catalog.ui.spec.ts:27 Catalog filters › Catalog - Choosing a brand with a type selected lists only products of both",
+            "tests/ui/catalog.ui.spec.ts:41 Catalog filters › Catalog - Each brand filter counts the products of that brand within the chosen type",
+            "tests/ui/catalog.ui.spec.ts:52 Catalog filters › Catalog - Each type filter counts the products of that type within the chosen brands",
+            "tests/ui/catalog.ui.spec.ts:63 Catalog filters › Catalog - Choosing a type lists only products of that type",
+            "tests/ui/catalog.ui.spec.ts:78 Catalog filters › Catalog - Choosing a selected brand removes it from the selection",
+            "tests/ui/catalog.ui.spec.ts:90 Catalog filters › Catalog - Choosing All brands clears the brands and keeps the selected type",
+            "tests/ui/catalog.ui.spec.ts:102 Catalog filters › Catalog - Clear all filters in the filters panel clears every selected filter",
+            "tests/ui/catalog.ui.spec.ts:114 Catalog filters › Catalog - The filters offer no Clear all filters while none is selected",
+            "tests/ui/catalog.ui.spec.ts:123 Catalog filters › Catalog - The Filters heading counts the selected brands and types",
+            "tests/ui/catalog.ui.spec.ts:132 Catalog filters › Catalog - The Filters heading shows no number while no filter is selected",
+            "tests/ui/catalog.ui.spec.ts:141 Catalog filters › Catalog - Choosing a filter from a later page goes back to the first page",
+            "tests/ui/catalog.ui.spec.ts:157 Catalog filters › Catalog - A brand with no products of the chosen type is unavailable",
+            "tests/ui/catalog.ui.spec.ts:168 Catalog filters › Catalog - A selected brand with no products of the chosen type stays available",
+            "tests/ui/catalog.ui.spec.ts:179 Catalog filters › Catalog - A type with no products of the chosen brand is unavailable",
+            "tests/ui/catalog.ui.spec.ts:190 Catalog filters › Catalog - The All brands count is the number of products of the chosen type, whatever brand is chosen",
+            "tests/ui/catalog.ui.spec.ts:207 Catalog filters › Catalog - The All types count is the number of products of the chosen brands, whatever type is chosen",
+            "tests/ui/catalog.ui.spec.ts:224 Catalog filters › Catalog - With no type chosen, the All brands count is the number of products in the catalog",
+            "tests/ui/catalog.ui.spec.ts:236 Catalog filters › Catalog - With no brand chosen, the All types count is the number of products in the catalog",
+            "tests/ui/catalog.ui.spec.ts:247 Catalog filters › Catalog - The brand filters list the brands in alphabetical order",
+            "tests/ui/catalog.ui.spec.ts:256 Catalog filters › Catalog - The type filters list the types in alphabetical order",
+            "tests/ui/catalog.ui.spec.ts:272 Catalog list › Catalog - A page lists 9 products under the number of matching products",
+            "tests/ui/catalog.ui.spec.ts:285 Catalog list › Catalog - The count reads 1 product when one product matches",
+            "tests/ui/catalog.ui.spec.ts:295 Catalog list › Catalog - A product card shows the product picture",
+            "tests/ui/catalog.ui.spec.ts:304 Catalog list › Catalog - A product card shows the product brand",
+            "tests/ui/catalog.ui.spec.ts:313 Catalog list › Catalog - A product card shows the product name",
+            "tests/ui/catalog.ui.spec.ts:322 Catalog list › Catalog - A product card shows the product price",
+            "tests/ui/catalog.ui.spec.ts:331 Catalog list › Catalog - Choosing a product card opens that product page",
+            "tests/ui/catalog.ui.spec.ts:342 Catalog list › Catalog - Next opens the next page and keeps the selected filters",
+            "tests/ui/catalog.ui.spec.ts:357 Catalog list › Catalog - Prev opens the previous page and keeps the selected filters",
+            "tests/ui/catalog.ui.spec.ts:372 Catalog list › Catalog - A page number opens that page and keeps the selected filters",
+            "tests/ui/catalog.ui.spec.ts:390 Catalog list › Catalog - Prev is disabled on the first page",
+            "tests/ui/catalog.ui.spec.ts:401 Catalog list › Catalog - Next is disabled on the last page",
+            "tests/ui/catalog.ui.spec.ts:414 Catalog list › Catalog - Page numbers show the first, last and neighbouring pages with gaps between",
+            "tests/ui/catalog.ui.spec.ts:430 Catalog list › Catalog - A result that fits on one page shows no page navigation",
+            "tests/ui/catalog.ui.spec.ts:444 Catalog list › Catalog - With no matching product the catalog says so and offers Clear all filters",
+            "tests/ui/catalog.ui.spec.ts:455 Catalog list › Catalog - Clear all filters on the empty catalog shows the whole catalog",
+            "tests/ui/catalog.ui.spec.ts:477 Catalog sort › Catalog - Sorting by Name: Z to A lists the products in reverse name order",
+            "tests/ui/catalog.ui.spec.ts:488 Catalog sort › Catalog - Sorting by Name: A to Z lists the products in name order",
+            "tests/ui/catalog.ui.spec.ts:501 Catalog sort › Catalog - Sorting by Price: Low to High lists the cheapest product first",
+            "tests/ui/catalog.ui.spec.ts:512 Catalog sort › Catalog - Sorting by Price: High to Low lists the dearest product first",
+            "tests/ui/catalog.ui.spec.ts:523 Catalog sort › Catalog - Sorting by price lists products of equal price in name order",
+            "tests/ui/catalog.ui.spec.ts:539 Catalog sort › Catalog - The chosen sort order stays selected and applied on the next catalog page",
+            "tests/ui/catalog.ui.spec.ts:553 Catalog sort › Catalog - The chosen sort order is still selected and applied when the catalog is opened again",
+            "tests/ui/catalog.ui.spec.ts:591 Catalog navigation › Catalog - The header Shop all link opens the catalog",
+            "tests/ui/catalog.ui.spec.ts:602 Catalog navigation › Catalog - The header logo opens the catalog",
             "tests/ui/smoke.ui.spec.ts:4 Home page › Catalog - Home page loads"
           ]
         },
@@ -75,12 +156,28 @@
             "BSK-WRITE-ADD",
             "BSK-WRITE-IN-BAG-NOTICE",
             "BSK-AUTHZ-ADD-LOGGED-OUT",
-            "CAT-UI-ITEM-OPENS"
+            "CAT-UI-ITEM-OPENS",
+            "CAT-UI-ITEM-PRICE-CHANGED",
+            "CAT-UI-ITEM-DETAILS",
+            "CAT-UI-ITEM-PRICE-FORMAT",
+            "CAT-ROUTE-ITEM-BACK-FILTERED",
+            "CAT-ROUTE-ITEM-BACK-DIRECT",
+            "CAT-UI-ITEM-ZOOM"
           ],
           "tests": [
             "tests/ui/basket.ui.spec.ts:17 Shopping bag › Basket - Adding a product puts it in the bag with quantity 1",
             "tests/ui/basket.ui.spec.ts:31 Shopping bag › Basket - Item page shows how many of the product are in the bag",
             "tests/ui/basket.ui.spec.ts:340 Shopping bag, logged out › Basket - Logged-out visitor gets Log in to purchase, which opens the login page",
+            "tests/ui/item.ui.spec.ts:9 Item page › Catalog - Item page shows the item name as its heading",
+            "tests/ui/item.ui.spec.ts:18 Item page › Catalog - Item page shows the item brand",
+            "tests/ui/item.ui.spec.ts:30 Item page › Catalog - Item page shows the item description",
+            "tests/ui/item.ui.spec.ts:39 Item page › Catalog - Item page shows the item price",
+            "tests/ui/item.ui.spec.ts:48 Item page › Catalog - Item page shows a price of 1,000 or more with thousands separators",
+            "tests/ui/item.ui.spec.ts:57 Item page › Catalog - Item page shows the new price after the price changes",
+            "tests/ui/item.ui.spec.ts:71 Item page › Catalog - Choosing the item picture opens an enlarged view of it",
+            "tests/ui/item.ui.spec.ts:83 Item page › Catalog - Close image closes the enlarged item picture",
+            "tests/ui/item.ui.spec.ts:106 Item page › Catalog - Back to catalog returns to the filtered catalog page the item was opened from",
+            "tests/ui/item.ui.spec.ts:124 Item page › Catalog - Back to catalog on an item page opened directly goes to the unfiltered catalog",
             "tests/ui/smoke.ui.spec.ts:13 Item page › Catalog - Item page loads for an existing item"
           ]
         }
@@ -96,29 +193,39 @@
           "tests": [
             "tests/api/catalog-contract.api.spec.ts:40 Catalog API contract › success responses › Catalog - POST, PUT and DELETE /items responses match the contract",
             "tests/api/catalog-contract.api.spec.ts:85 Catalog API contract › error responses › Catalog - DELETE /items/{id} for a missing item returns the documented 404",
-            "tests/api/catalog.api.spec.ts:330 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Deleting an item removes it"
+            "tests/api/catalog.api.spec.ts:521 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Deleting an item removes it"
           ]
         },
         {
           "id": "GET /api/catalog/catalogbrands",
           "covered": true,
           "rows": [
-            "CAT-READ-BRANDS"
+            "CAT-READ-BRANDS",
+            "CAT-UI-FILTER-ORDER"
           ],
           "tests": [
             "tests/api/catalog-contract.api.spec.ts:36 Catalog API contract › success responses › Catalog - GET /catalogbrands response matches the contract",
-            "tests/api/catalog.api.spec.ts:267 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Brand list is not empty"
+            "tests/api/catalog.api.spec.ts:446 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Brand list is not empty",
+            "tests/api/catalog.api.spec.ts:452 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Type list is in alphabetical order",
+            "tests/api/catalog.api.spec.ts:458 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Brand list is in alphabetical order",
+            "tests/ui/catalog.ui.spec.ts:247 Catalog filters › Catalog - The brand filters list the brands in alphabetical order",
+            "tests/ui/catalog.ui.spec.ts:256 Catalog filters › Catalog - The type filters list the types in alphabetical order"
           ]
         },
         {
           "id": "GET /api/catalog/catalogtypes",
           "covered": true,
           "rows": [
-            "CAT-READ-TYPES"
+            "CAT-READ-TYPES",
+            "CAT-UI-FILTER-ORDER"
           ],
           "tests": [
             "tests/api/catalog-contract.api.spec.ts:32 Catalog API contract › success responses › Catalog - GET /catalogtypes response matches the contract",
-            "tests/api/catalog.api.spec.ts:261 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Type list is not empty"
+            "tests/api/catalog.api.spec.ts:440 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Type list is not empty",
+            "tests/api/catalog.api.spec.ts:452 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Type list is in alphabetical order",
+            "tests/api/catalog.api.spec.ts:458 Catalog API › GET /api/catalog/catalogtypes and /catalogbrands › Catalog - Brand list is in alphabetical order",
+            "tests/ui/catalog.ui.spec.ts:247 Catalog filters › Catalog - The brand filters list the brands in alphabetical order",
+            "tests/ui/catalog.ui.spec.ts:256 Catalog filters › Catalog - The type filters list the types in alphabetical order"
           ]
         },
         {
@@ -130,22 +237,28 @@
             "CAT-READ-PAGE-SIZE",
             "CAT-READ-FILTER-TYPE",
             "CAT-READ-FILTER-COMBINED",
+            "CAT-READ-FILTER-BRAND-ANY",
+            "CAT-READ-FILTER-BRAND-AND-TYPE",
             "CAT-READ-LIST-NAME-ORDER",
             "CAT-READ-LIST-PAST-LAST-PAGE",
             "CAT-READ-LIST-V1-NO-FILTERS",
             "CAT-VAL-API-VERSION-REQUIRED"
           ],
           "tests": [
-            "tests/api/catalog.api.spec.ts:16 Catalog API › GET /api/catalog/items › Catalog - Item list is paginated with the documented shape",
-            "tests/api/catalog.api.spec.ts:24 Catalog API › GET /api/catalog/items › Catalog - Item list filters by name prefix",
-            "tests/api/catalog.api.spec.ts:30 Catalog API › GET /api/catalog/items › Catalog - Item list returns at most pageSize items",
-            "tests/api/catalog.api.spec.ts:35 Catalog API › GET /api/catalog/items › Catalog - Item list filters by type",
-            "tests/api/catalog.api.spec.ts:43 Catalog API › GET /api/catalog/items › Catalog - Item list accepts name, type and brand filters together",
-            "tests/api/catalog.api.spec.ts:54 Catalog API › GET /api/catalog/items › Catalog - Item list pages through items in name order without repeating one",
-            "tests/api/catalog.api.spec.ts:64 Catalog API › GET /api/catalog/items › Catalog - Item list page past the last one is empty and still gives the total count",
-            "tests/api/catalog.api.spec.ts:78 Catalog API › GET /api/catalog/items (v1) › Catalog - Item list (version 1.0) ignores a ${filter} filter and lists the whole catalog",
-            "tests/api/catalog.api.spec.ts:101 Catalog API › API versions › Catalog - Item list naming no API version returns 400",
-            "tests/api/catalog.api.spec.ts:107 Catalog API › API versions › Catalog - Item list asked for API version 3.0, which the API lacks, returns 400"
+            "tests/api/catalog.api.spec.ts:26 Catalog API › GET /api/catalog/items › Catalog - Item list is paginated with the documented shape",
+            "tests/api/catalog.api.spec.ts:34 Catalog API › GET /api/catalog/items › Catalog - Item list filters by name prefix",
+            "tests/api/catalog.api.spec.ts:40 Catalog API › GET /api/catalog/items › Catalog - Item list returns at most pageSize items",
+            "tests/api/catalog.api.spec.ts:45 Catalog API › GET /api/catalog/items › Catalog - Item list filters by type",
+            "tests/api/catalog.api.spec.ts:53 Catalog API › GET /api/catalog/items › Catalog - Item list accepts name, type and brand filters together",
+            "tests/api/catalog.api.spec.ts:64 Catalog API › GET /api/catalog/items › Catalog - Item list filtered by two brands lists the items of either brand",
+            "tests/api/catalog.api.spec.ts:77 Catalog API › GET /api/catalog/items › Catalog - Item list filtered by type and brand lists only items of both",
+            "tests/api/catalog.api.spec.ts:91 Catalog API › GET /api/catalog/items › Catalog - Item list pages through items in name order without repeating one",
+            "tests/api/catalog.api.spec.ts:101 Catalog API › GET /api/catalog/items › Catalog - Item list page past the last one is empty and still gives the total count",
+            "tests/api/catalog.api.spec.ts:115 Catalog API › GET /api/catalog/items (v1) › Catalog - Item list (version 1.0) ignores a ${filter} filter and lists the whole catalog",
+            "tests/api/catalog.api.spec.ts:138 Catalog API › API versions › Catalog - Item list naming no API version returns 400",
+            "tests/api/catalog.api.spec.ts:144 Catalog API › API versions › Catalog - Item list asked for API version 3.0, which the API lacks, returns 400",
+            "tests/ui/catalog.ui.spec.ts:11 Catalog filters › Catalog - Choosing a second brand lists the products of either brand",
+            "tests/ui/catalog.ui.spec.ts:27 Catalog filters › Catalog - Choosing a brand with a type selected lists only products of both"
           ]
         },
         {
@@ -156,8 +269,8 @@
             "CAT-READ-BY-IDS-EMPTY"
           ],
           "tests": [
-            "tests/api/catalog.api.spec.ts:143 Catalog API › GET /api/catalog/items/by › Catalog - Items by ids returns the requested items",
-            "tests/api/catalog.api.spec.ts:149 Catalog API › GET /api/catalog/items/by › Catalog - Items by ids with no ids returns an empty list"
+            "tests/api/catalog.api.spec.ts:180 Catalog API › GET /api/catalog/items/by › Catalog - Items by ids returns the requested items",
+            "tests/api/catalog.api.spec.ts:186 Catalog API › GET /api/catalog/items/by › Catalog - Items by ids with no ids returns an empty list"
           ]
         },
         {
@@ -169,16 +282,35 @@
             "CAT-READ-BY-NAME-NONE"
           ],
           "tests": [
-            "tests/api/catalog.api.spec.ts:114 Catalog API › API versions › Catalog - Version 1.0 ${endpoint} asked for version 2.0 returns 400",
-            "tests/api/catalog.api.spec.ts:156 Catalog API › GET /api/catalog/items/by/:name (v1) › Catalog - Lookup by name returns a page of the items whose names start with it",
-            "tests/api/catalog.api.spec.ts:170 Catalog API › GET /api/catalog/items/by/:name (v1) › Catalog - Lookup by a name no item starts with returns an empty page"
+            "tests/api/catalog.api.spec.ts:151 Catalog API › API versions › Catalog - Version 1.0 ${endpoint} asked for version 2.0 returns 400",
+            "tests/api/catalog.api.spec.ts:193 Catalog API › GET /api/catalog/items/by/:name (v1) › Catalog - Lookup by name returns a page of the items whose names start with it",
+            "tests/api/catalog.api.spec.ts:207 Catalog API › GET /api/catalog/items/by/:name (v1) › Catalog - Lookup by a name no item starts with returns an empty page"
           ]
         },
         {
           "id": "GET /api/catalog/items/facets",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "CAT-READ-FACETS-BRAND-COUNTS",
+            "CAT-READ-FACETS-TYPE-COUNTS",
+            "CAT-READ-FACETS-TOTALS",
+            "CAT-READ-FACETS-UNKNOWN-BRAND"
+          ],
+          "tests": [
+            "tests/api/catalog.api.spec.ts:291 Catalog API › GET /api/catalog/items/facets › Catalog - Filter counts give each brand its number of items within the types asked for",
+            "tests/api/catalog.api.spec.ts:301 Catalog API › GET /api/catalog/items/facets › Catalog - Filter counts give each type its number of items within the brands asked for",
+            "tests/api/catalog.api.spec.ts:312 Catalog API › GET /api/catalog/items/facets › Catalog - Filter counts within a brand no item has give no type counts",
+            "tests/api/catalog.api.spec.ts:321 Catalog API › GET /api/catalog/items/facets › Catalog - Filter brand total is the number of items of the types asked for, whatever brands are asked for",
+            "tests/api/catalog.api.spec.ts:335 Catalog API › GET /api/catalog/items/facets › Catalog - Filter type total is the number of items of the brands asked for, whatever types are asked for",
+            "tests/api/catalog.api.spec.ts:350 Catalog API › GET /api/catalog/items/facets › Catalog - Filter brand total with no type asked for is the number of items in the catalog",
+            "tests/api/catalog.api.spec.ts:362 Catalog API › GET /api/catalog/items/facets › Catalog - Filter type total with no brand asked for is the number of items in the catalog",
+            "tests/ui/catalog.ui.spec.ts:41 Catalog filters › Catalog - Each brand filter counts the products of that brand within the chosen type",
+            "tests/ui/catalog.ui.spec.ts:52 Catalog filters › Catalog - Each type filter counts the products of that type within the chosen brands",
+            "tests/ui/catalog.ui.spec.ts:190 Catalog filters › Catalog - The All brands count is the number of products of the chosen type, whatever brand is chosen",
+            "tests/ui/catalog.ui.spec.ts:207 Catalog filters › Catalog - The All types count is the number of products of the chosen brands, whatever type is chosen",
+            "tests/ui/catalog.ui.spec.ts:224 Catalog filters › Catalog - With no type chosen, the All brands count is the number of products in the catalog",
+            "tests/ui/catalog.ui.spec.ts:236 Catalog filters › Catalog - With no brand chosen, the All types count is the number of products in the catalog"
+          ]
         },
         {
           "id": "GET /api/catalog/items/type/all/brand/{brandId}",
@@ -189,9 +321,9 @@
             "CAT-READ-BY-BRAND-NONE-GIVEN"
           ],
           "tests": [
-            "tests/api/catalog.api.spec.ts:114 Catalog API › API versions › Catalog - Version 1.0 ${endpoint} asked for version 2.0 returns 400",
-            "tests/api/catalog.api.spec.ts:227 Catalog API › GET /api/catalog/items/type/all/brand/:brandId (v1) › Catalog - List by brand returns only that brand's items, of every type",
-            "tests/api/catalog.api.spec.ts:240 Catalog API › GET /api/catalog/items/type/all/brand/:brandId (v1) › Catalog - List by brand with no brand returns the whole catalog"
+            "tests/api/catalog.api.spec.ts:151 Catalog API › API versions › Catalog - Version 1.0 ${endpoint} asked for version 2.0 returns 400",
+            "tests/api/catalog.api.spec.ts:264 Catalog API › GET /api/catalog/items/type/all/brand/:brandId (v1) › Catalog - List by brand returns only that brand's items, of every type",
+            "tests/api/catalog.api.spec.ts:277 Catalog API › GET /api/catalog/items/type/all/brand/:brandId (v1) › Catalog - List by brand with no brand returns the whole catalog"
           ]
         },
         {
@@ -205,11 +337,11 @@
             "CAT-VAL-BY-TYPE-NOT-NUMBER"
           ],
           "tests": [
-            "tests/api/catalog.api.spec.ts:114 Catalog API › API versions › Catalog - Version 1.0 ${endpoint} asked for version 2.0 returns 400",
-            "tests/api/catalog.api.spec.ts:179 Catalog API › GET /api/catalog/items/type/:typeId/brand/:brandId (v1) › Catalog - List by type and brand returns only items of that type and brand",
-            "tests/api/catalog.api.spec.ts:195 Catalog API › GET /api/catalog/items/type/:typeId/brand/:brandId (v1) › Catalog - List by type with no brand returns that type of every brand",
-            "tests/api/catalog.api.spec.ts:206 Catalog API › GET /api/catalog/items/type/:typeId/brand/:brandId (v1) › Catalog - List by a type no item has returns an empty page",
-            "tests/api/catalog.api.spec.ts:217 Catalog API › GET /api/catalog/items/type/:typeId/brand/:brandId (v1) › Catalog - List by a type that is not a number returns 400"
+            "tests/api/catalog.api.spec.ts:151 Catalog API › API versions › Catalog - Version 1.0 ${endpoint} asked for version 2.0 returns 400",
+            "tests/api/catalog.api.spec.ts:216 Catalog API › GET /api/catalog/items/type/:typeId/brand/:brandId (v1) › Catalog - List by type and brand returns only items of that type and brand",
+            "tests/api/catalog.api.spec.ts:232 Catalog API › GET /api/catalog/items/type/:typeId/brand/:brandId (v1) › Catalog - List by type with no brand returns that type of every brand",
+            "tests/api/catalog.api.spec.ts:243 Catalog API › GET /api/catalog/items/type/:typeId/brand/:brandId (v1) › Catalog - List by a type no item has returns an empty page",
+            "tests/api/catalog.api.spec.ts:254 Catalog API › GET /api/catalog/items/type/:typeId/brand/:brandId (v1) › Catalog - List by a type that is not a number returns 400"
           ]
         },
         {
@@ -221,7 +353,7 @@
           ],
           "tests": [
             "tests/api/catalog-contract.api.spec.ts:62 Catalog API contract › error responses › Catalog - GET /items/withsemanticrelevance (v2) with no search text returns the documented 400",
-            "tests/api/catalog.api.spec.ts:124 Catalog API › GET /api/catalog/items/withsemanticrelevance › Catalog - Relevance search with no AI (version ${version}) returns a page of the items whose names start with the text"
+            "tests/api/catalog.api.spec.ts:161 Catalog API › GET /api/catalog/items/withsemanticrelevance › Catalog - Relevance search with no AI (version ${version}) returns a page of the items whose names start with the text"
           ]
         },
         {
@@ -232,8 +364,8 @@
             "CAT-READ-SEMANTIC-NO-AI"
           ],
           "tests": [
-            "tests/api/catalog.api.spec.ts:114 Catalog API › API versions › Catalog - Version 1.0 ${endpoint} asked for version 2.0 returns 400",
-            "tests/api/catalog.api.spec.ts:124 Catalog API › GET /api/catalog/items/withsemanticrelevance › Catalog - Relevance search with no AI (version ${version}) returns a page of the items whose names start with the text"
+            "tests/api/catalog.api.spec.ts:151 Catalog API › API versions › Catalog - Version 1.0 ${endpoint} asked for version 2.0 returns 400",
+            "tests/api/catalog.api.spec.ts:161 Catalog API › GET /api/catalog/items/withsemanticrelevance › Catalog - Relevance search with no AI (version ${version}) returns a page of the items whose names start with the text"
           ]
         },
         {
@@ -249,15 +381,26 @@
             "tests/api/catalog-contract.api.spec.ts:20 Catalog API contract › success responses › Catalog - GET /items/{id} response matches the contract",
             "tests/api/catalog-contract.api.spec.ts:77 Catalog API contract › error responses › Catalog - GET /items/{id} with an invalid id returns the documented 400",
             "tests/api/catalog-contract.api.spec.ts:81 Catalog API contract › error responses › Catalog - GET /items/{id} for a missing item returns the documented 404",
-            "tests/api/catalog.api.spec.ts:252 Catalog API › GET /api/catalog/items/:id › Catalog - Item by id returns that item",
+            "tests/api/catalog.api.spec.ts:375 Catalog API › GET /api/catalog/items/:id › Catalog - Item by id returns that item",
             "tests/api/ordering.api.spec.ts:387 Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product's available stock by the units ordered"
           ]
         },
         {
           "id": "GET /api/catalog/items/{id}/pic",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "CAT-READ-PICTURE",
+            "CAT-VAL-PICTURE-NONE",
+            "CAT-VAL-PICTURE-MISSING-ITEM",
+            "CAT-VAL-PICTURE-OUTSIDE-FOLDER"
+          ],
+          "tests": [
+            "tests/api/catalog.api.spec.ts:384 Catalog API › GET /api/catalog/items/:id/pic › Catalog - Item picture is returned as an image of its file's type",
+            "tests/api/catalog.api.spec.ts:405 Catalog API › GET /api/catalog/items/:id/pic › Catalog - Picture of an item with no picture name returns 404",
+            "tests/api/catalog.api.spec.ts:413 Catalog API › GET /api/catalog/items/:id/pic › Catalog - Picture of an item whose picture file doesn't exist returns 404",
+            "tests/api/catalog.api.spec.ts:421 Catalog API › GET /api/catalog/items/:id/pic › Catalog - Picture of an item that doesn't exist returns 404",
+            "tests/api/catalog.api.spec.ts:427 Catalog API › GET /api/catalog/items/:id/pic › Catalog - Picture of an item whose picture name points outside the pictures folder returns 404 and no file"
+          ]
         },
         {
           "id": "POST /api/catalog/items",
@@ -266,8 +409,8 @@
             "CAT-WRITE-CREATE"
           ],
           "tests": [
-            "tests/api/catalog.api.spec.ts:275 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Creating an item returns a positive integer id",
-            "tests/api/catalog.api.spec.ts:281 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Created item can be fetched by id"
+            "tests/api/catalog.api.spec.ts:466 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Creating an item returns a positive integer id",
+            "tests/api/catalog.api.spec.ts:472 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Created item can be fetched by id"
           ]
         },
         {
@@ -281,8 +424,8 @@
           "tests": [
             "tests/api/catalog-contract.api.spec.ts:96 Catalog API contract › error responses › Catalog - PUT /items (v1) for an item that doesn't exist returns the documented 404 and creates nothing",
             "tests/api/catalog-contract.api.spec.ts:105 Catalog API contract › error responses › Catalog - PUT /items/{id} (v2) for an item that doesn't exist returns the documented 404 and creates nothing",
-            "tests/api/catalog.api.spec.ts:290 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item changes the given field",
-            "tests/api/catalog.api.spec.ts:309 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item's stock without its price (version ${version}) saves the new stock"
+            "tests/api/catalog.api.spec.ts:481 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item changes the given field",
+            "tests/api/catalog.api.spec.ts:500 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item's stock without its price (version ${version}) saves the new stock"
           ]
         },
         {
@@ -298,8 +441,8 @@
             "tests/api/catalog-contract.api.spec.ts:96 Catalog API contract › error responses › Catalog - PUT /items (v1) for an item that doesn't exist returns the documented 404 and creates nothing",
             "tests/api/catalog-contract.api.spec.ts:105 Catalog API contract › error responses › Catalog - PUT /items/{id} (v2) for an item that doesn't exist returns the documented 404 and creates nothing",
             "tests/api/catalog-contract.api.spec.ts:114 Catalog API contract › error responses › Catalog - PUT /items/{id} with no body returns the documented 400",
-            "tests/api/catalog.api.spec.ts:299 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item at its own address (version 2.0) changes the price it's fetched with",
-            "tests/api/catalog.api.spec.ts:309 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item's stock without its price (version ${version}) saves the new stock"
+            "tests/api/catalog.api.spec.ts:490 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item at its own address (version 2.0) changes the price it's fetched with",
+            "tests/api/catalog.api.spec.ts:500 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item's stock without its price (version ${version}) saves the new stock"
           ]
         }
       ]
