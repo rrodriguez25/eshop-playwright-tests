@@ -450,13 +450,13 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
     test('Catalog - Type list is in alphabetical order', claims('CAT-UI-FILTER-ORDER', 'api'), async ({ catalogApi }) => {
       const types = (await catalogApi.getTypes()).map(type => type.type);
 
-      expect(types).toEqual([...types].sort(alphabetical));
+      expect(types).toEqual([...types].sort(nameOrder));
     });
 
     test('Catalog - Brand list is in alphabetical order', claims('CAT-UI-FILTER-ORDER', 'api'), async ({ catalogApi }) => {
       const brands = (await catalogApi.getBrands()).map(brand => brand.brand);
 
-      expect(brands).toEqual([...brands].sort(alphabetical));
+      expect(brands).toEqual([...brands].sort(nameOrder));
     });
   });
 
@@ -533,8 +533,8 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
 
 });
 
-/** Alphabetical order of names, ignoring case and accents. */
-const alphabetical = new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare;
+/** Alphabetical order of names, ignoring case and accents: the same order as `nameOrder` in tests/ui/catalog.ui.spec.ts. */
+const nameOrder =new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare;
 
 /** Ids and counts as numbers, in id order, so two lists of counts compare whatever their order. */
 function byId(counts: { id?: number | string; count: number | string }[]): { id: number; count: number }[] {

@@ -50,6 +50,9 @@ export class HomePage extends BasePage {
    */
   static readonly PAGE_SIZE = 9;
 
+  /** The product count's text, "101 products" or "1 product", capturing the number. */
+  static readonly PRODUCT_COUNT_PATTERN = /^(\d+) products?$/;
+
   readonly URL_PATH = '/';
   protected readonly readyIndicator: Locator;
   readonly subtitle: Locator;
@@ -133,7 +136,7 @@ export class HomePage extends BasePage {
     this.brandFilterLabels = this.brandFilterGroup.getByRole('link').locator('span:not(.catalog-search-tag-count)');
     this.typeFilterLabels = this.typeFilterGroup.getByRole('link').locator('span:not(.catalog-search-tag-count)');
 
-    this.productCount = page.getByText(/^\d+ products?$/);
+    this.productCount = page.getByText(HomePage.PRODUCT_COUNT_PATTERN);
     this.sortCombobox = page.getByRole('combobox', { name: new RegExp(`^${HomePage.TEXTS.sortLabel} `) });
     this.sortListbox = page.getByRole('listbox', { name: HomePage.TEXTS.sortLabel });
     // The grid has no role or accessible name; its class is the only hook.
@@ -353,7 +356,7 @@ export class HomePage extends BasePage {
   async productTotal(): Promise<number> {
     return test.step('Read the number of matching products', async () => {
       const text = await this.productCount.textContent();
-      const total = Number(text?.match(/^(\d+) products?$/)?.[1]);
+      const total = Number(text?.match(HomePage.PRODUCT_COUNT_PATTERN)?.[1]);
       if (!Number.isInteger(total)) throw new Error(`"${text}" is not a product count`);
       return total;
     });
