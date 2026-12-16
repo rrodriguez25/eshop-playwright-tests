@@ -57,7 +57,7 @@ function moduleCoverage(id: string, name: string, covered: number, total: number
   };
 }
 const COVERAGE: CoverageReport = {
-  measuredAt: '2026-12-13T04:10:00Z', commit: 'abc1234', tests: 12,
+  measuredAt: '2026-12-13T04:10:00Z', commit: 'abc1234',
   totals: { screens: ratio(2, 4), endpoints: ratio(2, 2), scenarios: ratio(9, 12), ui: ratio(9, 12), api: ratio(0, 0), rows: ratio(9, 12), status: 'moderate' },
   modules: [
     moduleCoverage('catalog', 'Catalog', 9, 10, 'high'),
@@ -345,6 +345,20 @@ test('Coverage page - A drop is red and written with a minus', () => {
 
   assert.match(card, /<span style="color:var\(--fail\)">−4 pts<\/span>/);
   assert.match(card, /Tests —/, 'no counts before the change was recorded');
+});
+
+test('Coverage page - A count the baseline day predates starts at the first day that has it, and says so', () => {
+  // The published history: the first day was measured before counts were recorded.
+  const firstDay = coverageEntry('2026-12-15', 0.46);
+  const onlyToday = trendCard(renderCoveragePage(COVERAGE, [firstDay, coverageEntry('2026-12-16', 0.6, 175, 291, 325)], LINKS));
+  const later = trendCard(renderCoveragePage(COVERAGE,
+    [firstDay, coverageEntry('2026-12-16', 0.6, 175, 291, 325), coverageEntry('2026-12-17', 0.62, 180, 291, 330)], LINKS));
+
+  assert.equal(onlyToday.match(/Tests 325 <span class="muted">\(first counted 2026-12-16\)<\/span>/g)?.length, 3);
+  assert.match(onlyToday, /Scenarios 291 <span class="muted">\(first counted 2026-12-16\)<\/span>/);
+  assert.doesNotMatch(onlyToday, /Tests —|no change/, 'no dash and no note when only today has the counts');
+  assert.match(later, /Tests 325 → 330 \(\+5\) <span class="muted">since 2026-12-16<\/span>/);
+  assert.match(later, /more scenarios tested/);
 });
 
 test('Coverage page - No change is 0 pts, uncoloured', () => {

@@ -22,6 +22,12 @@ export function dailyPoints(entries: CoverageHistoryEntry[]): CoverageHistoryEnt
 export interface Counts {
   from: number;
   to: number;
+  /**
+   * The day `from` was taken on when it isn't the window's baseline day, because that day was
+   * measured before the count was recorded; null when it is the baseline day. Equal to today's
+   * date when today is the first day with the count, so `from` and `to` are the same measurement.
+   */
+  since: string | null;
 }
 
 export interface WindowChange {
@@ -32,17 +38,30 @@ export interface WindowChange {
   sinceFirst: boolean;
   /** Percentage points between the two rounded percents; null when either percent is null. */
   pts: number | null;
-  /** Null when either entry was written before the counts were recorded. */
+  /**
+   * Scenarios covered and owed. Taken from the baseline day, or, when that day was measured before
+   * the counts were recorded, from the first later day that has them (`since`). Null when today
+   * lacks them.
+   */
   covered: Counts | null;
   owed: Counts | null;
-  /** UI and API tests in the suite; null when either entry lacks the count. */
+  /** Tests in the suite, as `playwright test --list` counts them; found the same way as `covered`. */
   tests: Counts | null;
-  /** What moved, from the two counts; null when they're unknown. */
+  /** What moved, from the scenario counts; null when they're unknown or only today has them. */
   note: string | null;
 }
 
-function counts(from: number | undefined, to: number | undefined): Counts | null {
-  return from === undefined || to === undefined ? null : { from, to };
+/**
+ * A count before and after: from `daily[fromIndex]`, or the first later day that has the count,
+ * to `to`. Null when `to` lacks it. History written before a count was recorded never gets it, so
+ * without this a window reaching back to such a day would show nothing until it slid past it.
+ */
+function countsFrom(daily: CoverageHistoryEntry[], fromIndex: number, to: CoverageHistoryEntry, read: (entry: CoverageHistoryEntry) => number | undefined): Counts | null {
+  const toValue = read(to);
+  if (toValue === undefined) return null;
+  const base = daily.slice(fromIndex).find((entry) => read(entry) !== undefined) ?? to;
+  const fromValue = read(base) ?? toValue;
+  return { from: fromValue, to: toValue, since: base === daily[fromIndex] ? null : dayOf(base) };
 }
 
 function noteFor(covered: Counts, owed: Counts): string {
@@ -69,11 +88,15 @@ export function windowChange(daily: CoverageHistoryEntry[], days: WindowDays): W
   const from = reaching ?? oldest;
   // From the rounded percents, so the change always matches the two figures a reader sees.
   const pts = from.scenarios === null || to.scenarios === null ? null : Math.round(to.scenarios * 100) - Math.round(from.scenarios * 100);
-  const covered = counts(from.scenariosCovered, to.scenariosCovered);
-  const owed = counts(from.scenariosOwed, to.scenariosOwed);
+  const fromIndex = daily.indexOf(from);
+  // Covered and owed are always recorded together, so they share a baseline day.
+  const covered = countsFrom(daily, fromIndex, to, (entry) => (entry.scenariosOwed === undefined ? undefined : entry.scenariosCovered));
+  const owed = countsFrom(daily, fromIndex, to, (entry) => (entry.scenariosCovered === undefined ? undefined : entry.scenariosOwed));
+  const comparable = covered !== null && owed !== null && covered.since !== dayOf(to);
   return {
-    days, from, to, sinceFirst: reaching === undefined, pts, covered, owed, tests: counts(from.tests, to.tests),
-    note: covered === null || owed === null ? null : noteFor(covered, owed),
+    days, from, to, sinceFirst: reaching === undefined, pts, covered, owed,
+    tests: countsFrom(daily, fromIndex, to, (entry) => entry.tests),
+    note: comparable ? noteFor(covered, owed) : null,
   };
 }
 

@@ -47,10 +47,15 @@ function ptsChange(pts: number | null): string {
   return color === null ? `<span>${signed(pts)} pts</span>` : `<span style="color:${color}">${signed(pts)} pts</span>`;
 }
 
-function countLine(label: string, counts: Counts | null): string {
-  return counts === null
-    ? `<div class="small">${label} —</div>`
-    : `<div class="small">${label} ${counts.from} → ${counts.to} (${signed(counts.to - counts.from)})</div>`;
+/**
+ * A count before and after. When the window's baseline day predates the count, it starts from the
+ * first day that has it, and says so; when that day is today, there's only today's figure.
+ */
+function countLine(label: string, counts: Counts | null, today: string): string {
+  if (counts === null) return `<div class="small">${label} —</div>`;
+  if (counts.since === today) return `<div class="small">${label} ${counts.to} <span class="muted">(first counted ${e(today)})</span></div>`;
+  const since = counts.since === null ? '' : ` <span class="muted">since ${e(counts.since)}</span>`;
+  return `<div class="small">${label} ${counts.from} → ${counts.to} (${signed(counts.to - counts.from)})${since}</div>`;
 }
 
 const percentOf = (entry: CoverageHistoryEntry) => (entry.scenarios === null ? '—' : `${Math.round(entry.scenarios * 100)}%`);
@@ -62,7 +67,7 @@ function windowColumn(daily: CoverageHistoryEntry[], days: WindowDays): string {
   const baseline = e(change.sinceFirst ? `since ${dayLabel(change.from)} (first)` : `vs ${dayLabel(change.from)}`);
   return `<div>${title}<div class="pts">${ptsChange(change.pts)}</div>
 <div class="small">${percentOf(change.from)} → ${percentOf(change.to)}</div>
-${countLine('Tests', change.tests)}${countLine('Scenarios', change.owed)}
+${countLine('Tests', change.tests, dayLabel(change.to))}${countLine('Scenarios', change.owed, dayLabel(change.to))}
 ${change.note === null ? '' : `<div class="small muted">${e(change.note)}</div>`}<div class="small muted">${baseline}</div></div>`;
 }
 
@@ -125,7 +130,8 @@ const COVERAGE_INTRO = 'How much of eShop the suite reaches, day by day. <b>Scre
   + 'tests the catalog calls for that exist, the Overall Coverage Score.';
 
 const GROWTH_INTRO = 'How the scenario catalog and the test suite grow. <b>Scenarios</b>: the tests the catalog '
-  + 'calls for. <b>Tests</b>: every test in the suite, whether it covers a scenario or not. One test can cover '
+  + 'calls for. <b>Tests</b>: every test the suite runs, whether it covers a scenario or not, counted as the run '
+  + 'counts them: preflight and database checks included, a test generated in a loop once per value. One test can cover '
   + 'several scenarios, so the lines need not meet; when Scenarios climbs faster than tests are written for it, '
   + 'coverage drops with no test lost.';
 
