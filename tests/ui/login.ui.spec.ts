@@ -1,13 +1,15 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { staticCredentials, staticUser } from '../../helpers/setup/static-users';
 import { uniqueName } from '../../helpers/setup/unique';
-import { dropIdentitySignIn, dropWebAppSession, openLoginAddress, openLoginForm, signIn } from '../../helpers/ui/login';
+import { dropIdentitySignIn, dropWebAppSession, openLoginAddress, openLoginForm, signIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
 import { LoginPage } from '../../pages/login-page';
 
 /** A page on another site, asked for as the return address. `.invalid` never resolves, so no real site is reached. */
 const OTHER_SITE_PAGE = 'https://other-site.invalid/phish';
 /** The same page written without a scheme, which a browser still reads as the other site. */
 const OTHER_SITE_PAGE_SCHEMELESS = '//other-site.invalid/phish';
+/** An item from eShop's catalog seed, only opened, never changed. */
+const SEEDED_ITEM_ID = 1;
 
 test.describe('Logged-in header as alice', { tag: '@identity' }, () => {
   test.use({ user: 'alice' });
@@ -100,13 +102,12 @@ test.describe('Identity login form', { tag: '@identity' }, () => {
 
   test('Login - Signing in from an item page lands back on that item page', claims('IDN-ROUTE-RETURN-TO-PAGE', 'ui'), async ({ page, itemPage, testData }) => {
     const user = await testData.users.create();
-    const item = await testData.catalogItems.create();
-    await itemPage.goto({ itemId: item.id });
+    await itemPage.goto({ itemId: SEEDED_ITEM_ID });
     const loginPage = await signIn(page);
 
     await loginPage.logIn(user);
 
-    await itemPage.verifyPageIsOpen({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: SEEDED_ITEM_ID });
     await itemPage.header.verifyLoggedInAs(user.username);
   });
 
@@ -122,11 +123,15 @@ test.describe('Identity login form', { tag: '@identity' }, () => {
   test('Login - Return address on another site without a scheme lands on the home page instead', claims('IDN-ROUTE-RETURN-SCHEMELESS-HOME', 'ui'), async ({ page, homePage, testData }) => {
     const user = await testData.users.create();
     const loginPage = await openLoginForm(page, OTHER_SITE_PAGE_SCHEMELESS);
+    const redirect = waitForLoginAddressRedirect(page);
 
     await loginPage.logIn(user);
+    // Outside the wrapper: a refused login never reaches the web app's redirect, and fails here.
+    const target = await redirect;
 
     // Bug: the web app redirects to '//host/page' after login, leaving eShop.
     await knownBug('issue-2026-12-16-23513', async () => {
+      expect(target.host, 'Where the web app sends the user after login').not.toBe(new URL(OTHER_SITE_PAGE).host);
       await homePage.verifyPageIsOpen();
     });
   });

@@ -38,6 +38,22 @@ export async function openLoginForm(page: Page, returnUrl: string): Promise<Logi
   });
 }
 
+/**
+ * Waits for the web app's login address to send the browser on, and returns where it sent it (its
+ * `Location`, resolved). Call it once Identity's login form is open, before logging in: the
+ * address's earlier redirect to Identity is then already past, so this is the one after login.
+ * The target isn't followed, so a target on another site is read even when it never loads.
+ */
+export async function waitForLoginAddressRedirect(page: Page): Promise<URL> {
+  const response = await page.waitForResponse(candidate =>
+    new URL(candidate.url()).pathname === WEB_APP_LOGIN_PATH && candidate.status() >= 300 && candidate.status() < 400);
+  const location = await response.headerValue('location');
+  if (location === null) {
+    throw new Error(`${response.status()} from ${response.url()} has no Location header`);
+  }
+  return new URL(location, response.url());
+}
+
 /** Clicks "Sign in" in the header of the web app page that is open, and waits for Identity's login form. */
 export async function signIn(page: Page): Promise<LoginPage> {
   return test.step('Sign in from the header', async () => {
