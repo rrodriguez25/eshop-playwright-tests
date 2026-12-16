@@ -1,4 +1,5 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
+import { enterWrongPasswords } from '../../helpers/api/identity';
 import { staticCredentials, staticUser } from '../../helpers/setup/static-users';
 import { uniqueName } from '../../helpers/setup/unique';
 import { dropIdentitySignIn, dropWebAppSession, openLoginAddress, openLoginForm, signIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
@@ -10,6 +11,8 @@ const OTHER_SITE_PAGE = 'https://other-site.invalid/phish';
 const OTHER_SITE_PAGE_SCHEMELESS = '//other-site.invalid/phish';
 /** An item from eShop's catalog seed, only opened, never changed. */
 const SEEDED_ITEM_ID = 1;
+/** Identity locks an account after this many wrong passwords in a row (ASP.NET Identity's default, eShop `src/Identity.API/Program.cs:14`). */
+const LOCKOUT_LIMIT = 5;
 
 test.describe('Logged-in header as alice', { tag: '@identity' }, () => {
   test.use({ user: 'alice' });
@@ -84,6 +87,29 @@ test.describe('Identity login form', { tag: '@identity' }, () => {
     const loginPage = await openLoginForm(page, homePage.URL_PATH);
 
     await loginPage.logIn({ username: user.username, password: `${user.password}-wrong` });
+
+    await loginPage.verifyErrors([LoginPage.TEXTS.invalidCredentials]);
+  });
+
+  test('Login - Right username and password take the user back to the web app logged in as them', claims('IDN-AUTH-LOGIN-SUCCESS', 'ui'), async ({ page, homePage, testData }) => {
+    const user = await testData.users.create();
+    await homePage.goto();
+    const loginPage = await signIn(page);
+
+    await loginPage.logIn(user);
+
+    await homePage.verifyPageIsOpen();
+    await homePage.header.verifyLoggedInAs(user.username);
+  });
+
+  // A user of its own: the account is locked for 5 minutes. The wrong passwords go over HTTP; only
+  // the login with the right one is typed.
+  test('Login - Locked account is refused with Invalid username or password even with the right password', claims('IDN-AUTH-LOCKOUT', 'ui'), async ({ page, homePage, identity, testData }) => {
+    const user = await testData.users.create();
+    await enterWrongPasswords(identity, user, LOCKOUT_LIMIT);
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await loginPage.logIn(user);
 
     await loginPage.verifyErrors([LoginPage.TEXTS.invalidCredentials]);
   });

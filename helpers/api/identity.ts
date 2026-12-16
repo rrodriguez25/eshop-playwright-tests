@@ -1,0 +1,65 @@
+import { test, type APIRequest, type APIRequestContext } from '@playwright/test';
+
+type Credentials = { username: string; password: string };
+
+/** Cookies and origins of a logged-in session, as `storageState` takes them. */
+type SessionState = Awaited<ReturnType<APIRequestContext['storageState']>>;
+
+/** Anything that logs a user in over HTTP and throws when Identity refuses, such as the `identity` fixture. */
+type LogsIn = { logIn(credentials: Credentials): Promise<unknown> };
+
+/**
+ * What the `identity` fixture's error says when Identity's login form answered 'Invalid username
+ * or password': the one answer that means Identity counted the attempt as a failed sign-in
+ * (eShop `src/Identity.API/Quickstart/Account/AccountController.cs:95,130-131`).
+ */
+const CREDENTIALS_REFUSED = 'Identity rejected the username or password';
+
+/**
+ * The signed-in user's name in the web app's account menu, which only renders for a logged-in
+ * user. eShop: `src/WebApp/Components/Layout/UserMenu.razor:15`. Read from the server-rendered
+ * HTML, so the class name is the only hook.
+ */
+const ACCOUNT_NAME = /<p\b[^>]*class="user-menu-name"[^>]*>([^<]*)<\/p>/i;
+
+/**
+ * Posts `count` logins with a wrong password for `user`, one after another, so that each one counts
+ * toward Identity's lockout (5 failures lock the account for 5 minutes). Use only for a user the
+ * test owns, never a static one. Throws when an attempt logs in, or fails for any reason other than
+ * Identity refusing the credentials, since that attempt would not have been counted.
+ */
+export async function enterWrongPasswords(identity: LogsIn, user: Credentials, count: number): Promise<void> {
+  await test.step(`Enter ${count} wrong passwords for ${user.username}`, async () => {
+    const wrong = { username: user.username, password: `${user.password}-wrong` };
+    for (let attempt = 1; attempt <= count; attempt++) {
+      const outcome = await identity.logIn(wrong).then(() => 'logged in', (error: unknown) => error);
+      if (outcome === 'logged in') {
+        throw new Error(`enterWrongPasswords: wrong password ${attempt} of ${count} logged ${user.username} in`);
+      }
+      if (!(outcome instanceof Error) || !outcome.message.includes(CREDENTIALS_REFUSED)) {
+        throw new Error(`enterWrongPasswords: wrong password ${attempt} of ${count} for ${user.username} was not refused as a wrong password`, { cause: outcome });
+      }
+    }
+  });
+}
+
+/**
+ * Opens the web app's home page over HTTP with `session` and returns the name its account menu
+ * shows, or `undefined` when the page renders no account menu (no one is logged in). The name comes
+ * from the web app's own login cookie, so it says whose session it is.
+ */
+export async function webAppAccountName(request: APIRequest, baseURL: string | undefined, session: SessionState): Promise<string | undefined> {
+  return test.step("Read the web app's account name for the session", async () => {
+    if (!baseURL) throw new Error("webAppAccountName: no baseURL; it is the web app's address from playwright.config.ts");
+    const context = await request.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: session });
+    try {
+      const response = await context.get('/');
+      if (!response.ok()) {
+        throw new Error(`GET ${baseURL}/ -> ${response.status()}`);
+      }
+      return ACCOUNT_NAME.exec(await response.text())?.[1]?.trim();
+    } finally {
+      await context.dispose();
+    }
+  });
+}
