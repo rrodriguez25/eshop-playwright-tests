@@ -27,6 +27,12 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
   `test-tooling/modules.json`, its existing catalog if there is one (extend it; ids are never
   renamed or reused), and `pnpm scenarios:report <module>`, which lists the inventory items no
   row names yet.
+- **A row with `source: "existing-test"` describes a test, not eShop.** It was written from what
+  a test already checked, so it can be narrower than the behaviour. A row stating a behaviour
+  doesn't settle it until you've checked the row against eShop's source in step 3: when eShop
+  does more than the row says, write a new row for the rest (the old row stays as it is). Why:
+  `CAT-WRITE-CREATE`, written from tests checking a created item's name and price, kept mining
+  from asking whether its other fields are stored.
 
 ## Procedure
 
@@ -47,7 +53,10 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    not only what the code happens to do.
 
 4. **Write candidates by kind.** For each behaviour, ask in turn:
-   - **happy:** the normal path a user or caller takes.
+   - **happy:** the normal path a user or caller takes. For a create or an update, the row
+     names each field the caller can set and says each is stored as given; the request model
+     in the API's handler lists them. "Creating an item stores it" leaves a dropped field
+     untested.
    - **error:** invalid input; no login or the wrong user; an action in the wrong state (a step
      out of order, an order already shipped).
    - **edge:** boundaries (0, 1, the maximum, one past it), empty and full, duplicates, data that
@@ -179,6 +188,8 @@ test, whatever its module. Written from the first harvest run, on identity.
 | Rows only from the module's own page | Follow the data into services, other pages, the header and events (step 2) |
 | Rows that restate the code ("calls UpdateBasket") | What a user or caller observes, backed by a requirement (steps 3, 6) |
 | Only happy paths | Ask every kind for every behaviour (step 4) |
+| Taking an `existing-test` row as the whole behaviour | Check it against eShop's source; write a row for what it leaves out (Before you start) |
+| "Creating an item stores it" | Name each field the caller can set, and that each is stored as given (step 4) |
 | Inventing regression rows | Write them only from a fixed bug or a known fix; otherwise report none |
 | Logging a suspected bug | Write the correct behaviour as a row, evidence in `sourceNote` (step 5) |
 | Writing the row as the buggy behaviour ("returns 500") | Write what eShop should do; the failing test proves the bug |
