@@ -9,4 +9,14 @@ test.describe('Identity login', { tag: '@identity' }, () => {
     await expect(identity.logIn({ username, password: 'Not-the-password1$' }))
       .rejects.toThrow(`Login as ${username} failed at submit credentials: Identity rejected the username or password`);
   });
+
+  // A user of its own: wrong passwords count toward Identity's lockout. The client throws this
+  // error only when Identity's answer carries 'Invalid username or password', the message an
+  // unknown username gets too.
+  test('Identity - Login rejects a wrong password for an existing account at the credentials step', claims('IDN-AUTH-WRONG-PASSWORD', 'api'), async ({ identity, testData }) => {
+    const user = await testData.users.create();
+
+    await expect(identity.logIn({ username: user.username, password: `${user.password}-wrong` }))
+      .rejects.toThrow(`Login as ${user.username} failed at submit credentials: Identity rejected the username or password`);
+  });
 });
