@@ -36,6 +36,8 @@ export interface CoverageHistoryEntry {
   /** Scenario obligations covered and owed. Absent in entries written before they were recorded. */
   scenariosCovered?: number;
   scenariosOwed?: number;
+  /** UI and API tests in the suite when measured. Absent in entries written before it was recorded. */
+  tests?: number;
 }
 
 /** Coverage history is kept by date, so the 90-day window has data however many runs measured it. */
@@ -55,7 +57,7 @@ export function isSummaryHistoryEntry(value: unknown): value is SummaryHistoryEn
 export function isCoverageHistoryEntry(value: unknown): value is CoverageHistoryEntry {
   return isRecord(value) && typeof value.date === 'string' && typeof value.commit === 'string'
     && ['screens', 'endpoints', 'scenarios', 'ui', 'api'].every((key) => isNumberOrNull(value[key]))
-    && isNumberOrAbsent(value.scenariosCovered) && isNumberOrAbsent(value.scenariosOwed);
+    && isNumberOrAbsent(value.scenariosCovered) && isNumberOrAbsent(value.scenariosOwed) && isNumberOrAbsent(value.tests);
 }
 
 function lines(file: string): string[] {

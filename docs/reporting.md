@@ -121,17 +121,22 @@ shard reported at all, nothing is published.
     history is shorter, it compares with the oldest day and says "since <date> (first)". With no
     earlier day, it says "No earlier measurement".
   - A change is in percentage points, written "pts", green up and red down. Beside it are the
-    counts before and after: **Tested**, the scenarios with a test (per UI and API, not the
-    number of tests), and **Scenarios**, all the scenarios the catalog owes. A note says which
-    moved: "tests added",
-    "fewer covered tests (skipped, removed or blocked)", "catalog grew", "rows retired", or both.
-    Net counts only. Why: coverage falls when the catalog grows, even with no test lost, and the
-    note says which it was.
+    counts before and after: **Tests**, the UI and API tests in the suite (every `test()` under
+    `tests/ui` and `tests/api`, claiming rows or not, skipped included), and **Scenarios**, all
+    the scenarios the catalog owes. A note says what moved: "more scenarios tested",
+    "fewer scenarios tested (tests skipped, removed or blocked)", "catalog grew", "rows retired",
+    or both. Net counts only. Why: coverage falls when the catalog grows, even with no test lost,
+    and the note says which it was; the test count shows the suite growing even when a new test
+    covers a scenario that already had one.
   - Measurements written before the counts were recorded show "—" for them.
-- **Over time:** one graph of the Screens, Endpoints and Scenarios percentages, with a 7, 30 or 90
-  day switch (30 without JavaScript). A day counts once, with its last measurement, since a manual
-  "measure coverage" run can add a second one.
-- **Modules** and **By module** show the latest measurement only.
+- **Over time:** one graph of the Screens, Endpoints and Scenarios percentages, and the Tests count
+  dashed on its own right-hand axis, with a 7, 30 or 90 day switch (30 without JavaScript). A
+  checkbox per line shows or hides it in every range; without JavaScript all lines show. A day
+  counts once, with its last measurement, since a manual "measure coverage" run can add a second
+  one.
+- **Modules** and **By module** show the latest measurement only. Modules is ordered by scenario
+  coverage, highest first, with modules that have no catalog last; By module keeps the module
+  list's order.
 
 ## A full Regression on a branch
 

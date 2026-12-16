@@ -67,12 +67,12 @@ test('Coverage trend - The note names what moved', () => {
     windowChange([day('2026-12-08', 0.4, ...from), day('2026-12-15', 0.46, ...to)], 7)?.note;
 
   assert.equal(note([58, 145], [58, 145]), 'no change');
-  assert.equal(note([58, 145], [74, 145]), 'tests added');
-  assert.equal(note([58, 145], [50, 145]), 'fewer covered tests (skipped, removed or blocked)');
+  assert.equal(note([58, 145], [74, 145]), 'more scenarios tested');
+  assert.equal(note([58, 145], [50, 145]), 'fewer scenarios tested (tests skipped, removed or blocked)');
   assert.equal(note([58, 145], [58, 160]), 'catalog grew');
   assert.equal(note([58, 145], [58, 140]), 'rows retired');
-  assert.equal(note([58, 145], [74, 160]), 'tests added; catalog grew');
-  assert.equal(note([58, 145], [50, 140]), 'fewer covered tests; rows retired');
+  assert.equal(note([58, 145], [74, 160]), 'more scenarios tested; catalog grew');
+  assert.equal(note([58, 145], [50, 140]), 'fewer scenarios tested; rows retired');
 });
 
 test('Coverage trend - The window gives counts before and after', () => {
@@ -80,6 +80,13 @@ test('Coverage trend - The window gives counts before and after', () => {
 
   assert.deepEqual(change?.covered, { from: 58, to: 74 });
   assert.deepEqual(change?.owed, { from: 145, to: 160 });
+});
+
+test('Coverage trend - The window gives the test counts before and after, or null when either lacks one', () => {
+  const withTests = (date: string, tests?: number) => ({ ...day(date, 0.4), ...(tests === undefined ? {} : { tests }) });
+
+  assert.deepEqual(windowChange([withTests('2026-12-08', 210), withTests('2026-12-15', 219)], 7)?.tests, { from: 210, to: 219 });
+  assert.equal(windowChange([withTests('2026-12-08'), withTests('2026-12-15', 219)], 7)?.tests, null);
 });
 
 test('Coverage trend - Last days keeps the days within the window of the newest one', () => {

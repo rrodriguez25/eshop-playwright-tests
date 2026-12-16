@@ -35,6 +35,8 @@ export interface WindowChange {
   /** Null when either entry was written before the counts were recorded. */
   covered: Counts | null;
   owed: Counts | null;
+  /** UI and API tests in the suite; null when either entry lacks the count. */
+  tests: Counts | null;
   /** What moved, from the two counts; null when they're unknown. */
   note: string | null;
 }
@@ -47,9 +49,9 @@ function noteFor(covered: Counts, owed: Counts): string {
   const dCovered = covered.to - covered.from;
   const dOwed = owed.to - owed.from;
   if (dCovered === 0 && dOwed === 0) return 'no change';
-  const coveredPart = dCovered > 0 ? 'tests added' : 'fewer covered tests';
+  const coveredPart = dCovered > 0 ? 'more scenarios tested' : 'fewer scenarios tested';
   const owedPart = dOwed > 0 ? 'catalog grew' : 'rows retired';
-  if (dOwed === 0) return dCovered > 0 ? coveredPart : 'fewer covered tests (skipped, removed or blocked)';
+  if (dOwed === 0) return dCovered > 0 ? coveredPart : 'fewer scenarios tested (tests skipped, removed or blocked)';
   if (dCovered === 0) return owedPart;
   return `${coveredPart}; ${owedPart}`;
 }
@@ -70,7 +72,7 @@ export function windowChange(daily: CoverageHistoryEntry[], days: WindowDays): W
   const covered = counts(from.scenariosCovered, to.scenariosCovered);
   const owed = counts(from.scenariosOwed, to.scenariosOwed);
   return {
-    days, from, to, sinceFirst: reaching === undefined, pts, covered, owed,
+    days, from, to, sinceFirst: reaching === undefined, pts, covered, owed, tests: counts(from.tests, to.tests),
     note: covered === null || owed === null ? null : noteFor(covered, owed),
   };
 }

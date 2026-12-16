@@ -105,6 +105,9 @@ details>summary{cursor:pointer}
 .evidence img{max-width:100%;border:1px solid var(--line);border-radius:6px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink-soft)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.series-toggle{cursor:pointer;user-select:none}
+.series-toggle input{margin:0 6px 0 0;vertical-align:-2px}
+.series-toggle i{width:14px}
 .placeholder{color:var(--ink-soft);font-style:italic}
 .trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
