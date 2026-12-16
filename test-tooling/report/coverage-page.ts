@@ -87,7 +87,7 @@ const PERCENT_LINES: Line[] = [
 ];
 
 /**
- * The count graph's lines: the scenarios the catalog owes and the UI and API tests in the suite.
+ * The count graph's lines: the scenarios the catalog owes and the tests in the suite.
  * Scenarios keeps its colour from the percent graph; Tests is the ink colour, distinct in both themes.
  */
 const COUNT_LINES: Line[] = [
@@ -121,18 +121,18 @@ ${seriesToggles(lines, title)}</section>`;
 }
 
 const COVERAGE_INTRO = 'How much of eShop the suite reaches, day by day. <b>Screens</b> and <b>Endpoints</b>: the share of '
-  + 'eShop\'s pages and API endpoints that at least one tested scenario uses. <b>Scenarios</b>: the share of the UI and API '
+  + 'eShop\'s pages and API endpoints that at least one tested scenario uses. <b>Scenarios</b>: the share of the '
   + 'tests the catalog calls for that exist, the Overall Coverage Score.';
 
-const GROWTH_INTRO = 'How the scenario catalog and the test suite grow. <b>Scenarios</b>: the UI and API tests the catalog '
-  + 'calls for. <b>Tests</b>: every UI and API test in the suite, whether it covers a scenario or not. One test can cover '
+const GROWTH_INTRO = 'How the scenario catalog and the test suite grow. <b>Scenarios</b>: the tests the catalog '
+  + 'calls for. <b>Tests</b>: every test in the suite, whether it covers a scenario or not. One test can cover '
   + 'several scenarios, so the lines need not meet; when Scenarios climbs faster than tests are written for it, '
   + 'coverage drops with no test lost.';
 
 /** Coverage in percent, then the catalog's and the suite's size: two cards. */
 function overTime(daily: CoverageHistoryEntry[]): string {
   return `${graphCard(daily, 'Coverage Over Time', 'Screens · Endpoints · Scenarios', COVERAGE_INTRO, PERCENT_LINES, false)}
-${graphCard(daily, 'Suite Growth', 'Scenarios owed · UI and API tests', GROWTH_INTRO, COUNT_LINES, true)}`;
+${graphCard(daily, 'Suite Growth', 'Scenarios owed · Tests', GROWTH_INTRO, COUNT_LINES, true)}`;
 }
 
 /** A card's switch changes only its own card's graphs. */
@@ -193,7 +193,7 @@ export function renderCoveragePage(report: CoverageReport | null, entries: Cover
     : [
       `<section class="card"><h1>Coverage Metrics</h1><ul class="notes muted small"><li>Measured ${e(report.measuredAt.slice(0, 10))} at ${e(report.commit.slice(0, 7))}.</li>
 <li>A screen or endpoint is reached when a covered scenario row names it.</li>
-<li>Scenarios count the UI and API tests the catalog owes.</li>
+<li>Scenarios count the tests the catalog owes.</li>
 <li>High: 80% and over · Moderate: 50–79% · Low: under 50%.</li></ul></section>`,
       totals(report.totals), history(entries), modules(report),
     ].join('\n');
