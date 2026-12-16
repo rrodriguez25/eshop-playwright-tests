@@ -2,7 +2,7 @@
  * The coverage page: how much of each module's scenario catalog the suite covers, measured by the
  * daily scheduled Regression on main. Rules: docs/reporting.md.
  */
-import { COUNT_COLOR, lineChart, seriesKey } from './charts';
+import { lineChart, seriesKey } from './charts';
 import { dailyPoints, lastDays, windowChange, WINDOWS, type Counts, type WindowDays } from './coverage-trend';
 import { percent, type CoverageFigures, type CoverageReport, type CoverageStatus, type ItemCoverage, type Ratio } from './coverage';
 import type { CoverageHistoryEntry } from './history';
@@ -72,29 +72,21 @@ function trend(daily: CoverageHistoryEntry[]): string {
 ${WINDOWS.map((days) => windowColumn(daily, days)).join('\n')}</div></section>`;
 }
 
-const PERCENT_SERIES = ['Screens', 'Endpoints', 'Scenarios'] as const;
-const COUNT_SERIES = 'Tests';
-
 function panel(daily: CoverageHistoryEntry[], days: WindowDays): string {
   const points = lastDays(daily, days);
   const chart = lineChart([
     { label: 'Screens', points: points.map((x) => x.screens) },
     { label: 'Endpoints', points: points.map((x) => x.endpoints) },
     { label: 'Scenarios', points: points.map((x) => x.scenarios) },
-  ], points.map(dayLabel), {
-    label: `Coverage, last ${days} days`,
-    count: { label: COUNT_SERIES, points: points.map((x) => x.tests ?? null) },
-  });
+  ], points.map(dayLabel), { label: `Coverage, last ${days} days`, toggled: true });
   return `<div data-panel="${days}"${days === DEFAULT_RANGE ? '' : ' hidden'}>${chart}</div>`;
 }
 
 /** One checkbox per line, with its colour, showing or hiding that line in every range. */
 function seriesToggles(): string {
-  const toggle = (label: string, swatch: string, text: string) =>
-    `<label class="series-toggle"><input type="checkbox" data-toggle="${seriesKey(label)}" checked><i style="${swatch}"></i>${text}</label>`;
-  const percents = PERCENT_SERIES.map((label, i) => toggle(label, `background:${chartColor.series[i] ?? chartColor.inkSoft}`, label));
-  const count = toggle(COUNT_SERIES, `border-top:2px dashed ${COUNT_COLOR};height:0;margin-bottom:4px`, `${COUNT_SERIES} (right axis)`);
-  return `<div class="legend" role="group" aria-label="Lines">${percents.join('')}${count}</div>`;
+  const toggles = ['Screens', 'Endpoints', 'Scenarios'].map((label, i) =>
+    `<label class="series-toggle"><input type="checkbox" data-toggle="${seriesKey(label)}" checked><i style="background:${chartColor.series[i] ?? chartColor.inkSoft}"></i>${label}</label>`);
+  return `<div class="legend" role="group" aria-label="Lines">${toggles.join('')}</div>`;
 }
 
 /** The graph, one point per day, with a switch between the windows (30 days without script) and a checkbox per line. */

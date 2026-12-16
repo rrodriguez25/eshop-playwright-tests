@@ -17,15 +17,13 @@ test('Charts - Each line chart series is a group named for its checkbox', () => 
   assert.match(svg, /<g data-series="scenarios">/);
 });
 
-test('Charts - A count series gets its own right-hand axis, dashed, and the chart drops its end names and legend', () => {
-  const svg = lineChart([{ label: 'Scenarios', points: [0.4, 0.46] }], ['2026-12-08', '2026-12-15'], { count: { label: 'Tests', points: [210, 219] } });
+test('Charts - A toggled chart drops its end names and legend: the page names the lines with checkboxes', () => {
+  const svg = lineChart([{ label: 'Scenarios', points: [0.4, 0.46] }], ['2026-12-08', '2026-12-15'], { toggled: true });
 
-  assert.match(svg, /<g data-series="tests">[\s\S]*stroke-dasharray/);
-  assert.match(svg, /<title>Tests 2026-12-15: 219<\/title>/);
-  assert.match(svg, /text-anchor="start"[^>]*>220<\/text>/, 'the right axis tops out at the next ten');
-  assert.match(svg, />110<\/text>/);
-  assert.doesNotMatch(svg, /<text[^>]*>Scenarios<\/text>/, 'no end name: the checkboxes name the lines');
+  assert.match(svg, /<g data-series="scenarios">/);
+  assert.doesNotMatch(svg, /<text[^>]*>Scenarios<\/text>/, 'an end name would stay when its line is hidden');
   assert.doesNotMatch(svg, /class="legend"/);
+  assert.doesNotMatch(svg, /stroke-dasharray|text-anchor="start"/, 'no count line, no right-hand axis');
 });
 
 test('Charts - A line chart takes its accessible name from the label option', () => {

@@ -376,23 +376,23 @@ test('Coverage page - The graph has a 7 / 30 / 90 switch with 30 shown without s
   assert.match(html, /<script>[\s\S]*data-range[\s\S]*<\/script>/);
 });
 
-test('Coverage page - Each range is one graph of the three percents and the test count', () => {
+test('Coverage page - Each range is one graph of the three percents, without the test count', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
   const panel = html.match(/<div data-panel="30">[\s\S]*?<\/svg>/)?.[0] ?? '';
 
   assert.equal(panel.match(/<svg/g)?.length, 1);
   assert.match(panel, /<title>Scenarios 2026-12-15: 46%<\/title>/);
-  assert.match(panel, /<title>Tests 2026-12-15: 219<\/title>/);
+  assert.doesNotMatch(panel, /data-series="tests"|Tests 2026-12-15/, 'the test count is in the Coverage Trend card only');
   assert.doesNotMatch(html, /Owed 2026-12-15|Scenarios covered and owed/);
 });
 
 test('Coverage page - A checkbox per line shows or hides it in every range', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
 
-  for (const key of ['screens', 'endpoints', 'scenarios', 'tests']) {
+  for (const key of ['screens', 'endpoints', 'scenarios']) {
     assert.match(html, new RegExp(`<label class="series-toggle"><input type="checkbox" data-toggle="${key}" checked>`), key);
   }
-  assert.match(html, />Tests \(right axis\)<\/label>/);
+  assert.equal(html.match(/class="series-toggle"/g)?.length, 3);
   assert.match(html, /<script>[\s\S]*data-toggle[\s\S]*<\/script>/);
 });
 
