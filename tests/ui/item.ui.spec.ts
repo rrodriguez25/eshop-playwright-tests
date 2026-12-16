@@ -1,4 +1,6 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
+import { findSeededCatalogItem, seededTypesAndBrands } from '../../helpers/api/catalog';
+import { HomePage } from '../../pages/home-page';
 
 // The item route takes an int; no catalog item has the largest one.
 const MISSING_ITEM_ID = 2147483647;
@@ -99,6 +101,36 @@ test.describe('Item page', { tag: '@catalog' }, () => {
       await expect(itemPage.notFoundHeading).toBeVisible();
       await expect(itemPage.notFoundMessage).toBeVisible();
     });
+  });
+
+  test('Catalog - Back to catalog returns to the filtered catalog page the item was opened from', claims('CAT-ROUTE-ITEM-BACK-FILTERED', 'ui'), async ({ page, homePage, catalogApi }) => {
+    // A brand only seeded items have, so its second page stays put while other tests create items.
+    const { brands: [brand] } = await seededTypesAndBrands(catalogApi);
+    const { data: [product] } = await catalogApi.getItems({ brand: [brand.id], pageIndex: 1, pageSize: HomePage.PAGE_SIZE });
+    if (!product) throw new Error(`Brand ${brand.name} has no second catalog page`);
+    await homePage.gotoWithQuery({ brand: brand.id, page: 2 });
+    await homePage.verifyPageIsOpen();
+    const itemPage = await homePage.openProduct(product.name, brand.name);
+
+    await itemPage.backToCatalogLink.click();
+
+    await homePage.verifyPageIsOpen();
+    await expect(page, 'the address names the brand and page 2').toHaveURL(url =>
+      url.searchParams.getAll('brand').join() === String(brand.id) && url.searchParams.get('page') === '2');
+    await homePage.verifySelectedFilters({ brands: [brand.name], types: [] });
+    await expect(homePage.currentPage).toHaveText('2');
+  });
+
+  test('Catalog - Back to catalog on an item page opened directly goes to the unfiltered catalog', claims('CAT-ROUTE-ITEM-BACK-DIRECT', 'ui'), async ({ page, homePage, itemPage, catalogApi }) => {
+    const item = await findSeededCatalogItem(catalogApi);
+    await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
+
+    await itemPage.backToCatalogLink.click();
+
+    await homePage.verifyPageIsOpen();
+    await expect(page, 'the catalog address carries no filter').toHaveURL(url => url.search === '');
+    await homePage.verifySelectedFilters({ brands: [], types: [] });
   });
 
   for (const itemId of [0, -1]) {

@@ -82,6 +82,10 @@ export class HomePage extends BasePage {
   readonly productNames: Locator;
   /** Each product card's price ("$89.99"), in the order the cards are shown. */
   readonly productPrices: Locator;
+  /** Each product card's brand, shown over its picture, in the order the cards are shown. */
+  readonly productBrands: Locator;
+  /** Each product card's picture; its accessible name is the product's name. */
+  readonly productPictures: Locator;
   /** Rendered only when results span more than one page (`HomePage.PAGE_SIZE` products per page). */
   readonly pagination: Locator;
   /** Absent on the first page, where "Prev" is plain text. */
@@ -130,9 +134,11 @@ export class HomePage extends BasePage {
     // The grid has no role or accessible name; its class is the only hook.
     this.productGrid = page.locator('.catalog-items');
     this.productLinks = this.productGrid.getByRole('link');
-    // The card's name and price are plain spans with no role; their classes are the only hooks.
+    // The card's name, price and brand are plain spans with no role; their classes are the only hooks.
     this.productNames = this.productLinks.locator('.catalog-product-content .name');
     this.productPrices = this.productLinks.locator('.catalog-product-content .price');
+    this.productBrands = this.productLinks.locator('.catalog-product-brand');
+    this.productPictures = this.productLinks.getByRole('img');
     this.pagination = page.getByRole('navigation', { name: HomePage.TEXTS.pagination });
     this.previousPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.previousPage });
     this.nextPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.nextPage });
@@ -255,6 +261,22 @@ export class HomePage extends BasePage {
       for (const { name, brand, count } of occurrences.values()) {
         await expect(this.productLink(name, brand), `${name} by ${brand}`).toHaveCount(count);
       }
+    });
+  }
+
+  /**
+   * Asserts a product's card shows that item's picture: the picture is named after the product,
+   * comes from the web app's image address for the item id, and has loaded.
+   */
+  async verifyProductPicture(name: string, itemId: number): Promise<void> {
+    await test.step(`Verify the card of ${name} shows the picture of item ${itemId}`, async () => {
+      const picture = this.productLink(name).getByRole('img', { name, exact: true });
+      await expect(picture).toBeVisible();
+      await expect(picture).toHaveAttribute('src', new RegExp(`(^|/)product-images/${itemId}(\\?|$)`));
+      await expect.poll(
+        () => picture.evaluate(image => (image instanceof HTMLImageElement && image.complete ? image.naturalWidth : 0)),
+        { message: `the picture of ${name} has loaded`, timeout: 10_000 },
+      ).toBeGreaterThan(0);
     });
   }
 

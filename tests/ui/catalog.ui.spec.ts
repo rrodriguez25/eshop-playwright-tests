@@ -1,7 +1,7 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
-import type { PaginatedCatalogItems } from '../../api/catalog-api-service';
+import type { CatalogApiService, PaginatedCatalogItems } from '../../api/catalog-api-service';
 import { HomePage, type SortOption } from '../../pages/home-page';
-import { itemCountsByBrand, itemCountsByType, seededTypesAndBrands, typeAndBrandWithNoProducts, typeAndBrandWithOneProduct, type NamedId } from '../../helpers/api/catalog';
+import { findSeededCatalogItem, itemCountsByBrand, itemCountsByType, seededTypesAndBrands, typeAndBrandWithNoProducts, typeAndBrandWithOneProduct, type NamedId } from '../../helpers/api/catalog';
 
 /**
  * These tests read the shared catalog, so they filter by types and brands only seeded items have
@@ -215,6 +215,53 @@ test.describe('Catalog list', { tag: '@catalog' }, () => {
     await homePage.verifyPageIsOpen();
     await expect(homePage.productCount).toHaveText('1 product');
     await expect(homePage.productLinks).toHaveCount(1);
+  });
+
+  test('Catalog - A product card shows the product picture', claims('CAT-UI-CATALOG-CARD', 'ui'), async ({ homePage, catalogApi }) => {
+    const { type, brand, item } = await onlyProductOfTypeAndBrand(catalogApi);
+
+    await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
+
+    await homePage.verifyPageIsOpen();
+    await homePage.verifyProductPicture(item.name, item.id);
+  });
+
+  test('Catalog - A product card shows the product brand', claims('CAT-UI-CATALOG-CARD', 'ui'), async ({ homePage, catalogApi }) => {
+    const { type, brand } = await onlyProductOfTypeAndBrand(catalogApi);
+
+    await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.productBrands).toHaveText([brand.name]);
+  });
+
+  test('Catalog - A product card shows the product name', claims('CAT-UI-CATALOG-CARD', 'ui'), async ({ homePage, catalogApi }) => {
+    const { type, brand, item } = await onlyProductOfTypeAndBrand(catalogApi);
+
+    await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.productNames).toHaveText([item.name]);
+  });
+
+  test('Catalog - A product card shows the product price', claims('CAT-UI-CATALOG-CARD', 'ui'), async ({ homePage, catalogApi }) => {
+    const { type, brand, item } = await onlyProductOfTypeAndBrand(catalogApi);
+
+    await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
+
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.productPrices).toHaveText([priceText(item.price)]);
+  });
+
+  test('Catalog - Choosing a product card opens that product page', claims('CAT-UI-CATALOG-CARD', 'ui'), async ({ homePage, itemPage, catalogApi }) => {
+    const { type, brand, item } = await onlyProductOfTypeAndBrand(catalogApi);
+    await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.productLink(item.name).click();
+
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
+    await expect(itemPage.productName).toHaveText(item.name);
   });
 
   test('Catalog - Next opens the next page and keeps the selected filters', claims('CAT-UI-CATALOG-PAGING', 'ui'), async ({ page, homePage, catalogApi }) => {
@@ -460,6 +507,50 @@ test.describe('Catalog sort', { tag: '@catalog' }, () => {
     });
   });
 });
+
+/**
+ * Header links. They open the catalog from an item page, a seeded item's (seeded data is only read),
+ * so the click is what brings the shopper back.
+ */
+test.describe('Catalog navigation', { tag: '@catalog' }, () => {
+  test('Catalog - The header Shop all link opens the catalog', claims('CAT-ROUTE-SHOP-ALL', 'ui'), async ({ page, homePage, itemPage, catalogApi }) => {
+    const item = await findSeededCatalogItem(catalogApi);
+    await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
+
+    await itemPage.header.shopAllLink.click();
+
+    await homePage.verifyPageIsOpen();
+    await expect(page, 'the catalog address carries no filter').toHaveURL(url => url.search === '');
+  });
+
+  test('Catalog - The header logo opens the catalog', claims('CAT-ROUTE-SHOP-ALL', 'ui'), async ({ page, homePage, itemPage, catalogApi }) => {
+    const item = await findSeededCatalogItem(catalogApi);
+    await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
+
+    await itemPage.header.homeLink.click();
+
+    await homePage.verifyPageIsOpen();
+    await expect(page, 'the catalog address carries no filter').toHaveURL(url => url.search === '');
+  });
+});
+
+/**
+ * The one product of a seeded type and brand that share exactly one, so filtering by both shows its
+ * card alone while other tests create items.
+ */
+async function onlyProductOfTypeAndBrand(catalogApi: CatalogApiService): Promise<{ type: NamedId; brand: NamedId; item: { id: number; name: string; price: number } }> {
+  const { type, brand } = await typeAndBrandWithOneProduct(catalogApi);
+  const { data: [item] } = await catalogApi.getItems({ type: [type.id], brand: [brand.id], pageSize: 1 });
+  if (!item) throw new Error(`No product of type ${type.name} and brand ${brand.name}`);
+  return { type, brand, item: { id: Number(item.id), name: item.name, price: Number(item.price) } };
+}
+
+/** A price as the catalog shows it: a dollar sign, thousands separators and two decimals ("$1,299.50"). */
+function priceText(price: number): string {
+  return `$${price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 const nameOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare;
 
