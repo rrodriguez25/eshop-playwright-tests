@@ -129,9 +129,9 @@ shard reported at all, nothing is published.
     and the note says which it was; the test count shows the suite growing even when a new test
     covers a scenario that already had one.
   - Measurements written before the counts were recorded show "—" for them.
-- **Graphs:** two cards, one point per day, each with its own 7, 30 or 90 day switch (30 without
-  JavaScript) and a checkbox per line that shows or hides it in every range (without JavaScript
-  all lines show):
+- **Graphs:** two cards, one point per day, each with a few sentences under its title saying what
+  its lines measure, its own 7, 30 or 90 day switch (30 without JavaScript), and a checkbox per
+  line that shows or hides it in every range (without JavaScript all lines show):
   - **Coverage Over Time:** the Screens, Endpoints and Scenarios percentages.
   - **Suite Growth:** the counts of scenarios the catalog owes and of tests. Tests is every
     `test()` call under `tests/ui` and `tests/api`, read from the code, so database tests and

@@ -113,17 +113,26 @@ function seriesToggles(lines: Line[], label: string): string {
  * A graph card, one point per day, with its own window switch (30 days without script) and a
  * checkbox per line.
  */
-function graphCard(daily: CoverageHistoryEntry[], title: string, subtitle: string, lines: Line[], counts: boolean): string {
+function graphCard(daily: CoverageHistoryEntry[], title: string, subtitle: string, intro: string, lines: Line[], counts: boolean): string {
   const buttons = WINDOWS.map((days) => `<button type="button" data-range="${days}" aria-pressed="${days === DEFAULT_RANGE}">${days} days</button>`).join('');
-  return `<section class="card graph"><h2>${title} <span class="muted small">${subtitle}</span></h2><div class="filters" role="group" aria-label="${title} range">${buttons}</div>
+  return `<section class="card graph"><h2>${title} <span class="muted small">${subtitle}</span></h2><p class="graph-intro muted small">${intro}</p><div class="filters" role="group" aria-label="${title} range">${buttons}</div>
 ${WINDOWS.map((days) => panel(daily, days, lines, title, counts)).join('\n')}
 ${seriesToggles(lines, title)}</section>`;
 }
 
+const COVERAGE_INTRO = 'How much of eShop the suite reaches, day by day. <b>Screens</b> and <b>Endpoints</b>: the share of '
+  + 'eShop\'s pages and API endpoints that at least one tested scenario uses. <b>Scenarios</b>: the share of the UI and API '
+  + 'tests the catalog calls for that exist, the Overall Coverage Score.';
+
+const GROWTH_INTRO = 'How the scenario catalog and the test suite grow. <b>Scenarios</b>: the UI and API tests the catalog '
+  + 'calls for. <b>Tests</b>: every UI and API test in the suite, whether it covers a scenario or not. One test can cover '
+  + 'several scenarios, so the lines need not meet; when Scenarios climbs faster than tests are written for it, '
+  + 'coverage drops with no test lost.';
+
 /** Coverage in percent, then the catalog's and the suite's size: two cards. */
 function overTime(daily: CoverageHistoryEntry[]): string {
-  return `${graphCard(daily, 'Coverage Over Time', 'Screens · Endpoints · Scenarios', PERCENT_LINES, false)}
-${graphCard(daily, 'Suite Growth', 'Scenarios owed · UI and API tests', COUNT_LINES, true)}`;
+  return `${graphCard(daily, 'Coverage Over Time', 'Screens · Endpoints · Scenarios', COVERAGE_INTRO, PERCENT_LINES, false)}
+${graphCard(daily, 'Suite Growth', 'Scenarios owed · UI and API tests', GROWTH_INTRO, COUNT_LINES, true)}`;
 }
 
 /** A card's switch changes only its own card's graphs. */

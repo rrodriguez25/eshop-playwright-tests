@@ -394,6 +394,8 @@ test('Coverage page - Coverage Over Time and Suite Growth are two cards, each wi
   assert.match(cards[0] ?? '', /^<section class="card graph"><h2>Coverage Over Time <span class="muted small">Screens · Endpoints · Scenarios<\/span><\/h2>/);
   assert.match(cards[1] ?? '', /^<section class="card graph"><h2>Suite Growth <span class="muted small">Scenarios owed · UI and API tests<\/span><\/h2>/);
   for (const card of cards) assert.equal(card.match(/data-range="30"/g)?.length, 1, 'each card has its own switch');
+  assert.match(cards[0] ?? '', /<\/h2><p class="graph-intro muted small">How much of eShop the suite reaches, day by day\./);
+  assert.match(cards[1] ?? '', /<\/h2><p class="graph-intro muted small">How the scenario catalog and the test suite grow\./);
   assert.doesNotMatch(html, /<h2>Over time<\/h2>/);
   for (const card of cards) assert.doesNotMatch(card, /<h3>/, 'one graph per card, named by its title');
 });
