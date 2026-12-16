@@ -1,7 +1,6 @@
 {
-  "measuredAt": "2026-12-16T17:38:07.340Z",
-  "commit": "64b796b",
-  "tests": 288,
+  "measuredAt": "2026-12-16T18:22:20.975Z",
+  "commit": "06b0eb4",
   "totals": {
     "screens": {
       "covered": 8,
