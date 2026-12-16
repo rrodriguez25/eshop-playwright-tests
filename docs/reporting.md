@@ -25,7 +25,7 @@ A run on `main` also updates the shared folders:
 | --- | --- |
 | `latest/` | A full copy of the last complete main run's folder: `latest/summary/` is the link to share. |
 | `badge/readiness.svg` | The README's badge: `GO 96%` in green or `NO-GO 82.4%` in red. |
-| `coverage/` | The Coverage metrics page and `coverage.json`, from the last run that measured it: the scheduled run, or one started by hand on main with "measure coverage" ticked. |
+| `coverage/` | The Coverage Metrics page and `coverage.json`, from the last run that measured it: the scheduled run, or one started by hand on main with "measure coverage" ticked. |
 | `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so the 90-day window has data however many runs measured it. |
 
 Scoped tests publish the same three folders for their selection: the verdict and the expected
@@ -111,17 +111,19 @@ shard reported at all, nothing is published.
 - **Screens** and **endpoints**: the share of each module's reachable inventory items named by at
   least one covered row, from any module's catalog. Items marked unreachable are left out.
 - **Scenarios**: the UI and API tests the catalog owes, covered. For the whole suite this is the
-  **Overall coverage score** tile (the percent, its rating, and the UI and API parts); per module,
+  **Overall Coverage Score** tile (the percent, its rating, and the UI and API parts); per module,
   the Scenarios and Rating columns. The rating: **High** 80% and over, **Moderate** 50–79%,
   **Low** under 50%, **No catalog** when nothing is owed.
-- **Scenario coverage change:** a card for all modules shows how scenario coverage moved over the
-  last 7, 30 and 90 days. Today's figure is the Overall coverage score tile above it, so the card
+- **Coverage Trend:** a card shows how the Overall Coverage Score, all modules, moved over the last
+  7, 30 and 90 days. Today's figure is the Overall Coverage Score tile above it, so the card
   doesn't repeat it; each window shows its from → to percents.
   - Each window compares today with the newest day at least that many days earlier. When the
     history is shorter, it compares with the oldest day and says "since <date> (first)". With no
     earlier day, it says "No earlier measurement".
   - A change is in percentage points, written "pts", green up and red down. Beside it are the
-    covered and owed scenario counts before and after, and a note on which moved: "tests added",
+    counts before and after: **Tested**, the scenarios with a test (per UI and API, not the
+    number of tests), and **Scenarios**, all the scenarios the catalog owes. A note says which
+    moved: "tests added",
     "fewer covered tests (skipped, removed or blocked)", "catalog grew", "rows retired", or both.
     Net counts only. Why: coverage falls when the catalog grows, even with no test lost, and the
     note says which it was.

@@ -175,7 +175,7 @@ test('Summary page - Evidence links: screenshot under evidenceBase, trace throug
 test('Summary page - Tabs link the coverage page and both reports', () => {
   const html = renderSummaryPage(input());
 
-  assert.match(html, /<a href="https:\/\/site\/coverage\/">Coverage metrics<\/a>/);
+  assert.match(html, /<a href="https:\/\/site\/coverage\/">Coverage Metrics<\/a>/);
   assert.match(html, /<a href="https:\/\/site\/runs\/1\/allure\/" target="_blank" rel="noopener">Full Allure report ↗<\/a>/);
   assert.match(html, /<a href="https:\/\/site\/runs\/1\/playwright\/" target="_blank" rel="noopener">Playwright report ↗<\/a>/);
   assert.match(html, /aria-current="page">Run summary</);
@@ -283,13 +283,14 @@ test('Coverage page - The trend card shows today and a column per window', () =>
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145), coverageEntry('2026-12-15', 0.46, 74, 160)], LINKS);
   const card = trendCard(html);
 
-  assert.match(card, /<h2>Scenario coverage change <span class="muted small">All modules<\/span><\/h2>/);
+  assert.match(card, /<h2>Coverage Trend <span class="muted small">Overall Coverage Score · All modules<\/span><\/h2>/);
   assert.doesNotMatch(card, /class="n"/, 'the Scenarios tile above already shows today\'s figure');
   assert.equal(card.match(/40% → 46%/g)?.length, 3, 'each window shows its from → to percents');
   for (const window of ['Last 7 days', 'Last 30 days', 'Last 90 days']) assert.ok(card.includes(window), window);
   assert.match(card, /<span style="color:var\(--pass\)">\+6 pts<\/span>/);
-  assert.match(card, /58 → 74 \(\+16\)/);
-  assert.match(card, /145 → 160 \(\+15\)/);
+  assert.match(card, /Tested 58 → 74 \(\+16\)/);
+  assert.match(card, /Scenarios 145 → 160 \(\+15\)/);
+  assert.doesNotMatch(card, /Covered|Owed/);
   assert.match(card, /tests added; catalog grew/);
   assert.equal(card.match(/since 2026-12-01 \(first\)/g)?.length, 2, '30 and 90 days reach past the first measurement');
   assert.equal(card.match(/vs 2026-12-01/g)?.length, 1, '7 days reaches it');
@@ -303,17 +304,17 @@ test('Coverage page - Three tiles, label first: Screens, Endpoints and the overa
   assert.equal(tiles.match(/class="kpi"/g)?.length, 3);
   assert.match(tiles, /<div class="t">Screens<\/div><div class="n">50%<\/div><div class="small muted">2 of 4 reached<\/div>/);
   assert.match(tiles, /<div class="t">Endpoints<\/div><div class="n">100%<\/div>/);
-  assert.match(tiles, /<div class="t">Overall coverage score<\/div><div class="n">75% <span class="pill moderate">Moderate<\/span><\/div><div class="small muted">Scenarios: UI 75% · API —<\/div>/);
+  assert.match(tiles, /<div class="t">Overall Coverage Score<\/div><div class="n">75% <span class="pill moderate">Moderate<\/span><\/div><div class="small muted">Scenarios: UI 75% · API —<\/div>/);
   assert.doesNotMatch(tiles, /Coverage rating|>Scenarios<\/div>/, 'one tile holds the score; no separate Scenarios or rating tile');
   assert.match(html, /<th>Rating<\/th>/);
 });
 
-test('Coverage page - The tab, heading and title say Coverage metrics', () => {
+test('Coverage page - The tab, heading and title say Coverage Metrics', () => {
   const html = renderCoveragePage(COVERAGE, [], LINKS);
 
-  assert.match(html, /<title>Coverage metrics<\/title>/);
-  assert.match(html, /<h1>Coverage metrics<\/h1>/);
-  assert.match(html, /aria-current="page"[^>]*>Coverage metrics<\/a>|>Coverage metrics<\/a>/);
+  assert.match(html, /<title>Coverage Metrics<\/title>/);
+  assert.match(html, /<h1>Coverage Metrics<\/h1>/);
+  assert.match(html, /aria-current="page"[^>]*>Coverage Metrics<\/a>|>Coverage Metrics<\/a>/);
 });
 
 test('Coverage page - A window with an unknown percent shows a dash for it', () => {
@@ -326,7 +327,7 @@ test('Coverage page - A drop is red and written with a minus', () => {
   const card = trendCard(renderCoveragePage(COVERAGE, [coverageEntry('2026-12-08', 0.5), coverageEntry('2026-12-15', 0.46)], LINKS));
 
   assert.match(card, /<span style="color:var\(--fail\)">−4 pts<\/span>/);
-  assert.match(card, /Covered —/, 'no counts before the change was recorded');
+  assert.match(card, /Tested —/, 'no counts before the change was recorded');
 });
 
 test('Coverage page - No change is 0 pts, uncoloured', () => {

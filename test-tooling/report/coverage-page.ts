@@ -33,7 +33,7 @@ function totals(figures: CoverageFigures): string {
   return `<section class="kpis">
 ${tile('Screens', pct(figures.screens), `${figures.screens.covered} of ${figures.screens.total} reached`)}
 ${tile('Endpoints', pct(figures.endpoints), `${figures.endpoints.covered} of ${figures.endpoints.total} reached`)}
-${tile('Overall coverage score', `${pct(figures.scenarios)} ${pill(figures.status)}`, `Scenarios: UI ${pct(figures.ui)} · API ${pct(figures.api)}`)}</section>`;
+${tile('Overall Coverage Score', `${pct(figures.scenarios)} ${pill(figures.status)}`, `Scenarios: UI ${pct(figures.ui)} · API ${pct(figures.api)}`)}</section>`;
 }
 
 const DEFAULT_RANGE: WindowDays = 30;
@@ -62,13 +62,13 @@ function windowColumn(daily: CoverageHistoryEntry[], days: WindowDays): string {
   const baseline = e(change.sinceFirst ? `since ${dayLabel(change.from)} (first)` : `vs ${dayLabel(change.from)}`);
   return `<div>${title}<div class="pts">${ptsChange(change.pts)}</div>
 <div class="small">${percentOf(change.from)} → ${percentOf(change.to)}</div>
-${countLine('Covered', change.covered)}${countLine('Owed', change.owed)}
+${countLine('Tested', change.covered)}${countLine('Scenarios', change.owed)}
 ${change.note === null ? '' : `<div class="small muted">${e(change.note)}</div>`}<div class="small muted">${baseline}</div></div>`;
 }
 
-/** How scenario coverage moved over each window. Today's figure is the Overall coverage score tile above. */
+/** How scenario coverage moved over each window. Today's figure is the Overall Coverage Score tile above. */
 function trend(daily: CoverageHistoryEntry[]): string {
-  return `<section class="card trend"><h2>Scenario coverage change <span class="muted small">All modules</span></h2><div class="trend-grid">
+  return `<section class="card trend"><h2>Coverage Trend <span class="muted small">Overall Coverage Score · All modules</span></h2><div class="trend-grid">
 ${WINDOWS.map((days) => windowColumn(daily, days)).join('\n')}</div></section>`;
 }
 
@@ -130,17 +130,17 @@ ${itemList('Screens', m.screenItems)}${itemList('Endpoints', m.endpointItems)}${
 
 export function renderCoveragePage(report: CoverageReport | null, entries: CoverageHistoryEntry[], links: { summary: string }): string {
   const body = report === null
-    ? '<section class="card"><h1>Coverage metrics</h1><p class="placeholder">Coverage not measured yet: the daily scheduled Regression on main measures it.</p></section>'
+    ? '<section class="card"><h1>Coverage Metrics</h1><p class="placeholder">Coverage not measured yet: the daily scheduled Regression on main measures it.</p></section>'
     : [
-      `<section class="card"><h1>Coverage metrics</h1><ul class="notes muted small"><li>Measured ${e(report.measuredAt.slice(0, 10))} at ${e(report.commit.slice(0, 7))}.</li>
+      `<section class="card"><h1>Coverage Metrics</h1><ul class="notes muted small"><li>Measured ${e(report.measuredAt.slice(0, 10))} at ${e(report.commit.slice(0, 7))}.</li>
 <li>A screen or endpoint is reached when a covered scenario row names it.</li>
 <li>Scenarios count the UI and API tests the catalog owes.</li>
 <li>High: 80% and over · Moderate: 50–79% · Low: under 50%.</li></ul></section>`,
       totals(report.totals), history(entries), modules(report),
     ].join('\n');
   return renderLayout({
-    title: 'Coverage metrics',
-    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage metrics', href: './', current: true }],
+    title: 'Coverage Metrics',
+    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage Metrics', href: './', current: true }],
     body,
     script: report !== null && entries.length > 0 ? RANGE_SCRIPT : undefined,
   });
