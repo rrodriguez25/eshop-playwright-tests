@@ -8,6 +8,13 @@ export type CatalogItem = components['schemas']['CatalogItem'];
 export type CatalogType = components['schemas']['CatalogType'];
 export type CatalogBrand = components['schemas']['CatalogBrand'];
 export type PaginatedCatalogItems = components['schemas']['PaginatedItemsOfCatalogItem'];
+export type CatalogFacets = components['schemas']['CatalogFacets'];
+
+/** The types and brands the filter counts are evaluated within. */
+export interface FacetParams {
+  type?: number[];
+  brand?: number[];
+}
 
 export interface NewCatalogItem {
   name: string;
@@ -46,6 +53,13 @@ interface UpdateOutcome {
 interface VersionOutcome {
   status: number;
   title?: string;
+}
+
+/** What a picture request was answered with: a refusal's status, or a picture's type and bytes. */
+export interface PictureOutcome {
+  status: number;
+  contentType?: string;
+  body: Buffer;
 }
 
 /** Endpoints of version 1.0 that a test calls naming another API version, or none. */
@@ -134,11 +148,37 @@ export class CatalogApiService {
     return response.json() as Promise<PaginatedCatalogItems>;
   }
 
+  /**
+   * Version 2.0 filter counts: per brand within the types given, per type within the brands given,
+   * and each group's total. The web app's filters show them (`CatalogSearch.razor`).
+   */
+  async getFacets({ type, brand }: FacetParams = {}): Promise<CatalogFacets> {
+    const qs = new URLSearchParams();
+    qs.set('api-version', '2.0');
+    type?.forEach(t => qs.append('type', String(t)));
+    brand?.forEach(b => qs.append('brand', String(b)));
+    const response = await this.send('2.0', { method: 'get', path: '/api/catalog/items/facets' },
+      () => this.request.get(`${this.baseUrl}/api/catalog/items/facets?${qs.toString()}`));
+    expectOk(response, 'GET /api/catalog/items/facets');
+    return response.json() as Promise<CatalogFacets>;
+  }
+
   async getItem(id: number): Promise<CatalogItem> {
     const response = await this.send('1.0', { method: 'get', path: '/api/catalog/items/{id}' },
       () => this.request.get(`${this.baseUrl}/api/catalog/items/${id}`, { params: { 'api-version': '1.0' } }));
     expectOk(response, `GET /api/catalog/items/${id}`);
     return response.json() as Promise<CatalogItem>;
+  }
+
+  /**
+   * Version 2.0 picture of item `id`, the version eShop's apps ask for. Returns the status for
+   * tests that check a refusal, and the content type and bytes of a picture that is served.
+   */
+  async getItemPicture(id: number): Promise<PictureOutcome> {
+    const response = await this.send('2.0', { method: 'get', path: '/api/catalog/items/{id}/pic' },
+      () => this.request.get(`${this.baseUrl}/api/catalog/items/${id}/pic`, { params: { 'api-version': '2.0' } }));
+    const contentType = response.headers()['content-type'];
+    return { status: response.status(), ...(contentType === undefined ? {} : { contentType }), body: await response.body() };
   }
 
   async getItemsByIds(ids: number[]): Promise<CatalogItem[]> {

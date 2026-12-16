@@ -88,7 +88,10 @@ export class ContractValidator {
     if (!content[mediaType]) {
       throw new ContractError(`${where}: content type "${mediaType}" is not in the contract (documented: ${Object.keys(content).join(', ')})`);
     }
-    if (!schema) return;
+    // A schema under a media type that isn't JSON (an image's bytes, documented as a string of
+    // format byte) describes the raw body, which can't be parsed or validated as JSON: the status
+    // and the content type are the contract there.
+    if (!schema || !isJsonMediaType(mediaType)) return;
 
     let parsed: unknown;
     try {
@@ -150,6 +153,11 @@ const PROBLEM_DETAILS_SCHEMA: JsonSchema = {
     instance: { type: 'string' },
   },
 };
+
+/** `application/json`, or a JSON-based type such as `application/problem+json`. */
+function isJsonMediaType(mediaType: string): boolean {
+  return mediaType === 'application/json' || mediaType.endsWith('+json');
+}
 
 function isInt32(value: number): boolean {
   return Number.isInteger(value) && value >= -(2 ** 31) && value < 2 ** 31;
