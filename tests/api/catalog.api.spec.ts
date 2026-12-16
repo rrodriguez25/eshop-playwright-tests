@@ -394,6 +394,8 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
         catalogApi.getItemPicture(OTHER_PICTURE_ITEM_ID),
       ]);
 
+      expect(namedFile.status, `precondition: seeded item ${PICTURE_ITEM_ID}'s picture is served`).toBe(200);
+      expect(otherFile.status, `precondition: seeded item ${OTHER_PICTURE_ITEM_ID}'s picture is served, so the comparison below is of two pictures`).toBe(200);
       expect(picture.status).toBe(200);
       expect(picture.contentType).toBe('image/webp');
       expect(picture.body.equals(namedFile.body), `bytes of ${pictureFileName}`).toBe(true);
@@ -534,7 +536,7 @@ test.describe('Catalog API', { tag: '@catalog' }, () => {
 });
 
 /** Alphabetical order of names, ignoring case and accents: the same order as `nameOrder` in tests/ui/catalog.ui.spec.ts. */
-const nameOrder =new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare;
+const nameOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare;
 
 /** Ids and counts as numbers, in id order, so two lists of counts compare whatever their order. */
 function byId(counts: { id?: number | string; count: number | string }[]): { id: number; count: number }[] {

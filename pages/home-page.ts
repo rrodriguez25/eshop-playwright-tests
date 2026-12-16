@@ -42,6 +42,8 @@ export class HomePage extends BasePage {
     pageGap: '…',
     emptyHeading: 'No products match these filters',
     emptyMessage: 'Try removing a filter, or start over with the full collection.',
+    /** The product count's word after the number: "1 product", "101 products". */
+    productCount: { one: 'product', other: 'products' },
   } as const;
 
   /**
@@ -51,7 +53,7 @@ export class HomePage extends BasePage {
   static readonly PAGE_SIZE = 9;
 
   /** The product count's text, "101 products" or "1 product", capturing the number. */
-  static readonly PRODUCT_COUNT_PATTERN = /^(\d+) products?$/;
+  static readonly PRODUCT_COUNT_PATTERN = new RegExp(`^(\\d+) (?:${HomePage.TEXTS.productCount.one}|${HomePage.TEXTS.productCount.other})$`);
 
   readonly URL_PATH = '/';
   protected readonly readyIndicator: Locator;
@@ -145,7 +147,8 @@ export class HomePage extends BasePage {
     // The card's name, price and brand are plain spans with no role; their classes are the only hooks.
     this.productNames = this.productLinks.locator('.catalog-product-content .name');
     this.productPrices = this.productLinks.locator('.catalog-product-content .price');
-    this.productBrands = this.productLinks.locator('.catalog-product-brand');    this.pagination = page.getByRole('navigation', { name: HomePage.TEXTS.pagination });
+    this.productBrands = this.productLinks.locator('.catalog-product-brand');
+    this.pagination = page.getByRole('navigation', { name: HomePage.TEXTS.pagination });
     this.previousPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.previousPage });
     this.nextPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.nextPage });
     this.previousPageControl = this.pagination.getByText(HomePage.TEXTS.prev, { exact: true });
@@ -349,6 +352,14 @@ export class HomePage extends BasePage {
         async () => Math.min(...parsePrices(await this.productPrices.allTextContents())),
         { message: `the cheapest product on the page costs at least $${minimum}`, timeout: 5_000 },
       ).toBeGreaterThanOrEqual(minimum);
+    });
+  }
+
+  /** Asserts the count above the grid reads this many products: "1 product", "101 products". */
+  async verifyProductCount(count: number, message?: string): Promise<void> {
+    await test.step(`Verify the catalog counts ${count} products`, async () => {
+      const word = count === 1 ? HomePage.TEXTS.productCount.one : HomePage.TEXTS.productCount.other;
+      await expect(this.productCount, message).toHaveText(`${count} ${word}`);
     });
   }
 

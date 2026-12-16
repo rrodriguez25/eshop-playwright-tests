@@ -20,7 +20,7 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
 
     await homePage.chooseBrand(otherBrand.name);
 
-    await expect(homePage.productCount, 'products of either brand').toHaveText(`${Number(ofBrand.count) + Number(ofOtherBrand.count)} products`);
+    await homePage.verifyProductCount(Number(ofBrand.count) + Number(ofOtherBrand.count), 'products of either brand');
     await homePage.verifyProducts(productsOf(expected, [brand, otherBrand]));
   });
 
@@ -34,7 +34,7 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
 
     await homePage.chooseBrand(brand.name);
 
-    await expect(homePage.productCount).toHaveText(new RegExp(`^${expected.count} products?$`));
+    await homePage.verifyProductCount(Number(expected.count));
     await homePage.verifyProducts(productsOf(expected, [brand], [type]));
   });
 
@@ -71,7 +71,7 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
 
     await homePage.chooseType(type.name);
 
-    await expect(homePage.productCount, `products of type ${type.name}`).toHaveText(`${expected.count} products`);
+    await homePage.verifyProductCount(Number(expected.count), `products of type ${type.name}`);
     await homePage.verifyProducts(productsOf(expected, brands.map(brand => ({ id: Number(brand.id), name: brand.brand })), [type]));
   });
 
@@ -84,7 +84,7 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
     await homePage.chooseBrand(brand.name);
 
     await homePage.verifySelectedFilters({ brands: [otherBrand.name], types: [] });
-    await expect(homePage.productCount, `products of ${otherBrand.name} only`).toHaveText(`${ofOtherBrand.count} products`);
+    await homePage.verifyProductCount(Number(ofOtherBrand.count), `products of ${otherBrand.name} only`);
   });
 
   test('Catalog - Choosing All brands clears the brands and keeps the selected type', claims('CAT-UI-FILTER-ALL', 'ui'), async ({ homePage, catalogApi }) => {
@@ -96,7 +96,7 @@ test.describe('Catalog filters', { tag: '@catalog' }, () => {
     await homePage.chooseAllBrands();
 
     await homePage.verifySelectedFilters({ brands: [], types: [type.name] });
-    await expect(homePage.productCount, `products of type ${type.name}`).toHaveText(`${ofType.count} products`);
+    await homePage.verifyProductCount(Number(ofType.count), `products of type ${type.name}`);
   });
 
   test('Catalog - Clear all filters in the filters panel clears every selected filter', claims('CAT-UI-FILTER-CLEAR-ALL', 'ui'), async ({ page, homePage, catalogApi }) => {
@@ -278,7 +278,7 @@ test.describe('Catalog list', { tag: '@catalog' }, () => {
     await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id] });
 
     await homePage.verifyPageIsOpen();
-    await expect(homePage.productCount).toHaveText(`${matching.count} products`);
+    await homePage.verifyProductCount(Number(matching.count));
     await expect(homePage.productLinks).toHaveCount(HomePage.PAGE_SIZE);
   });
 
@@ -288,7 +288,7 @@ test.describe('Catalog list', { tag: '@catalog' }, () => {
     await homePage.gotoWithQuery({ type: type.id, brand: brand.id });
 
     await homePage.verifyPageIsOpen();
-    await expect(homePage.productCount).toHaveText('1 product');
+    await homePage.verifyProductCount(1);
     await expect(homePage.productLinks).toHaveCount(1);
   });
 
@@ -419,7 +419,7 @@ test.describe('Catalog list', { tag: '@catalog' }, () => {
     await homePage.verifyPageIsOpen();
     // The last page follows from the count this same page shows, so items other tests create
     // or delete can't make the two disagree.
-    const shown = Number((await homePage.productCount.textContent())?.match(/^(\d+)/)?.[1]);
+    const shown = await homePage.productTotal();
     const lastPage = Math.ceil(shown / HomePage.PAGE_SIZE);
     expect(lastPage, 'pages in the whole catalog, enough for a gap after page 6').toBeGreaterThanOrEqual(current + 3);
     const gap = HomePage.TEXTS.pageGap;
