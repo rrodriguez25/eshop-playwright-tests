@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BasePage } from './base-page';
 import { ItemPage } from './item-page';
 
-type SortOption = (typeof HomePage.TEXTS.sortOptions)[keyof typeof HomePage.TEXTS.sortOptions];
+export type SortOption =(typeof HomePage.TEXTS.sortOptions)[keyof typeof HomePage.TEXTS.sortOptions];
 
 /**
  * The catalog at `/`: brand and type filters, product grid, sort control, pagination and the
@@ -78,6 +78,10 @@ export class HomePage extends BasePage {
   readonly productGrid: Locator;
   /** Every product card on the current page; each card is one link to its item page. */
   readonly productLinks: Locator;
+  /** Each product card's name, in the order the cards are shown. */
+  readonly productNames: Locator;
+  /** Each product card's price ("$89.99"), in the order the cards are shown. */
+  readonly productPrices: Locator;
   /** Rendered only when results span more than one page (`HomePage.PAGE_SIZE` products per page). */
   readonly pagination: Locator;
   /** Absent on the first page, where "Prev" is plain text. */
@@ -126,6 +130,9 @@ export class HomePage extends BasePage {
     // The grid has no role or accessible name; its class is the only hook.
     this.productGrid = page.locator('.catalog-items');
     this.productLinks = this.productGrid.getByRole('link');
+    // The card's name and price are plain spans with no role; their classes are the only hooks.
+    this.productNames = this.productLinks.locator('.catalog-product-content .name');
+    this.productPrices = this.productLinks.locator('.catalog-product-content .price');
     this.pagination = page.getByRole('navigation', { name: HomePage.TEXTS.pagination });
     this.previousPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.previousPage });
     this.nextPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.nextPage });
@@ -291,6 +298,40 @@ export class HomePage extends BasePage {
       await this.sortListbox.getByRole('option', { name: option, exact: true }).click();
     });
   }
+
+  /** Asserts the sort control shows this option as the chosen one. */
+  async verifySortOrder(option: SortOption): Promise<void> {
+    await test.step(`Verify the sort control shows ${option}`, async () => {
+      await expect(this.sortCombobox).toHaveAccessibleName(`${HomePage.TEXTS.sortLabel} ${option}`);
+    });
+  }
+
+  /** Asserts the current page shows exactly these product names, in this order. */
+  async verifyProductOrder(names: string[]): Promise<void> {
+    await test.step(`Verify the page shows ${names.length} products in the expected order`, async () => {
+      await expect(this.productNames).toHaveText(names);
+    });
+  }
+
+  /** Asserts every product on the current page costs at least this much. */
+  async verifyEveryPriceAtLeast(minimum: number): Promise<void> {
+    await test.step(`Verify every product on the page costs at least $${minimum}`, async () => {
+      await expect(this.productPrices, 'the page lists products').not.toHaveCount(0);
+      await expect.poll(
+        async () => Math.min(...parsePrices(await this.productPrices.allTextContents())),
+        { message: `the cheapest product on the page costs at least $${minimum}`, timeout: 5_000 },
+      ).toBeGreaterThanOrEqual(minimum);
+    });
+  }
+}
+
+/** The amounts of prices as the catalog shows them ("$1,299.99" is 1299.99). */
+export function parsePrices(texts: string[]): number[] {
+  return texts.map(text => {
+    const amount = Number(text.replace(/[$,\s]/g, ''));
+    if (Number.isNaN(amount)) throw new Error(`"${text}" is not a price`);
+    return amount;
+  });
 }
 
 /** Matches a filter option's accessible name: its label, a space, then the live count. */

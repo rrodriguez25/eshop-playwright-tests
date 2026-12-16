@@ -1,6 +1,6 @@
-import { claims, expect, test } from '../../fixtures/test';
+import { claims, expect, knownBug, test } from '../../fixtures/test';
 import type { PaginatedCatalogItems } from '../../api/catalog-api-service';
-import { HomePage } from '../../pages/home-page';
+import { HomePage, parsePrices, type SortOption } from '../../pages/home-page';
 import { itemCountsByBrand, itemCountsByType, seededTypesAndBrands, typeAndBrandWithNoProducts, typeAndBrandWithOneProduct, type NamedId } from '../../helpers/api/catalog';
 
 /**
@@ -343,6 +343,141 @@ test.describe('Catalog list', { tag: '@catalog' }, () => {
     await expect(homePage.pagination, 'the whole catalog spans several pages').toBeVisible();
   });
 });
+
+/**
+ * The sort control reorders the cards of the page shown, in the browser. These tests read pages of
+ * brands only seeded items have, so other tests' items never change what they sort. Each test's
+ * browser starts with no saved sort choice, so the page opens in name order.
+ */
+test.describe('Catalog sort', { tag: '@catalog' }, () => {
+  const { nameAscending, nameDescending, priceAscending, priceDescending } = HomePage.TEXTS.sortOptions;
+
+  test('Catalog - Sorting by Name: Z to A lists the products in reverse name order', claims('CAT-UI-SORT', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [, brand] } = await seededTypesAndBrands(catalogApi);
+    const shown = await catalogApi.getItems({ brand: [brand.id], pageSize: HomePage.PAGE_SIZE });
+    await homePage.gotoWithQuery({ brand: brand.id });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.sortBy(nameDescending);
+
+    await homePage.verifyProductOrder(namesSortedBy(shown, nameDescending));
+  });
+
+  test('Catalog - Sorting by Name: A to Z lists the products in name order', claims('CAT-UI-SORT', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [, brand] } = await seededTypesAndBrands(catalogApi);
+    const shown = await catalogApi.getItems({ brand: [brand.id], pageSize: HomePage.PAGE_SIZE });
+    await homePage.gotoWithQuery({ brand: brand.id });
+    await homePage.verifyPageIsOpen();
+    // The page opens in name order; sorting another way first makes the choice below do the work.
+    await homePage.sortBy(priceDescending);
+
+    await homePage.sortBy(nameAscending);
+
+    await homePage.verifyProductOrder(namesSortedBy(shown, nameAscending));
+  });
+
+  test('Catalog - Sorting by Price: Low to High lists the cheapest product first', claims('CAT-UI-SORT', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [, brand] } = await seededTypesAndBrands(catalogApi);
+    const shown = await catalogApi.getItems({ brand: [brand.id], pageSize: HomePage.PAGE_SIZE });
+    await homePage.gotoWithQuery({ brand: brand.id });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.sortBy(priceAscending);
+
+    await homePage.verifyProductOrder(namesSortedBy(shown, priceAscending));
+  });
+
+  test('Catalog - Sorting by Price: High to Low lists the dearest product first', claims('CAT-UI-SORT', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [, brand] } = await seededTypesAndBrands(catalogApi);
+    const shown = await catalogApi.getItems({ brand: [brand.id], pageSize: HomePage.PAGE_SIZE });
+    await homePage.gotoWithQuery({ brand: brand.id });
+    await homePage.verifyPageIsOpen();
+
+    await homePage.sortBy(priceDescending);
+
+    await homePage.verifyProductOrder(namesSortedBy(shown, priceDescending));
+  });
+
+  test('Catalog - Sorting by price lists products of equal price in name order', claims('CAT-UI-SORT', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [, brand] } = await seededTypesAndBrands(catalogApi);
+    const shown = await catalogApi.getItems({ brand: [brand.id], pageSize: HomePage.PAGE_SIZE });
+    const prices = shown.data.map(item => Number(item.price));
+    // Precondition: the page has products of equal price, so their order is the tie-break's.
+    expect(new Set(prices).size, `distinct prices on the first page of ${brand.name}`).toBeLessThan(prices.length);
+    await homePage.gotoWithQuery({ brand: brand.id });
+    await homePage.verifyPageIsOpen();
+    // In reverse name order, products of equal price only end up in name order by the tie-break.
+    await homePage.sortBy(nameDescending);
+
+    await homePage.sortBy(priceAscending);
+
+    await homePage.verifyProductOrder(namesSortedBy(shown, priceAscending));
+  });
+
+  test('Catalog - The chosen sort order stays selected and applied on the next catalog page', claims('CAT-UI-SORT-KEPT', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
+    const secondPage = await catalogApi.getItems({ brand: [brand.id, otherBrand.id], pageIndex: 1, pageSize: HomePage.PAGE_SIZE });
+    await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id] });
+    await homePage.verifyPageIsOpen();
+    await homePage.sortBy(priceDescending);
+
+    await homePage.nextPageLink.click();
+
+    await expect(homePage.currentPage).toHaveText('2');
+    await homePage.verifySortOrder(priceDescending);
+    await homePage.verifyProductOrder(namesSortedBy(secondPage, priceDescending));
+  });
+
+  test('Catalog - The chosen sort order is still selected and applied when the catalog is opened again', claims('CAT-UI-SORT-KEPT', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [, brand] } = await seededTypesAndBrands(catalogApi);
+    const shown = await catalogApi.getItems({ brand: [brand.id], pageSize: HomePage.PAGE_SIZE });
+    await homePage.gotoWithQuery({ brand: brand.id });
+    await homePage.verifyPageIsOpen();
+    await homePage.sortBy(priceDescending);
+
+    await homePage.gotoWithQuery({ brand: brand.id });
+
+    await homePage.verifyPageIsOpen();
+    await homePage.verifySortOrder(priceDescending);
+    await homePage.verifyProductOrder(namesSortedBy(shown, priceDescending));
+  });
+
+  test('Catalog - Sorted by price from low to high, the next page costs at least as much as the page before', claims('CAT-UI-SORT-WHOLE-RESULT', 'ui'), async ({ homePage, catalogApi }) => {
+    const { brands: [brand, otherBrand] } = await seededTypesAndBrands(catalogApi);
+    await homePage.gotoWithQuery({ brand: [brand.id, otherBrand.id] });
+    await homePage.verifyPageIsOpen();
+    await expect(homePage.productLinks, 'the first page has loaded').toHaveCount(HomePage.PAGE_SIZE);
+    await homePage.sortBy(priceAscending);
+    // Sorted from low to high, the last product on the page is the dearest one shown.
+    const lastPrice = Math.max(...parsePrices(await homePage.productPrices.allTextContents()));
+
+    await homePage.nextPageLink.click();
+
+    await expect(homePage.currentPage).toHaveText('2');
+    // Bug: the sort reorders only the page shown, so the next page starts below the last price.
+    await knownBug('issue-2026-12-15-37655', async () => {
+      await homePage.verifyEveryPriceAtLeast(lastPrice);
+    });
+  });
+});
+
+const nameOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare;
+
+/** How each sort option orders two products, before the tie-break by name. */
+const SORT_ORDERS: Record<SortOption, (a: { name: string; price: number }, b: { name: string; price: number }) => number> = {
+  [HomePage.TEXTS.sortOptions.nameAscending]: (a, b) => nameOrder(a.name, b.name),
+  [HomePage.TEXTS.sortOptions.nameDescending]: (a, b) => nameOrder(b.name, a.name),
+  [HomePage.TEXTS.sortOptions.priceAscending]: (a, b) => a.price - b.price,
+  [HomePage.TEXTS.sortOptions.priceDescending]: (a, b) => b.price - a.price,
+};
+
+/** The names of an item list page's items in the order a sort option should show them: equal ones in name order. */
+function namesSortedBy(page: PaginatedCatalogItems, option: SortOption): string[] {
+  return page.data
+    .map(item => ({ name: item.name, price: Number(item.price) }))
+    .sort((a, b) => SORT_ORDERS[option](a, b) || nameOrder(a.name, b.name))
+    .map(product => product.name);
+}
 
 /** The catalog's address for a page of these brands: no `page` value on the first page. */
 function pageAddress(brands: NamedId[], pageNumber: number): (url: URL) => boolean {
