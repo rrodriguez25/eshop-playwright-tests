@@ -331,8 +331,8 @@ writer's and the reviewer's JSON results:
   empty group is left out):
   - **Fix or decide before merging:** rows set aside and why, findings the writer disputed, the
     nits the writer disputed in the nit round and the nit review's own nits, and a passing
-    review's nits when the nit round dropped its fixes. In Mine and Harvest: questions and
-    warnings.
+    review's nits when the nit round dropped its fixes. A review finding's suggested fix goes
+    on a line of its own under its box. In Mine and Harvest: questions and warnings.
   - **To do by hand:** why the run stopped, if it stopped early; what the agents couldn't do
     (`todo` in their answer, such as an edit outside the folders they may write); and what the
     script found that needs a person (`attention.txt`: uncommitted changes, an inventory that

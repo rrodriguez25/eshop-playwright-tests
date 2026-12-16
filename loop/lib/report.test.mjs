@@ -168,7 +168,8 @@ test('body: after a nit round that was dropped, the passing review\'s nits are l
 
   assert.match(body, /\(passed; 2 review rounds; nit fixes dropped\): Two rows about card types\./, 'the batch as it passed review');
   assert.doesNotMatch(body, /Dropped version/);
-  assert.match(body, /- \[ \] Batch 1, left by the passing review: \*\*nit\*\* .*A long title\./);
+  assert.match(body, /- \[ \] Batch 1, left by the passing review: \*\*nit\*\* [^\n]*A long title\.\n  - Fix: Read it back\.\n/, 'the suggested fix on a line of its own');
+  assert.doesNotMatch(body, /A long title\. Fix:/);
   assert.match(body, /the nit fixes were dropped, so its nits are listed as the review left them\. Why: the nit review's verdict was changes-needed/);
 });
 
@@ -230,7 +231,7 @@ test('body: Needs attention groups what to fix or decide, what to do by hand and
   assert.match(know, /Batch 1, test data: Each test creates a user, deleted at teardown\./);
   assert.match(know, /moved files the agent left untracked/);
   assert.doesNotMatch(todo + decide, /moved files the agent left untracked/);
-  for (const line of `${decide}\n${todo}`.split('\n')) assert.match(line, /^- \[ \] /, 'items to act on are boxes to tick');
+  for (const line of `${decide}\n${todo}`.split('\n')) assert.match(line, /^- \[ \] |^  - Fix: /, 'items to act on are boxes to tick, a suggested fix on a line under its box');
   for (const line of know.split('\n')) assert.match(line, /^- (?!\[ \])/, 'information is a plain list');
 });
 

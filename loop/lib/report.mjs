@@ -63,6 +63,11 @@ function findingLine(f) {
   return `**${f.severity}**${unsure} \`${where}\`: ${f.summary}${scenario} Fix: ${f.fix}`;
 }
 
+/** A finding in the pull request's checklist: as findingLine, with the suggested fix on a line of its own. */
+function findingItem(f) {
+  return `${findingLine({ ...f, fix: '' }).replace(/ Fix: $/, '')}\n  - Fix: ${f.fix}`;
+}
+
 /**
  * How many tests the pull request adds, from the batches that passed review (the ones pushed):
  * unique test titles, so a test claiming two rows, or changed again in a later batch, counts once.
@@ -205,10 +210,10 @@ function body(dir) {
       const outcome = b.nits.outcome ?? '';
       const handled = outcome === 'fixed' || outcome === 'all disputed';
       const findings = (last.findings ?? []).filter((f) => !handled || f.severity !== 'nit');
-      for (const f of findings) decide.push(`Batch ${b.n}, left by the passing review: ${findingLine(f)}`);
+      for (const f of findings) decide.push(`Batch ${b.n}, left by the passing review: ${findingItem(f)}`);
       if (handled) {
         for (const d of b.nits.writer?.disputed ?? []) decide.push(`Batch ${b.n}: the writer disputed a nit, "${d.finding}": ${d.why}`);
-        for (const f of b.nits.review?.findings ?? []) decide.push(`Batch ${b.n}, left by the nit review: ${findingLine(f)}`);
+        for (const f of b.nits.review?.findings ?? []) decide.push(`Batch ${b.n}, left by the nit review: ${findingItem(f)}`);
       }
       if (outcome === 'fixed') know.push(`Batch ${b.n}: the writer fixed the passing review's nits, and a review of just those fixes passed.`);
       if (outcome.startsWith('dropped')) {
