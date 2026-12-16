@@ -35,10 +35,22 @@ function checkLines(checks) {
   return (checks ?? []).map((c) => `\`${c.command}\`: ${c.result}`);
 }
 
+/**
+ * A logged bug: its id and title, then Expected, Actual and Source each on a line of their own. An
+ * answer written before those fields existed has one `evidence` string, kept on the title's line.
+ */
+function bugLine(bug) {
+  if (bug.expected === undefined && bug.actual === undefined && bug.source === undefined) return `${bug.id}: ${bug.title}. ${bug.evidence ?? ''}`.trimEnd();
+  const details = [['Expected', bug.expected], ['Actual', bug.actual], ['Source', bug.source]]
+    .filter(([, value]) => value)
+    .map(([label, value]) => `\n  - ${label}: ${value}`);
+  return `${bug.id}: ${bug.title}${details.join('')}`;
+}
+
 function batchMarkdown(answer) {
   const parts = [answer.summary, '', 'Rows:', list((answer.rows ?? []).map(rowLine))];
   if (answer.added?.length) parts.push('', 'Added or changed:', list(answer.added.map((a) => `\`${a.file}\`: ${a.what}`)));
-  if (answer.bugs?.length) parts.push('', 'Bugs logged:', list(answer.bugs.map((b) => `${b.id}: ${b.title}. ${b.evidence}`)));
+  if (answer.bugs?.length) parts.push('', 'Bugs logged:', list(answer.bugs.map(bugLine)));
   if (answer.disputed?.length) parts.push('', 'Findings disputed:', list(answer.disputed.map((d) => `${d.finding}: ${d.why}`)));
   if (answer.checks?.length) parts.push('', "The writer's checks:", list(checkLines(answer.checks)));
   return parts.join('\n');
@@ -49,6 +61,11 @@ function findingLine(f) {
   const scenario = f.failure_scenario ? ` When: ${f.failure_scenario}` : '';
   const unsure = f.uncertain ? ' (not verified)' : '';
   return `**${f.severity}**${unsure} \`${where}\`: ${f.summary}${scenario} Fix: ${f.fix}`;
+}
+
+/** A finding in the pull request's checklist: as findingLine, with the suggested fix on a line of its own. */
+function findingItem(f) {
+  return `${findingLine({ ...f, fix: '' }).replace(/ Fix: $/, '')}\n  - Fix: ${f.fix}`;
 }
 
 /**
@@ -170,7 +187,7 @@ function body(dir) {
   out.push('### Issues found', '');
   const bugs = added.flatMap((b) => b.writer.bugs ?? []);
   const blocked = added.flatMap((b) => (b.writer.rows ?? []).filter((r) => r.result === 'blocked'));
-  if (bugs.length) out.push('Bugs logged in `data/bugs.json`:', list(bugs.map((x) => `${x.id}: ${x.title}. ${x.evidence}`)), '');
+  if (bugs.length) out.push('Bugs logged in `data/bugs.json`:', list(bugs.map(bugLine)), '');
   if (blocked.length) out.push('Rows left blocked by a known bug:', list(blocked.map((r) => r.id)), '');
   if (!bugs.length && !blocked.length) out.push('None.', '');
 
@@ -193,10 +210,10 @@ function body(dir) {
       const outcome = b.nits.outcome ?? '';
       const handled = outcome === 'fixed' || outcome === 'all disputed';
       const findings = (last.findings ?? []).filter((f) => !handled || f.severity !== 'nit');
-      for (const f of findings) decide.push(`Batch ${b.n}, left by the passing review: ${findingLine(f)}`);
+      for (const f of findings) decide.push(`Batch ${b.n}, left by the passing review: ${findingItem(f)}`);
       if (handled) {
         for (const d of b.nits.writer?.disputed ?? []) decide.push(`Batch ${b.n}: the writer disputed a nit, "${d.finding}": ${d.why}`);
-        for (const f of b.nits.review?.findings ?? []) decide.push(`Batch ${b.n}, left by the nit review: ${findingLine(f)}`);
+        for (const f of b.nits.review?.findings ?? []) decide.push(`Batch ${b.n}, left by the nit review: ${findingItem(f)}`);
       }
       if (outcome === 'fixed') know.push(`Batch ${b.n}: the writer fixed the passing review's nits, and a review of just those fixes passed.`);
       if (outcome.startsWith('dropped')) {
