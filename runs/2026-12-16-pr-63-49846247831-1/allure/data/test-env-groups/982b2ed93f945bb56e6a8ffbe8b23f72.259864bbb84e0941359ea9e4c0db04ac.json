@@ -1,0 +1,1 @@
+{"id":"982b2ed93f945bb56e6a8ffbe8b23f72.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/ordering.api.spec.ts › Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token","name":"Ordering - GET /api/orders/{orderId} returns 401 without a token","status":"passed","testResultsByEnv":{"default":"0301ad8827c3fbaa1ea7ac08994820b0"}}
