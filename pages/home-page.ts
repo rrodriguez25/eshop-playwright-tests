@@ -84,8 +84,6 @@ export class HomePage extends BasePage {
   readonly productPrices: Locator;
   /** Each product card's brand, shown over its picture, in the order the cards are shown. */
   readonly productBrands: Locator;
-  /** Each product card's picture; its accessible name is the product's name. */
-  readonly productPictures: Locator;
   /** Rendered only when results span more than one page (`HomePage.PAGE_SIZE` products per page). */
   readonly pagination: Locator;
   /** Absent on the first page, where "Prev" is plain text. */
@@ -137,9 +135,7 @@ export class HomePage extends BasePage {
     // The card's name, price and brand are plain spans with no role; their classes are the only hooks.
     this.productNames = this.productLinks.locator('.catalog-product-content .name');
     this.productPrices = this.productLinks.locator('.catalog-product-content .price');
-    this.productBrands = this.productLinks.locator('.catalog-product-brand');
-    this.productPictures = this.productLinks.getByRole('img');
-    this.pagination = page.getByRole('navigation', { name: HomePage.TEXTS.pagination });
+    this.productBrands = this.productLinks.locator('.catalog-product-brand');    this.pagination = page.getByRole('navigation', { name: HomePage.TEXTS.pagination });
     this.previousPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.previousPage });
     this.nextPageLink = this.pagination.getByRole('link', { name: HomePage.TEXTS.nextPage });
     this.previousPageControl = this.pagination.getByText(HomePage.TEXTS.prev, { exact: true });
