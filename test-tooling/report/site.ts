@@ -13,7 +13,7 @@ import { renderBadge } from './badge';
 import { percent, type CoverageReport } from './coverage';
 import { renderCoveragePage } from './coverage-page';
 import {
-  appendJsonLine, appendJsonLineWithinDays, COVERAGE_HISTORY_DAYS, isCoverageHistoryEntry, isSummaryHistoryEntry, pruneJsonLines, readJsonLines,
+  appendJsonLine, appendJsonLineWithinDays, COVERAGE_HISTORY_DAYS, isCoverageHistoryEntry, pruneJsonLines, readJsonLines, readSummaryHistory,
   type CoverageHistoryEntry, type SummaryHistoryEntry,
 } from './history';
 import { collectMetadata, type RunMetadata } from './metadata';
@@ -181,13 +181,13 @@ export function buildSite(input: SiteInput): SiteOutcome {
     date: runResults.startTime,
     commit: input.env.GITHUB_SHA ?? 'local',
     verdict: verdict.kind,
-    passRate: verdict.passRate,
+    health: verdict.health,
     counts,
     durationMs: runResults.durationMs,
     flakyTests: [...flakyTitles],
     areas,
   };
-  const pastTrend = readJsonLines(summaryHistoryFile, isSummaryHistoryEntry).entries;
+  const pastTrend = readSummaryHistory(summaryHistoryFile).entries;
   const trend = plan.appendHistory && entry ? [...pastTrend, entry] : pastTrend;
   const summaryTests: SummaryTest[] = tests.map((test) => ({
     ...test,

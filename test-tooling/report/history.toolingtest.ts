@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeTempDir } from '../test-support';
-import { appendJsonLine, appendJsonLineWithinDays, isCoverageHistoryEntry, pruneJsonLines, readJsonLines, type CoverageHistoryEntry } from './history';
+import { appendJsonLine, appendJsonLineWithinDays, isCoverageHistoryEntry, pruneJsonLines, readJsonLines, readSummaryHistory, type CoverageHistoryEntry } from './history';
 
 function entry(n: number): CoverageHistoryEntry {
   return { date: `2026-12-${String(n % 28 + 1).padStart(2, '0')}`, commit: `c${n}`, screens: 0.5, endpoints: null, scenarios: 0.4, ui: 0.5, api: 0.3 };
@@ -70,4 +70,37 @@ test('History - Appending within days keeps a line it cannot date', () => {
   appendJsonLineWithinDays(file, { ...entry(1), date: '2026-12-15' }, 120);
 
   assert.equal(readJsonLines(file, isCoverageHistoryEntry).skipped, 1);
+});
+
+const SUMMARY_BASE = {
+  runId: '1', runUrl: 'https://example.test/runs/1', date: '2026-12-01T06:00:00Z', commit: 'abc',
+  durationMs: 1000, flakyTests: [], areas: {},
+};
+
+test('History - An old GO/NO-GO line is converted from its counts', () => {
+  const file = join(makeTempDir(), 'summary-history.jsonl');
+  appendJsonLine(file, { ...SUMMARY_BASE, verdict: 'NO-GO', passRate: 0.978, counts: { total: 100, passed: 90, failed: 2, knownBugs: 8, flaky: 0, skipped: 0 } });
+
+  const { entries, skipped } = readSummaryHistory(file);
+
+  assert.equal(skipped, 0);
+  assert.equal(entries[0]?.verdict, 'BLOCKED');
+  assert.equal(entries[0]?.health, 0.9);
+  assert.equal(entries[0] !== undefined && 'passRate' in entries[0], false);
+});
+
+test('History - A new line is read as it is', () => {
+  const file = join(makeTempDir(), 'summary-history.jsonl');
+  const line = { ...SUMMARY_BASE, verdict: 'READY', health: 0.95, counts: { total: 20, passed: 19, failed: 0, knownBugs: 1, flaky: 0, skipped: 0 } };
+  appendJsonLine(file, line);
+
+  assert.deepEqual(readSummaryHistory(file).entries, [line]);
+});
+
+test('History - A summary line of neither shape is skipped', () => {
+  const file = join(makeTempDir(), 'summary-history.jsonl');
+  appendJsonLine(file, { ...SUMMARY_BASE, verdict: 'MAYBE', health: 0.5, counts: {} });
+  appendJsonLine(file, { ...SUMMARY_BASE, verdict: 'GO', passRate: 1 });
+
+  assert.deepEqual(readSummaryHistory(file), { entries: [], skipped: 2 });
 });

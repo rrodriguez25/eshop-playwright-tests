@@ -15,8 +15,9 @@ export interface SummaryHistoryEntry {
   runUrl: string;
   date: string;
   commit: string;
-  verdict: 'GO' | 'NO-GO';
-  passRate: number;
+  verdict: 'READY' | 'BLOCKED';
+  /** Regression health: present known bugs count as failures. */
+  health: number;
   counts: RunCounts;
   durationMs: number;
   /** Titles Allure marked flaky in this run, whatever their status. */
@@ -46,12 +47,61 @@ export const COVERAGE_HISTORY_DAYS = 120;
 const isNumberOrNull = (value: unknown) => value === null || typeof value === 'number';
 const isNumberOrAbsent = (value: unknown) => value === undefined || typeof value === 'number';
 
-export function isSummaryHistoryEntry(value: unknown): value is SummaryHistoryEntry {
-  return isRecord(value)
-    && typeof value.runId === 'string' && typeof value.date === 'string' && typeof value.commit === 'string'
-    && (value.verdict === 'GO' || value.verdict === 'NO-GO') && typeof value.passRate === 'number'
-    && isRecord(value.counts) && typeof value.durationMs === 'number'
-    && Array.isArray(value.flakyTests) && isRecord(value.areas);
+const isCount = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
+const COUNT_KEYS = ['total', 'passed', 'failed', 'knownBugs', 'flaky', 'skipped'] as const;
+
+function toRunCounts(value: unknown): RunCounts | null {
+  if (!isRecord(value) || !COUNT_KEYS.every((key) => isCount(value[key]))) return null;
+  const count = (key: (typeof COUNT_KEYS)[number]) => Number(value[key]);
+  return {
+    total: count('total'), passed: count('passed'), failed: count('failed'),
+    knownBugs: count('knownBugs'), flaky: count('flaky'), skipped: count('skipped'),
+  };
+}
+
+/**
+ * A summary history line as an entry, or null when it can't be read. Lines written before merge
+ * readiness (`GO`/`NO-GO` with a `passRate`) are converted from their counts: health is
+ * passed / (passed + failed + knownBugs), and the run was BLOCKED if any test failed.
+ */
+export function toSummaryHistoryEntry(value: unknown): SummaryHistoryEntry | null {
+  if (!isRecord(value)) return null;
+  const counts = toRunCounts(value.counts);
+  const { runId, runUrl, date, commit, durationMs, flakyTests, areas } = value;
+  if (counts === null || typeof runId !== 'string' || typeof date !== 'string' || typeof commit !== 'string'
+    || typeof durationMs !== 'number' || !Array.isArray(flakyTests) || !isRecord(areas)) return null;
+  const base = {
+    runId, runUrl: typeof runUrl === 'string' ? runUrl : '', date, commit, counts, durationMs,
+    flakyTests: flakyTests.filter((title): title is string => typeof title === 'string'),
+    areas: Object.fromEntries(Object.entries(areas).flatMap(([area, tally]) =>
+      isRecord(tally) && isCount(tally.passed) && isCount(tally.failed) ? [[area, { passed: Number(tally.passed), failed: Number(tally.failed) }]] : [])),
+  };
+  if ((value.verdict === 'READY' || value.verdict === 'BLOCKED') && typeof value.health === 'number') {
+    return { ...base, verdict: value.verdict, health: value.health };
+  }
+  if ((value.verdict === 'GO' || value.verdict === 'NO-GO') && typeof value.passRate === 'number') {
+    const measured = counts.passed + counts.failed + counts.knownBugs;
+    if (measured === 0) return null;
+    return { ...base, verdict: counts.failed === 0 ? 'READY' : 'BLOCKED', health: counts.passed / measured };
+  }
+  return null;
+}
+
+/** The summary history, old lines converted; a line that can't be read is skipped and counted. */
+export function readSummaryHistory(file: string): { entries: SummaryHistoryEntry[]; skipped: number } {
+  const entries: SummaryHistoryEntry[] = [];
+  let skipped = 0;
+  for (const line of lines(file)) {
+    let entry: SummaryHistoryEntry | null = null;
+    try {
+      entry = toSummaryHistoryEntry(JSON.parse(line));
+    } catch {
+      entry = null;
+    }
+    if (entry === null) skipped += 1;
+    else entries.push(entry);
+  }
+  return { entries, skipped };
 }
 
 export function isCoverageHistoryEntry(value: unknown): value is CoverageHistoryEntry {
