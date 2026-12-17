@@ -29,7 +29,7 @@ const COUNTS: RunCounts = { total: 4, passed: 2, failed: 1, knownBugs: 1, flaky:
 function input(overrides: Partial<SummaryPageInput> = {}): SummaryPageInput {
   return {
     metadata: METADATA,
-    verdict: { kind: 'GO', passRate: 0.95 },
+    verdict: { kind: 'READY', health: 0.95, newFailures: 0, needsReview: [] },
     counts: COUNTS,
     durationMs: 3_725_000,
     tests: [summaryTest()],
@@ -92,23 +92,29 @@ test('Summary page - Test titles and errors are escaped', () => {
   assert.ok(!html.includes('<script>alert'));
 });
 
-test('Summary page - Banner shows GO, NO-GO or INCOMPLETE with its reasons', () => {
-  const go = renderSummaryPage(input());
-  const incomplete = renderSummaryPage(input({ verdict: { kind: 'INCOMPLETE', passRate: 0.97, reasons: ['Preflight did not run', '1 of 2 shard(s) produced no results'] } }));
+test('Summary page - Banner shows readiness and health, or INCOMPLETE with its reasons', () => {
+  const ready = renderSummaryPage(input({ verdict: { kind: 'READY', health: 0.955, newFailures: 0, needsReview: [] } }));
+  const blocked = renderSummaryPage(input({ verdict: { kind: 'BLOCKED', health: 0.8996, newFailures: 3, needsReview: [] } }));
+  const one = renderSummaryPage(input({ verdict: { kind: 'BLOCKED', health: 0.99, newFailures: 1, needsReview: [] } }));
+  const incomplete = renderSummaryPage(input({ verdict: { kind: 'INCOMPLETE', health: 0.97, reasons: ['Preflight did not run', '1 of 2 shard(s) produced no results'], needsReview: [] } }));
 
-  assert.match(go, /class="banner go"><div class="verdict">95% · GO<\/div><div>Ready to release<\/div>/);
+  assert.match(ready, /class="banner ready"><div class="verdict">Ready · 95\.5% health<\/div><div>No new failures<\/div><\/div>/);
+  assert.match(blocked, /class="banner blocked"><div class="verdict">Blocked · 89\.9% health<\/div><div>3 new failures<\/div><\/div>/);
+  assert.match(one, /<div>1 new failure<\/div>/);
   assert.match(incomplete, /class="banner incomplete"><div class="verdict">INCOMPLETE<\/div><div>No verdict: the run didn&#39;t test everything<\/div>/);
   assert.ok(incomplete.includes('<li>Preflight did not run</li>'));
   assert.ok(incomplete.includes('<li>1 of 2 shard(s) produced no results</li>'));
+  for (const html of [ready, blocked]) {
+    assert.ok(!/\bGO\b|NO-GO|threshold|Ready to release/.test(html));
+  }
 });
 
-test('Summary page - Banner shows only the floored rate and the verdict', () => {
-  const html = renderSummaryPage(input({ verdict: { kind: 'NO-GO', passRate: 0.8996 } }));
+test('Summary page - Looks-fixed bugs are listed for review', () => {
+  const listed = renderSummaryPage(input({ verdict: { kind: 'READY', health: 1, newFailures: 0, needsReview: ['issue-2026-11-25-49350'] } }));
+  const none = renderSummaryPage(input());
 
-  assert.match(html, /class="banner no-go"><div class="verdict">89\.9% · NO-GO<\/div><div>Not ready to release<\/div><\/div>/);
-  assert.ok(!html.includes('known bugs excluded'));
-  assert.ok(!html.includes('threshold'));
-  assert.ok(!html.includes('90.0%'));
+  assert.match(listed, /Looks fixed, needs review[\s\S]*?issue-2026-11-25-49350/);
+  assert.ok(!none.includes('Looks fixed, needs review'));
 });
 
 test('Summary page - Theme toggle switches light and dark and remembers the choice', () => {
@@ -135,6 +141,24 @@ test('Summary page - KPIs show counts and the total duration', () => {
   assert.match(html, /<div class="n">4<\/div><div class="l">Total<\/div>/);
   assert.match(html, /<div class="n">1<\/div><div class="l">Known bugs<\/div>/);
   assert.ok(html.includes('1h 2m 5s'));
+});
+
+test('Summary page - Count tiles are Total, Passed, Failed, Known bugs, Skipped, Total duration', () => {
+  const html = renderSummaryPage(input({ counts: { total: 9, passed: 4, failed: 3, knownBugs: 1, flaky: 2, skipped: 1 } }));
+  const tiles = html.match(/<section class="kpis">[\s\S]*?<\/section>/)?.[0] ?? '';
+
+  assert.deepEqual([...tiles.matchAll(/<div class="l">([^<]*)<\/div>/g)].map((m) => m[1]), ['Total', 'Passed', 'Failed', 'Known bugs', 'Skipped', 'Total duration']);
+  assert.match(tiles, /<div class="n">1<\/div><div class="l">Skipped<\/div>/);
+  assert.match(tiles, /<div class="n">3<\/div><div class="l">Failed<\/div><div class="sub">2 flaky<\/div>/);
+  assert.ok(!renderSummaryPage(input()).includes('flaky</div>'), 'no flaky line at 0');
+});
+
+test('Summary page - The donut stays titled Results, and the trend and hotspots show health', () => {
+  const html = renderSummaryPage(input());
+
+  assert.match(html, /<h2>Results<\/h2>/);
+  assert.match(html, /<h2>Health, last 20 runs<\/h2>/);
+  assert.match(html, /<h2>Hotspots<\/h2><table><thead><tr><th>Area<\/th><th class="num">Health<\/th>/);
 });
 
 test('Summary page - Failed tab is the default and lists not-triaged tests only', () => {
@@ -164,10 +188,16 @@ test('Summary page - Empty history and missing coverage render placeholders', ()
 
 test('Summary page - Trend note shows above the trend, and hotspots show rows covered', () => {
   const entry: SummaryHistoryEntry = {
-    runId: '9', runUrl: 'u', date: '2026-12-13T04:00:00Z', commit: 'c', verdict: 'NO-GO', passRate: 0.8,
+    runId: '9', runUrl: 'u', date: '2026-12-13T04:00:00Z', commit: 'c', verdict: 'BLOCKED', health: 0.8,
     counts: COUNTS, durationMs: 1, flakyTests: ['Catalog - Wobbly'], areas: {},
   };
-  const html = renderSummaryPage(input({ trend: [entry, { ...entry, runId: '10', flakyTests: ['Catalog - Wobbly'] }], trendNote: "main's trend; this run is not in it", coverage: COVERAGE }));
+  const html = renderSummaryPage(input({ trend: [entry, { ...entry, runId: '10', flakyTests: ['Catalog - Wobbly'], verdict: 'READY', health: 0.955 }], trendNote: "main's trend; this run is not in it", coverage: COVERAGE }));
+  const trend = html.match(/<h2>Health, last 20 runs<\/h2>[\s\S]*?<\/section>/)?.[0] ?? '';
+
+  assert.ok(!trend.includes('stroke-dasharray') && !trend.includes('90%'), 'no threshold line');
+  assert.match(trend, /<title>2026-12-13: Ready 95\.5% health \(4 tests\)<\/title>/);
+  assert.match(trend, /<title>2026-12-13: Blocked 80% health \(4 tests\)<\/title>/);
+  assert.match(trend, /<\/i>Ready<\/span><span><i[^>]*><\/i>Blocked<\/span>/);
 
   assert.ok(html.includes('main&#39;s trend; this run is not in it'));
   assert.ok(!html.includes('No history yet'));
@@ -234,13 +264,14 @@ test('Coverage page - Status pills and per-module lists', () => {
   assert.match(html, /<a href="https:\/\/site\/latest\/">Run summary<\/a>/);
 });
 
-test('Badge - GO is green with the floored rate, INCOMPLETE is never produced', () => {
-  const go = renderBadge({ kind: 'GO', passRate: 0.96 });
-  const noGo = renderBadge({ kind: 'NO-GO', passRate: 0.8996 });
-  const incomplete: Verdict = { kind: 'INCOMPLETE', passRate: 1, reasons: ['Preflight did not run'] };
+test('Badge - Shows readiness and the floored health, INCOMPLETE is never produced', () => {
+  const ready = renderBadge({ kind: 'READY', health: 0.955, newFailures: 0, needsReview: [] });
+  const blocked = renderBadge({ kind: 'BLOCKED', health: 0.8996, newFailures: 2, needsReview: [] });
+  const incomplete: Verdict = { kind: 'INCOMPLETE', health: 1, reasons: ['Preflight did not run'], needsReview: [] };
 
-  assert.ok(go.includes('release readiness') && go.includes('GO 96%') && go.includes('#2e7d32'));
-  assert.ok(noGo.includes('NO-GO 89.9%') && noGo.includes('#c62828'));
+  assert.ok(ready.includes('>regression<') && ready.includes('ready · 95.5% health') && ready.includes('#2e7d32'));
+  assert.ok(blocked.includes('blocked · 89.9% health') && blocked.includes('#c62828'));
+  assert.ok(!ready.includes('release readiness'));
   assert.throws(() => renderBadge(incomplete), /INCOMPLETE/);
 });
 

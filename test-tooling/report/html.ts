@@ -80,12 +80,13 @@ main{max-width:1280px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px
 .notes{margin:4px 0 0;padding-left:18px}.notes li{margin:2px 0}
 .banner{border-radius:10px;padding:14px 18px;color:#fff;min-width:240px}
 .banner .verdict{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
-.banner.go{background:${COLORS.go}}.banner.no-go{background:${COLORS.noGo}}.banner.incomplete{background:${COLORS.grey}}
+.banner.ready{background:${COLORS.go}}.banner.blocked{background:${COLORS.noGo}}.banner.incomplete{background:${COLORS.grey}}
 .banner ul{margin:6px 0 0;padding-left:18px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .kpi .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 .kpi .l{font-size:13px;color:var(--ink-soft)}
+.kpi .sub{font-size:12px;color:var(--ink-soft);margin-top:2px}
 .kpi .t{font-size:16px;font-weight:600;color:var(--ink);margin-bottom:2px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}

@@ -68,15 +68,15 @@ test('Site - A complete main run writes summary, history, latest and badge', () 
 
   const outcome = buildSite(input);
 
-  assert.equal(outcome.verdict.kind, 'NO-GO');
-  assert.ok(read(siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html').includes('NO-GO'));
+  assert.equal(outcome.verdict.kind, 'BLOCKED');
+  assert.ok(read(siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html').includes('Blocked · 66.6% health'));
   assert.ok(existsSync(path.join(siteDir, 'runs/2026-12-14-regression-1-1/summary/evidence/0-screenshot.png')));
   assert.ok(existsSync(path.join(siteDir, 'runs/2026-12-14-regression-1-1/allure/index.html')));
   assert.ok(existsSync(path.join(siteDir, 'latest/summary/index.html')));
-  assert.ok(read(siteDir, 'badge/readiness.svg').includes('NO-GO 66.6%'));
+  assert.ok(read(siteDir, 'badge/readiness.svg').includes('blocked · 66.6% health'));
   const history = read(siteDir, 'history/summary-history.jsonl').trim().split('\n');
   assert.equal(history.length, 1);
-  assert.match(history[0] ?? '', /"verdict":"NO-GO"/);
+  assert.match(history[0] ?? '', /"verdict":"BLOCKED","health":0\.666/);
   assert.match(history[0] ?? '', /"areas":\{"suite":\{"passed":1,"failed":0\},"catalog":\{"passed":1,"failed":1\}\}/);
   assert.equal(read(siteDir, 'history/history.jsonl'), '{"allure":"run"}\n');
   assert.ok(read(siteDir, 'coverage/index.html').includes('Measured 2026-12-14'));
@@ -98,7 +98,7 @@ test('Site - A branch run writes only its run folder', () => {
 
   const outcome = buildSite(input);
 
-  assert.equal(outcome.verdict.kind, 'GO');
+  assert.equal(outcome.verdict.kind, 'READY');
   assert.ok(existsSync(path.join(siteDir, 'runs/2026-12-14-regression-feat-x-2-1/summary/index.html')));
   for (const folder of ['history', 'latest', 'badge', 'coverage']) {
     assert.equal(existsSync(path.join(siteDir, folder)), false, folder);
@@ -121,15 +121,15 @@ test('Site - A branch run passes a copy of main\'s Allure history', () => {
   assert.ok(read(siteDir, `${input.runFolder}/summary/index.html`).includes('this run is not in it'));
 });
 
-test('Site - Allure-flaky failures are categorised Flaky and still fail the gate', () => {
+test('Site - Allure-flaky failures are categorised Flaky and still block', () => {
   const wobbly = record({ title: 'Catalog › Catalog - Wobbly', outcome: 'unexpected', status: 'failed' });
   const tests = [preflight(), ...Array.from({ length: 7 }, () => record()), wobbly];
   const { input, siteDir } = setup(tests, {}, [wobbly.title]);
 
   const outcome = buildSite(input);
 
-  assert.equal(outcome.verdict.passRate, 8 / 9);
-  assert.equal(outcome.verdict.kind, 'NO-GO');
+  assert.equal(outcome.verdict.health, 8 / 9);
+  assert.equal(outcome.verdict.kind, 'BLOCKED');
   assert.match(read(siteDir, `${input.runFolder}/summary/index.html`), /<tr data-category="flaky" hidden>[\s\S]*?Catalog - Wobbly/);
   assert.match(read(siteDir, 'history/summary-history.jsonl'), /"flakyTests":\["Catalog › Catalog - Wobbly"\]/);
   assert.match(read(siteDir, 'history/summary-history.jsonl'), /"flaky":1/);
@@ -155,7 +155,7 @@ test('Site - First run on an empty site works', () => {
 
   const outcome = buildSite(input);
 
-  assert.equal(outcome.verdict.kind, 'GO');
+  assert.equal(outcome.verdict.kind, 'READY');
   const summary = read(siteDir, `${input.runFolder}/summary/index.html`);
   assert.ok(!summary.includes('No history yet'), 'the trend shows this run');
   assert.ok(summary.includes('<td class="num">—</td>'));

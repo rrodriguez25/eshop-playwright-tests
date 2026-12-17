@@ -8,7 +8,7 @@ import type { SummaryHistoryEntry } from './history';
 import { escapeHtml, formatDuration, renderLayout } from './html';
 import type { RunMetadata } from './metadata';
 import type { TestRecord } from './types';
-import { CATEGORY_LABELS, formatRate, passRate, type Category, type RunCounts, type Verdict } from './verdict';
+import { CATEGORY_LABELS, formatRate, healthRate, type Category, type RunCounts, type Verdict } from './verdict';
 
 export interface SummaryTest extends TestRecord {
   /** Module id or `suite`. */
@@ -45,10 +45,15 @@ const e = escapeHtml;
 function header(input: SummaryPageInput): string {
   const m = input.metadata;
   const { verdict } = input;
-  // The banner says only the rate and what it means; how the rate is counted is in docs/reporting.md.
-  const headline = verdict.kind === 'INCOMPLETE' ? 'INCOMPLETE' : `${formatRate(verdict.passRate)} · ${verdict.kind}`;
-  const meaning = { GO: 'Ready to release', 'NO-GO': 'Not ready to release', INCOMPLETE: "No verdict: the run didn't test everything" }[verdict.kind];
+  // The banner says only readiness, health and what they mean; how both are counted is in
+  // docs/reporting.md.
+  const headline = verdict.kind === 'INCOMPLETE' ? 'INCOMPLETE'
+    : `${verdict.kind === 'READY' ? 'Ready' : 'Blocked'} · ${formatRate(verdict.health)} health`;
+  const meaning = verdict.kind === 'INCOMPLETE' ? "No verdict: the run didn't test everything"
+    : verdict.newFailures === 0 ? 'No new failures' : `${verdict.newFailures} new failure${verdict.newFailures === 1 ? '' : 's'}`;
   const reasons = verdict.kind === 'INCOMPLETE' ? `<ul>${verdict.reasons.map((r) => `<li>${e(r)}</li>`).join('')}</ul>` : '';
+  const review = verdict.needsReview.length === 0 ? ''
+    : `<div class="small">Looks fixed, needs review: ${verdict.needsReview.map((id) => `<code>${e(id)}</code>`).join(', ')}</div>`;
   const run = m.runUrl ? `<a href="${e(m.runUrl)}">GitHub Actions run</a>` : 'local run';
   // The eShop commit the suite tested, short and linked to dotnet/eShop (a 40-character sha wraps).
   const eshop = /^[0-9a-f]{40}$/.test(m.eshopRef)
@@ -62,16 +67,19 @@ function header(input: SummaryPageInput): string {
   ];
   return `<section class="card header"><div><h1>${e(m.title)}</h1><p class="muted small">${run}</p>
 <div class="meta">${meta.map(([k, v]) => `<span>${k}: <b>${v}</b></span>`).join('')}</div></div>
-<div class="banner ${verdict.kind.toLowerCase()}"><div class="verdict">${e(headline)}</div><div>${e(meaning)}</div>${reasons}</div></section>`;
+<div class="banner ${verdict.kind.toLowerCase()}"><div class="verdict">${e(headline)}</div><div>${e(meaning)}</div>${reasons}${review}</div></section>`;
 }
 
 function kpis(input: SummaryPageInput): string {
   const c = input.counts;
-  const tiles: [string, string][] = [
-    [String(c.total), 'Total'], [String(c.passed), 'Passed'], [String(c.failed), 'Failed'],
-    [String(c.knownBugs), 'Known bugs'], [String(c.flaky), 'Flaky'], [formatDuration(input.durationMs), 'Total duration'],
+  // The tiles add up to Total; flaky failures are counted in Failed, so they're a line under it.
+  const flaky = c.flaky > 0 ? `${c.flaky} flaky` : null;
+  const tiles: [string, string, string | null][] = [
+    [String(c.total), 'Total', null], [String(c.passed), 'Passed', null], [String(c.failed), 'Failed', flaky],
+    [String(c.knownBugs), 'Known bugs', null], [String(c.skipped), 'Skipped', null], [formatDuration(input.durationMs), 'Total duration', null],
   ];
-  return `<section class="kpis">${tiles.map(([n, l]) => `<div class="kpi"><div class="n">${e(n)}</div><div class="l">${l}</div></div>`).join('')}</section>`;
+  return `<section class="kpis">${tiles.map(([n, l, sub]) =>
+    `<div class="kpi"><div class="n">${e(n)}</div><div class="l">${l}</div>${sub === null ? '' : `<div class="sub">${e(sub)}</div>`}</div>`).join('')}</section>`;
 }
 
 function areaName(area: string, coverage: CoverageReport | null): string {
@@ -82,24 +90,24 @@ function areaName(area: string, coverage: CoverageReport | null): string {
 function hotspots(input: SummaryPageInput): string {
   const areas = [...new Set(input.tests.map((t) => t.area))].sort((a, b) => (a === 'suite' ? 1 : b === 'suite' ? -1 : a.localeCompare(b)));
   const rows = areas.map((area) => {
-    const rate = passRate(input.tests.filter((t) => t.area === area));
+    const rate = healthRate(input.tests.filter((t) => t.area === area));
     const module = input.coverage?.modules.find((m) => m.id === area);
     const covered = module && module.rows.total > 0 ? `${module.rows.covered} / ${module.rows.total}` : '—';
     const width = rate === null ? 0 : Math.round(rate * 100);
     return `<tr><td>${e(areaName(area, input.coverage))}</td><td class="num">${rate === null ? '—' : formatRate(rate)}</td>
 <td style="width:40%"><div class="bar"><span style="width:${width}%"></span></div></td><td class="num">${covered}</td></tr>`;
   }).join('');
-  return `<section class="card"><h2>Hotspots</h2><table><thead><tr><th>Area</th><th class="num">Pass rate</th><th></th>
+  return `<section class="card"><h2>Hotspots</h2><table><thead><tr><th>Area</th><th class="num">Health</th><th></th>
 <th class="num">Rows covered</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 
 function cards(input: SummaryPageInput): string {
-  const centre = input.verdict.passRate === null ? '—' : formatRate(input.verdict.passRate);
+  const centre = input.verdict.health === null ? '—' : formatRate(input.verdict.health);
   const trend = input.trend.slice(-TREND_RUNS);
   const note = input.trendNote ? `<p class="muted small">${e(input.trendNote)}</p>` : '';
   const trendBody = trend.length === 0 ? '<p class="placeholder">No history yet</p>' : trendChart(trend);
   return `<div class="grid3"><section class="card"><h2>Results</h2>${donutChart(input.counts, centre)}</section>
-<section class="card"><h2>Pass rate, last ${TREND_RUNS} runs</h2>${note}${trendBody}</section>${hotspots(input)}</div>`;
+<section class="card"><h2>Health, last ${TREND_RUNS} runs</h2>${note}${trendBody}</section>${hotspots(input)}</div>`;
 }
 
 function analysis(input: SummaryPageInput): string {
@@ -168,7 +176,7 @@ document.querySelectorAll('[data-filter]').forEach(function (button) {
 
 export function renderSummaryPage(input: SummaryPageInput): string {
   return renderLayout({
-    title: `${input.metadata.title}: ${input.verdict.kind}`,
+    title: `${input.metadata.title}: ${{ READY: 'Ready', BLOCKED: 'Blocked', INCOMPLETE: 'Incomplete' }[input.verdict.kind]}`,
     tabs: [
       { label: 'Run summary', href: './', current: true },
       { label: 'Coverage Metrics', href: input.links.coverage },
