@@ -4,7 +4,8 @@ name: Regression
 # GitHub Pages. Always the whole suite, so this workflow's history and reports are full runs only;
 # partial runs (tags, a pull request's changed specs) are Scoped tests. Started daily on main, and
 # by hand from the Actions tab on any branch. Publishes the Allure report and the run summary with
-# its go/no-go verdict (docs/reporting.md). A run on main adds to the trend and updates latest and
+# its merge readiness and regression health (docs/reporting.md). A run on main adds to the trend
+# and updates latest and
 # the badge; the daily one measures coverage, and so does one by hand with measure_coverage ticked. A run on another branch publishes its own report
 # and adds nothing to history.
 

@@ -1,6 +1,6 @@
 /**
- * The run summary: the go/no-go verdict, the run's numbers, where it failed, and every failure with
- * its evidence. One static page; the Allure and Playwright reports hold the full detail.
+ * The run summary: merge readiness and regression health, the run's numbers, where it failed, and
+ * every failure with its evidence. One static page; the Allure and Playwright reports hold the full detail.
  */
 import { donutChart, trendChart } from './charts';
 import type { CoverageReport } from './coverage';

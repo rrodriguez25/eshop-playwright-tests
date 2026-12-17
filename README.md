@@ -145,8 +145,9 @@ pnpm test:loop                 # the loop scripts' own tests
   the tooling and loop tests, `check:scenarios` and `check:tags`. It needs no eShop.
 - **Regression** (`.github/workflows/regression.yml`), daily at 09:05 UTC (4:05 am EST) on `main`, and by hand
   from the Actions tab (Run workflow: pick the branch): always the whole suite, in 2 shards. Its history and reports are
-  full runs only. Each run publishes an Allure report and a run summary with a go/no-go verdict
-  (GO at a 90% pass rate, known eShop bugs excluded). Main's runs feed the trend, the
+  full runs only. Each run publishes an Allure report and a run summary saying whether it is
+  Ready or Blocked (any new failure blocks) and its Regression health (known eShop bugs counted as
+  failures). Main's runs feed the trend, the
   [latest summary](https://rrodriguez25.github.io/eshop-playwright-tests/latest/summary/) and the
   badge above; the daily run also measures
   [coverage](https://rrodriguez25.github.io/eshop-playwright-tests/coverage/), as does a run by hand on
@@ -243,7 +244,7 @@ Scenario catalog rows per module, and how many have tests.
 - [x] Preflight gates the browser and API tests: static users log in, eShop's databases answer
 - [ ] A layer choice (ui / api / db) in Scoped tests, or an `@api` tag
 - [x] Allure report: run history, trends and flaky tests (also the test history Loop B needs), with
-  a run summary (go/no-go gate, failures by category) and a coverage page
+  a run summary (merge readiness and regression health, failures by category) and a coverage page
 
 ## Credits
 
