@@ -1,7 +1,7 @@
 # Reporting
 
-What a Regression run publishes, how it decides go or no-go, and what feeds the history and the
-coverage page. The code is in `test-tooling/report/`; the workflow steps are in
+What a Regression run publishes, how it measures merge readiness and regression health, and what
+feeds the history and the coverage page. The code is in `test-tooling/report/`; the workflow steps are in
 `.github/workflows/setup-eshop-tests.yml` and `.github/scripts/publish-report.sh`.
 
 ```powershell

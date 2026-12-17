@@ -41,10 +41,14 @@ export interface VerdictInput {
   shardsReported: number;
 }
 
-const isPresentKnownBug = (test: TestRecord) => test.knownBug?.outcome === 'present';
+const isFailure = (test: TestRecord) => test.outcome === 'unexpected';
+/**
+ * A present known bug the run excused. A test that failed before its bug showed (a soft
+ * assertion) is a failure only, so the tiles, health and the categories count it once.
+ */
+const isPresentKnownBug = (test: TestRecord) => test.knownBug?.outcome === 'present' && !isFailure(test);
 /** A pass, including one on retry, that isn't an excused known bug. */
 const isPass = (test: TestRecord) => (test.outcome === 'expected' || test.outcome === 'flaky') && !isPresentKnownBug(test);
-const isFailure = (test: TestRecord) => test.outcome === 'unexpected';
 
 /**
  * The failure category, first match wins; null for anything that isn't a failure or a present

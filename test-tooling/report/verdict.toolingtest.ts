@@ -58,6 +58,15 @@ test('Verdict - Health counts present known bugs as failures, leaves out skipped
   assert.equal(formatRate(0.57), '57%');
 });
 
+test('Verdict - A failure before a present known bug counts once, as a failure', () => {
+  const both = record({ outcome: 'unexpected', status: 'failed', knownBug: PRESENT });
+  const tests = [...many(9), both];
+
+  assert.equal(healthRate(tests), 0.9);
+  assert.deepEqual(countRun(tests, new Set()), { total: 10, passed: 9, failed: 1, knownBugs: 0, flaky: 0, skipped: 0 });
+  assert.equal(categorize(both, false), 'not-triaged');
+});
+
 test('Verdict - Only present known bugs failing is READY', () => {
   const tests = [preflight(), ...many(8), record({ outcome: 'expected', status: 'failed', knownBug: PRESENT })];
 

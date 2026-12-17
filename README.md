@@ -1,6 +1,6 @@
 # eShop Playwright Tests
 
-[![Release readiness](https://rrodriguez25.github.io/eshop-playwright-tests/badge/readiness.svg)](https://rrodriguez25.github.io/eshop-playwright-tests/latest/summary/)
+[![Regression: merge readiness and health](https://rrodriguez25.github.io/eshop-playwright-tests/badge/readiness.svg)](https://rrodriguez25.github.io/eshop-playwright-tests/latest/summary/)
 
 A Playwright and TypeScript test suite for [eShop](https://github.com/dotnet/eShop), Microsoft's
 .NET reference application. It covers the web UI and the HTTP APIs, and is built to run in parallel
