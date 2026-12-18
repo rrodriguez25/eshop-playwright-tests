@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { SummaryHistoryEntry } from './history';
 import { renderRunsPage, type RunRow } from './runs-page';
 
-const LINKS = { summary: 'https://site/latest/summary/', coverage: 'https://site/coverage/' };
+const LINKS = { summary: 'https://site/latest/summary/', coverage: 'https://site/coverage/', keepDays: 14 };
 
 function entry(overrides: Partial<SummaryHistoryEntry> = {}): SummaryHistoryEntry {
   return {
@@ -56,4 +56,16 @@ test('Runs page - Escapes run text and has the report tabs, Regression runs curr
   assert.ok(html.includes('<a href="https://site/latest/summary/">Run summary</a>'));
   assert.ok(html.includes('<a href="https://site/coverage/">Coverage Metrics</a>'));
   assert.ok(html.includes('<a href="./" aria-current="page">Regression runs</a>'));
+});
+
+test('Runs page - The health chart is drawn wide, so a full-width card does not blow it up', () => {
+  const few = renderRunsPage([row({ runId: '1' }), row({ runId: '2' })], LINKS);
+  const many = renderRunsPage(Array.from({ length: 100 }, (_, i) => row({ runId: String(i) })), LINKS);
+
+  assert.match(few, /<svg viewBox="0 0 800 130"/);
+  assert.match(many, /<svg viewBox="0 0 1000 130"/);
+});
+
+test('Runs page - Says how long summaries stay published', () => {
+  assert.ok(renderRunsPage([row()], { ...LINKS, keepDays: 30 }).includes('stays published for 30 days'));
 });

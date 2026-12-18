@@ -29,12 +29,12 @@ function runRow({ entry, summaryHref }: RunRow): string {
 }
 
 /** `rows` oldest first, as history keeps them; the table lists them newest first. */
-export function renderRunsPage(rows: RunRow[], links: { summary: string; coverage: string }): string {
+export function renderRunsPage(rows: RunRow[], links: { summary: string; coverage: string; keepDays: number }): string {
   const intro = `<section class="card"><h1>Regression runs</h1><p class="muted small">Every complete Regression run on main, newest first.
-Ready: no new failures. Health counts known eShop bugs as failures. A run's summary stays published for 14 days; its Actions run is always linked.</p></section>`;
+Ready: no new failures. Health counts known eShop bugs as failures. A run's summary stays published for ${links.keepDays} days; its Actions run is always linked.</p></section>`;
   const body = rows.length === 0
     ? `${intro}<section class="card"><p class="placeholder">No runs yet</p></section>`
-    : `${intro}<section class="card"><h2>Health of every run</h2>${trendChart(rows.map((row) => row.entry))}</section>
+    : `${intro}<section class="card"><h2>Health of every run</h2>${trendChart(rows.map((row) => row.entry), Math.max(800, rows.length * 10))}</section>
 <section class="card"><table><thead><tr><th>Date</th><th>Readiness</th><th class="num">Health</th><th class="num">Total</th><th class="num">Passed</th>
 <th class="num">Failed</th><th class="num">Known bugs</th><th class="num">Skipped</th><th class="num">Duration</th><th>Commit</th><th>Links</th></tr></thead>
 <tbody>${[...rows].reverse().map(runRow).join('\n')}</tbody></table></section>`;

@@ -36,9 +36,11 @@ ${empty}${arcs}<text x="70" y="76" text-anchor="middle" font-size="20" font-weig
 <div class="legend" style="flex-direction:column">${legend}</div></div>`;
 }
 
-/** Regression health per run, oldest first; Ready runs in the series colour, Blocked runs in red. */
-export function trendChart(entries: SummaryHistoryEntry[]): string {
-  const width = 320;
+/**
+ * Regression health per run, oldest first; Ready runs in the series colour, Blocked runs in red.
+ * `width` is the drawing's own width: a wider drawing keeps its text and height small in a wide card.
+ */
+export function trendChart(entries: SummaryHistoryEntry[], width = 320): string {
   const height = 130;
   const top = 8;
   const bottom = 20;
