@@ -48,7 +48,10 @@ export function checkWorkflowTags(inputs: WorkflowInput[], tags: RegisteredTag[]
   return problems;
 }
 
-/** Every way a test's tags break the rules: one area tag, registered tags, on the describe only. */
+/**
+ * Every way a test's tags break the rules: registered tags, on the describe only, and area tags
+ * with the owner's first (one area tag when the test claims no rows; `@suite` always alone).
+ */
 export function checkTestTags(tests: TaggedTest[], tags: RegisteredTag[], modules: ModuleEntry[]): Problem[] {
   const byTag = new Map(tags.map((t) => [t.tag, t]));
   const areaTags = tags.filter((t) => t.kind === 'area').map((t) => t.tag);
@@ -71,19 +74,26 @@ export function checkTestTags(tests: TaggedTest[], tags: RegisteredTag[], module
       error(`has no area tag: add one of ${areaTags.join(', ')}`);
       continue;
     }
-    if (areas.length > 1) {
-      error(`has ${areas.length} area tags (${areas.join(', ')}): a test belongs to exactly one`);
+    if (areas.length > 1 && areas.includes(SUITE_TAG)) {
+      error('@suite never combines with a module tag');
       continue;
     }
-    const area = areas[0];
-    if (area === SUITE_TAG) {
+    if (areas.length > 1 && test.claimedIds.length === 0) {
+      error(`has ${areas.length} area tags (${areas.join(', ')}) but claims no rows: a test that claims none has exactly one`);
+      continue;
+    }
+    // The owner, the module of the rows the test claims, comes first; the rest are modules it sets up or observes.
+    const owner = areas[0];
+    if (owner === SUITE_TAG) {
       if (test.claimedIds.length > 0) error('@suite tests check the suite, not eShop: they claim no rows');
       continue;
     }
     for (const id of test.claimedIds) {
       const prefix = id.split('-')[0];
       const module = modules.find((m) => m.prefix === prefix);
-      if (module && `@${module.id}` !== area) error(`claims ${id} of module ${module.id} but is tagged ${area}`);
+      if (module && `@${module.id}` !== owner) {
+        error(`claims ${id} of module ${module.id} but its first area tag is ${owner}: the owner's tag comes first`);
+      }
     }
   }
   return problems;

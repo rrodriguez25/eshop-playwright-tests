@@ -47,15 +47,35 @@ test('Tag check - Test with no area tag is a problem', () => {
   assert.deepEqual(messages(tagged({ tags: ['@smoke'] })), ['has no area tag: add one of @catalog, @basket, @suite']);
 });
 
-test('Tag check - Two area tags is a problem', () => {
+test('Tag check - Owner first with other module tags passes', () => {
+  assert.deepEqual(messages(tagged({ tags: ['@catalog', '@basket', '@smoke'], claimedIds: ['CAT-READ-LIST'] })), []);
+});
+
+test('Tag check - Several area tags with no claimed row is a problem', () => {
   assert.deepEqual(messages(tagged({ tags: ['@catalog', '@basket'] })), [
-    'has 2 area tags (@catalog, @basket): a test belongs to exactly one',
+    'has 2 area tags (@catalog, @basket) but claims no rows: a test that claims none has exactly one',
   ]);
+});
+
+test('Tag check - Owner not first is a problem', () => {
+  assert.deepEqual(messages(tagged({ tags: ['@basket', '@catalog'], claimedIds: ['CAT-READ-LIST'] })), [
+    "claims CAT-READ-LIST of module catalog but its first area tag is @basket: the owner's tag comes first",
+  ]);
+});
+
+test('Tag check - Claimed rows of two modules is a problem', () => {
+  assert.deepEqual(messages(tagged({ tags: ['@basket', '@catalog'], claimedIds: ['BSK-ADD', 'CAT-READ-LIST'] })), [
+    "claims CAT-READ-LIST of module catalog but its first area tag is @basket: the owner's tag comes first",
+  ]);
+});
+
+test('Tag check - Suite with a module tag is a problem', () => {
+  assert.deepEqual(messages(tagged({ tags: ['@suite', '@catalog'] })), ['@suite never combines with a module tag']);
 });
 
 test('Tag check - Claimed row of another module is a problem', () => {
   assert.deepEqual(messages(tagged({ tags: ['@basket'], claimedIds: ['BSK-ADD', 'CAT-READ-LIST'] })), [
-    'claims CAT-READ-LIST of module catalog but is tagged @basket',
+    "claims CAT-READ-LIST of module catalog but its first area tag is @basket: the owner's tag comes first",
   ]);
 });
 
