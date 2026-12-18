@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scoped tests on feat/regression-runs-page: Ready</title><script>try{var t=localStorage.getItem('report-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script><style>
+:root{--ink:#191919;--ink-soft:#666666;--line:#e4e4e4;--plane:#f6f7f8;--surface:#ffffff;--link:#1757ac;--pass:#0aac23;--fail:#dc3c3d;--known-bug:#6a4ce2;--skipped:#c4c4c4;--s1:#257de0;--s2:#f47230;--s3:#00b894;color-scheme:light}
+:root[data-theme="dark"]{--ink:#efefef;--ink-soft:#9c9c9c;--line:#383838;--plane:#0b0b0b;--surface:#191919;--link:#84b9f3;--pass:#0aac23;--fail:#dc3c3d;--known-bug:#9887ef;--skipped:#5e5e5e;--s1:#338ced;--s2:#e76624;--s3:#00a888;color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ink:#efefef;--ink-soft:#9c9c9c;--line:#383838;--plane:#0b0b0b;--surface:#191919;--link:#84b9f3;--pass:#0aac23;--fail:#dc3c3d;--known-bug:#9887ef;--skipped:#5e5e5e;--s1:#338ced;--s2:#e76624;--s3:#00a888;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link)}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:0 0 6px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:var(--surface);border-bottom:1px solid var(--line);padding:0 24px}
+.tabs a{padding:12px 14px;text-decoration:none;color:var(--ink-soft);border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink);font-weight:600}
+#theme-toggle{margin-left:auto;font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+main{max-width:1280px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+.muted{color:var(--ink-soft)}.small{font-size:13px}
+.header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-start}
+.header>div:first-child{flex:1 1 480px}
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 18px;font-size:13px;color:var(--ink-soft)}
+.meta b{color:var(--ink);font-weight:600}
+@media (max-width: 640px){.meta{grid-template-columns:1fr}}
+.notes{margin:4px 0 0;padding-left:18px}.notes li{margin:2px 0}
+.banner{border-radius:10px;padding:14px 18px;color:#fff;min-width:240px}
+.banner .verdict{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.banner.ready{background:#2e7d32}.banner.blocked{background:#c62828}.banner.incomplete{background:#616161}
+.banner ul{margin:6px 0 0;padding-left:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:13px;color:var(--ink-soft)}
+.kpi .sub{font-size:12px;color:var(--ink-soft);margin-top:2px}
+.kpi .t{font-size:16px;font-weight:600;color:var(--ink);margin-bottom:2px}
+.coverage-tiles{grid-template-columns:2fr 1fr 1fr}
+.coverage-tiles .kpi:not(.lead) .n{font-size:20px}
+.kpi.lead .n{font-size:34px}
+@media (max-width:720px){.coverage-tiles{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--ink-soft);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.num .muted{display:inline-block;min-width:3.3em}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:4px;background:var(--s1)}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600;color:#fff}
+.pill.high{background:#2e7d32}.pill.moderate{background:#b26a00}.pill.low{background:#c62828}.pill.none{background:#616161}
+.pill.ready{background:#2e7d32}.pill.blocked{background:#c62828}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.table-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.table-tools input,.table-tools select{font:inherit;font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.table-tools input{min-width:240px}
+th button[data-sort]{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+th[aria-sort=ascending] button::after{content:" ▲"}th[aria-sort=descending] button::after{content:" ▼"}
+details>summary{cursor:pointer}
+.evidence{display:grid;gap:8px;padding:8px 0 4px}
+.evidence pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--plane);padding:10px;border-radius:6px;font-size:12px;margin:0;max-height:320px;overflow:auto}
+.evidence img{max-width:100%;border:1px solid var(--line);border-radius:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink-soft)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.series-toggle{cursor:pointer;user-select:none}
+.series-toggle input{margin:0 6px 0 0;vertical-align:-2px}
+.series-toggle i{width:14px}
+.placeholder{color:var(--ink-soft);font-style:italic}
+.trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+.trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.trend-grid .small{font-variant-numeric:tabular-nums}
+</style></head>
+<body><nav class="tabs" aria-label="Report"><a href="./" aria-current="page">Run summary</a><a href="../allure/" target="_blank" rel="noopener">Full Allure report ↗</a><a href="../playwright/" target="_blank" rel="noopener">Playwright report ↗</a><button type="button" id="theme-toggle" aria-pressed="false">☾ Dark mode</button></nav><main><section class="card header"><div><h1>Scoped tests on feat/regression-runs-page</h1><p class="muted small"><a href="https://github.com/rrodriguez25/eshop-playwright-tests/actions/runs/50244646550">GitHub Actions run</a></p>
+<div class="meta"><span>Environment: <b>Local</b></span><span>Branch: <b>feat/regression-runs-page</b></span><span>Started: <b>2026-12-18 07:03 UTC</b></span><span>eShop: <b><a href="https://github.com/dotnet/eShop/commit/ab10e4c68fd26369578ebfb3fd1ccf3b867d0444">ab10e4c</a></b></span><span>Suite commit: <b>11684d0</b></span><span>Shards: <b>2</b></span><span>Runner: <b>Linux ubuntu24</b></span><span>Node: <b>v26.13.1</b></span><span>Workers: <b>5 per shard</b></span><span>Playwright: <b>1.65.1</b></span><span>Chromium: <b>159.0.8154.6</b></span></div></div>
+<div class="banner ready"><div class="verdict">Ready · 100% health</div><div>No new failures</div></div></section>
+<section class="kpis"><div class="kpi"><div class="n">11</div><div class="l">Total</div></div><div class="kpi"><div class="n">11</div><div class="l">Passed</div></div><div class="kpi"><div class="n">0</div><div class="l">Failed</div></div><div class="kpi"><div class="n">0</div><div class="l">Known bugs</div></div><div class="kpi"><div class="n">0</div><div class="l">Skipped</div></div><div class="kpi"><div class="n">11s</div><div class="l">Total duration</div></div></section>
+<div class="grid3"><section class="card"><h2>Results</h2><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+<svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="Results: Passed 11, Failed 0, Known bug 0, Skipped 0">
+<circle r="52" cx="70" cy="70" fill="none" style="stroke:var(--pass)" stroke-width="18"
+      stroke-dasharray="324.7256359733385 326.7256359733385" stroke-dashoffset="0"
+      transform="rotate(-90 70 70)"><title>Passed: 11</title></circle><text x="70" y="76" text-anchor="middle" font-size="20" font-weight="700" style="fill:var(--ink)">100%</text></svg>
+<div class="legend" style="flex-direction:column"><span><i style="background:var(--pass)"></i>Passed 11</span><span><i style="background:var(--fail)"></i>Failed 0</span><span><i style="background:var(--known-bug)"></i>Known bug 0</span><span><i style="background:var(--skipped)"></i>Skipped 0</span></div></div></section>
+<section class="card"><h2>Health, last 20 runs</h2><p class="muted small">main&#39;s trend; this run is not in it</p><svg viewBox="0 0 320 130" width="100%" role="img" aria-label="Regression health of the last 8 runs">
+<line x1="0" x2="320" y1="110" y2="110" style="stroke:var(--line)"/>
+<rect x="11.0" y="20.4" width="18.0" height="89.6" rx="2" style="fill:var(--s1)">
+<title>2026-12-15: Ready 87.8% health (215 tests)</title></rect><rect x="51.0" y="21.2" width="18.0" height="88.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-15: Ready 87% health (249 tests)</title></rect><rect x="91.0" y="21.2" width="18.0" height="88.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-15: Ready 87% health (249 tests)</title></rect><rect x="131.0" y="21.2" width="18.0" height="88.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-15: Ready 87% health (249 tests)</title></rect><rect x="171.0" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-16: Ready 89.1% health (325 tests)</title></rect><rect x="211.0" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-16: Ready 89.1% health (325 tests)</title></rect><rect x="251.0" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-16: Ready 89.1% health (325 tests)</title></rect><rect x="291.0" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-17: Ready 89.1% health (325 tests)</title></rect>
+<text x="0" y="126" font-size="10" style="fill:var(--ink-soft)">2026-12-15</text>
+<text x="320" y="126" text-anchor="end" font-size="10" style="fill:var(--ink-soft)">2026-12-17</text>
+</svg><div class="legend"><span><i style="background:var(--s1)"></i>Ready</span><span><i style="background:var(--fail)"></i>Blocked</span></div></section><section class="card"><h2>Hotspots</h2><table><thead><tr><th>Area</th><th class="num">Health</th><th></th>
+<th class="num">Scenarios covered</th></tr></thead><tbody><tr><td>Basket</td><td class="num">100%</td>
+<td style="width:40%"><div class="bar"><span style="width:100%"></span></div></td><td class="num">26 / 27</td></tr><tr><td>Catalog</td><td class="num">100%</td>
+<td style="width:40%"><div class="bar"><span style="width:100%"></span></div></td><td class="num">72 / 81</td></tr><tr><td>Suite</td><td class="num">100%</td>
+<td style="width:40%"><div class="bar"><span style="width:100%"></span></div></td><td class="num">—</td></tr></tbody></table></section></div>
+<div class="grid2"><section class="card"><h2>Failure analysis</h2><table><tbody><tr><td>Known bug</td><td class="num">0</td></tr><tr><td>Flaky</td><td class="num">0</td></tr><tr><td>Not yet triaged</td><td class="num">0</td></tr></tbody></table></section>
+<section class="card"><h2>Flaky &amp; slow</h2><h3>Marked flaky by Allure, most runs</h3><table><tbody><tr><td class="placeholder" colspan="2">None</td></tr></tbody></table>
+<h3 style="margin-top:12px">Slowest in this run</h3><table><tbody><tr><td>Cart page › Basket - Cart page loads for a logged-in user</td><td class="num">1s</td></tr><tr><td>Item page › Catalog - Item page loads for an existing item</td><td class="num">1s</td></tr><tr><td>Home page › Catalog - Home page loads</td><td class="num">1s</td></tr><tr><td>Static users › Static users - alice logs in with USER_PASSWORD</td><td class="num">1s</td></tr><tr><td>Static users › Static users - bob logs in with USER_PASSWORD</td><td class="num">1s</td></tr></tbody></table></section></div>
+<section class="card"><h2>Tests</h2><div class="filters" role="group" aria-label="Show"><button type="button" data-filter="not-triaged" aria-pressed="true">Failed</button><button type="button" data-filter="known-bug" aria-pressed="false">Known bug</button><button type="button" data-filter="flaky" aria-pressed="false">Flaky</button><button type="button" data-filter="all" aria-pressed="false">All</button></div>
+<div class="table-tools"><input type="search" data-search placeholder="Search tests, files or rows" aria-label="Search tests">
+<select data-module aria-label="Module"><option value="">All modules</option><option value="basket">Basket</option><option value="catalog">Catalog</option><option value="suite">Suite</option></select>
+<span data-count class="muted small">Showing 0 of 11</span></div>
+<table><thead><tr><th aria-sort="none"><button type="button" data-sort="title">Test</button></th><th aria-sort="none"><button type="button" data-sort="module">Module</button></th><th aria-sort="none"><button type="button" data-sort="category">Category</button></th><th>Rows claimed</th><th class="num" aria-sort="none"><button type="button" data-sort="time">Time</button></th></tr></thead>
+<tbody data-tests><tr data-module="suite" data-time="46" data-text="database connections › database - connects to catalogdb and reads data tests/preflight/database.preflight.ts" data-category="passed" hidden><td><details><summary>Database connections › Database - Connects to catalogdb and reads data</summary><div class="evidence"><div class="small">tests/preflight/database.preflight.ts:19 · <a href="../allure/#9c3087d75065c8856a93d8e65d68ec1c" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-module="suite" data-time="45" data-text="database sanity › database - a transaction reads back its own writes and rolls them back tests/db/sanity.db.spec.ts" data-category="passed" hidden><td><details><summary>Database sanity › Database - A transaction reads back its own writes and rolls them back</summary><div class="evidence"><div class="small">tests/db/sanity.db.spec.ts:7 · <a href="../allure/#7ddd4e3ac097d9ee14859e98842a2c8a" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-module="suite" data-time="46" data-text="database connections › database - connects to orderingdb and reads data tests/preflight/database.preflight.ts" data-category="passed" hidden><td><details><summary>Database connections › Database - Connects to orderingdb and reads data</summary><div class="evidence"><div class="small">tests/preflight/database.preflight.ts:19 · <a href="../allure/#1cc79f10d3cc60795902d1e58b30c394" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-module="suite" data-time="36" data-text="database connections › database - connects to identitydb and reads data tests/preflight/database.preflight.ts" data-category="passed" hidden><td><details><summary>Database connections › Database - Connects to identitydb and reads data</summary><div class="evidence"><div class="small">tests/preflight/database.preflight.ts:19 · <a href="../allure/#490f9ff28ca4097f59f33517b3764c3b" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-module="suite" data-time="33" data-text="database connections › database - connects to webhooksdb and reads data tests/preflight/database.preflight.ts" data-category="passed" hidden><td><details><summary>Database connections › Database - Connects to webhooksdb and reads data</summary><div class="evidence"><div class="small">tests/preflight/database.preflight.ts:19 · <a href="../allure/#7418065a639aa5ec70ca8655e0887e60" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-module="suite" data-time="834" data-text="static users › static users - alice logs in with user_password tests/preflight/auth.preflight.ts" data-category="passed" hidden><td><details><summary>Static users › Static users - alice logs in with USER_PASSWORD</summary><div class="evidence"><ol class="small"><li>Log in as alice over HTTP</li></ol><div class="small">tests/preflight/auth.preflight.ts:8 · <a href="../allure/#2defc640a7d93031b1f965b2f01727c3" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">1s</td></tr><tr data-module="suite" data-time="770" data-text="static users › static users - bob logs in with user_password tests/preflight/auth.preflight.ts" data-category="passed" hidden><td><details><summary>Static users › Static users - bob logs in with USER_PASSWORD</summary><div class="evidence"><ol class="small"><li>Log in as bob over HTTP</li></ol><div class="small">tests/preflight/auth.preflight.ts:8 · <a href="../allure/#4d54df7ef69a08c2aaff476d1012d368" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">1s</td></tr><tr data-module="catalog" data-time="68" data-text="health › catalog - health check reports healthy tests/api/catalog-health.api.spec.ts" data-category="passed" hidden><td><details><summary>Health › Catalog - Health check reports healthy</summary><div class="evidence"><div class="small">tests/api/catalog-health.api.spec.ts:4 · <a href="../allure/#9edc297dab4e98653931f645ce967596" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Catalog</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-module="catalog" data-time="865" data-text="home page › catalog - home page loads tests/ui/smoke.ui.spec.ts cat-ui-home-opens" data-category="passed" hidden><td><details><summary>Home page › Catalog - Home page loads</summary><div class="evidence"><ol class="small"><li>Open HomePage at /</li><li>Verify HomePage is open at /</li></ol><div class="small">tests/ui/smoke.ui.spec.ts:4 · <a href="../allure/#c2c903bd981b3d092a1361ad39aa46ff" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Catalog</td><td>Passed</td><td class="small">CAT-UI-HOME-OPENS</td>
+<td class="num">1s</td></tr><tr data-module="catalog" data-time="946" data-text="item page › catalog - item page loads for an existing item tests/ui/smoke.ui.spec.ts cat-ui-item-opens" data-category="passed" hidden><td><details><summary>Item page › Catalog - Item page loads for an existing item</summary><div class="evidence"><ol class="small"><li>Open ItemPage at /item/56171</li><li>Verify ItemPage is open at /item/56171</li></ol><div class="small">tests/ui/smoke.ui.spec.ts:13 · <a href="../allure/#b4e07fa9aa2d5eea5e29b5852ab421bd" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Catalog</td><td>Passed</td><td class="small">CAT-UI-ITEM-OPENS</td>
+<td class="num">1s</td></tr><tr data-module="basket" data-time="1467" data-text="cart page › basket - cart page loads for a logged-in user tests/ui/smoke.ui.spec.ts" data-category="passed" hidden><td><details><summary>Cart page › Basket - Cart page loads for a logged-in user</summary><div class="evidence"><ol class="small"><li>Open CartPage at /cart</li><li>Verify CartPage is open at /cart</li></ol><div class="small">tests/ui/smoke.ui.spec.ts:27 · <a href="../allure/#9abf262dfd54afce1731fd5a02f1ee2d" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Basket</td><td>Passed</td><td class="small">—</td>
+<td class="num">1s</td></tr></tbody></table></section></main><script>
+(function () {
+  var button = document.getElementById('theme-toggle');
+  var root = document.documentElement;
+  function current() {
+    var chosen = root.getAttribute('data-theme');
+    if (chosen === 'dark' || chosen === 'light') return chosen;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = current() === 'dark';
+    button.textContent = dark ? '☀ Light mode' : '☾ Dark mode';
+    button.setAttribute('aria-pressed', String(dark));
+  }
+  button.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('report-theme', next); } catch (e) {}
+    label();
+  });
+  label();
+})();
+(function () {
+  var body = document.querySelector('tbody[data-tests]');
+  if (!body) return;
+  var rows = Array.prototype.slice.call(body.querySelectorAll('tr[data-category]'));
+  var search = document.querySelector('[data-search]');
+  var module = document.querySelector('select[data-module]');
+  var count = document.querySelector('[data-count]');
+  var pressed = document.querySelector('[data-filter][aria-pressed="true"]');
+  var category = pressed ? pressed.getAttribute('data-filter') : 'all';
+  function apply() {
+    var words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = 0;
+    rows.forEach(function (row) {
+      var text = row.getAttribute('data-text');
+      row.hidden = !((category === 'all' || row.getAttribute('data-category') === category)
+        && (!module.value || row.getAttribute('data-module') === module.value)
+        && words.every(function (word) { return text.indexOf(word) !== -1; }));
+      if (!row.hidden) shown += 1;
+    });
+    count.textContent = 'Showing ' + shown + ' of ' + rows.length;
+  }
+  document.querySelectorAll('[data-filter]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      category = button.getAttribute('data-filter');
+      document.querySelectorAll('[data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
+      apply();
+    });
+  });
+  search.addEventListener('input', apply);
+  module.addEventListener('change', apply);
+  function key(row, by) {
+    if (by === 'time') return Number(row.getAttribute('data-time'));
+    var cell = by === 'title' ? row.querySelector('summary') : row.cells[by === 'module' ? 1 : 2];
+    return cell ? cell.textContent.toLowerCase() : '';
+  }
+  document.querySelectorAll('[data-sort]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var th = button.parentNode;
+      var by = button.getAttribute('data-sort');
+      var direction = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+      document.querySelectorAll('th[aria-sort]').forEach(function (h) { h.setAttribute('aria-sort', 'none'); });
+      th.setAttribute('aria-sort', direction);
+      var sign = direction === 'ascending' ? 1 : -1;
+      rows.sort(function (a, b) {
+        var x = key(a, by), y = key(b, by);
+        return sign * (x < y ? -1 : x > y ? 1 : 0);
+      });
+      rows.forEach(function (row) { body.appendChild(row); });
+    });
+  });
+})();</script></body></html>
