@@ -20,7 +20,7 @@ const preflight = () => record({ title: 'Static users › Static users - alice l
 const fullName = (r: TestRecord) => `${r.file.replace(/^tests\//, '')} › ${r.title}`;
 
 const COVERAGE: CoverageReport = {
-  measuredAt: '2026-12-14T04:00:00Z', commit: 'abc', tests: 7,
+  measuredAt: '2026-12-14T04:00:00Z', commit: 'abc',
   totals: { screens: { covered: 1, total: 2 }, endpoints: { covered: 1, total: 1 }, scenarios: { covered: 3, total: 4 }, ui: { covered: 2, total: 2 }, api: { covered: 1, total: 2 }, rows: { covered: 3, total: 4 }, status: 'moderate' },
   modules: [],
 };
@@ -68,20 +68,67 @@ test('Site - A complete main run writes summary, history, latest and badge', () 
 
   const outcome = buildSite(input);
 
-  assert.equal(outcome.verdict.kind, 'NO-GO');
-  assert.ok(read(siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html').includes('NO-GO'));
+  assert.equal(outcome.verdict.kind, 'BLOCKED');
+  assert.ok(read(siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html').includes('Blocked · 66.6% health'));
   assert.ok(existsSync(path.join(siteDir, 'runs/2026-12-14-regression-1-1/summary/evidence/0-screenshot.png')));
   assert.ok(existsSync(path.join(siteDir, 'runs/2026-12-14-regression-1-1/allure/index.html')));
   assert.ok(existsSync(path.join(siteDir, 'latest/summary/index.html')));
-  assert.ok(read(siteDir, 'badge/readiness.svg').includes('NO-GO 66.6%'));
+  assert.ok(read(siteDir, 'badge/readiness.svg').includes('blocked · 66.6% health'));
   const history = read(siteDir, 'history/summary-history.jsonl').trim().split('\n');
   assert.equal(history.length, 1);
-  assert.match(history[0] ?? '', /"verdict":"NO-GO"/);
+  assert.match(history[0] ?? '', /"verdict":"BLOCKED","health":0\.666/);
   assert.match(history[0] ?? '', /"areas":\{"suite":\{"passed":1,"failed":0\},"catalog":\{"passed":1,"failed":1\}\}/);
   assert.equal(read(siteDir, 'history/history.jsonl'), '{"allure":"run"}\n');
   assert.ok(read(siteDir, 'coverage/index.html').includes('Measured 2026-12-14'));
   assert.equal(read(siteDir, 'history/coverage-history.jsonl').trim().split('\n').length, 1);
-  assert.match(read(siteDir, 'history/coverage-history.jsonl'), /"scenariosCovered":3,"scenariosOwed":4,"tests":7/);
+  assert.match(read(siteDir, 'history/coverage-history.jsonl'), /"scenariosCovered":3,"scenariosOwed":4,"tests":3/);
+});
+
+test('Site - Coverage history records the tests playwright test --list counted', () => {
+  // The listed count, not the tests that reported: a test generated in a loop counts once per value.
+  const { input, siteDir } = setup([record()], { expectedTests: 325 });
+
+  buildSite(input);
+
+  assert.match(read(siteDir, 'history/coverage-history.jsonl'), /"tests":325\}/);
+});
+
+test('Site - A complete main run rebuilds the Regression runs page, linking summaries whose folder exists', () => {
+  const { input, siteDir } = setup([preflight(), record()], { now: new Date('2026-12-14T12:00:00Z') });
+  mkdirSync(path.join(siteDir, 'history'), { recursive: true });
+  const old = {
+    runId: '7', runUrl: 'https://github.com/o/r/actions/runs/7', date: '2026-12-10T09:05:00Z', commit: 'c7', verdict: 'READY', health: 1,
+    counts: { total: 2, passed: 2, failed: 0, knownBugs: 0, flaky: 0, skipped: 0 }, durationMs: 1, flakyTests: [], areas: {},
+    runFolder: 'runs/2026-12-10-regression-7-1',
+  };
+  writeFileSync(path.join(siteDir, 'history', 'summary-history.jsonl'), `${JSON.stringify(old)}\n`);
+
+  buildSite(input);
+
+  const page = read(siteDir, 'regressions/index.html');
+  assert.equal(page.match(/<tr data-run="/g)?.length, 2);
+  assert.ok(page.includes(`href="../${input.runFolder}/summary/"`), 'this run is linked');
+  assert.ok(!page.includes('runs/2026-12-10-regression-7-1'), 'a pruned run has no summary link');
+  assert.match(read(siteDir, 'history/summary-history.jsonl'), new RegExp(`"runFolder":"${input.runFolder}"`));
+});
+
+test('Site - The Regression runs page drops the summary link of a run the publish prunes, by KEEP_DAYS', () => {
+  const { input, siteDir } = setup([preflight(), record()], { now: new Date('2026-12-14T12:00:00Z'), env: { KEEP_DAYS: '3' } });
+  mkdirSync(path.join(siteDir, 'history'), { recursive: true });
+  const run = (day: string) => ({
+    runId: day, runUrl: `https://github.com/o/r/actions/runs/${day}`, date: `2026-12-${day}T09:05:00Z`, commit: 'c', verdict: 'READY', health: 1,
+    counts: { total: 2, passed: 2, failed: 0, knownBugs: 0, flaky: 0, skipped: 0 }, durationMs: 1, flakyTests: [], areas: {},
+    runFolder: `runs/2026-12-${day}-regression-${day}-1`,
+  });
+  writeFileSync(path.join(siteDir, 'history', 'summary-history.jsonl'), `${JSON.stringify(run('10'))}\n${JSON.stringify(run('11'))}\n`);
+  for (const day of ['10', '11']) mkdirSync(path.join(siteDir, `runs/2026-12-${day}-regression-${day}-1`, 'summary'), { recursive: true });
+
+  buildSite(input);
+
+  const page = read(siteDir, 'regressions/index.html');
+  assert.ok(!page.includes('runs/2026-12-10-regression-10-1'), 'older than the 3-day cutoff: the publish deletes it');
+  assert.ok(page.includes('href="../runs/2026-12-11-regression-11-1/summary/"'), 'on the cutoff day: kept');
+  assert.ok(page.includes('stays published for 3 days'));
 });
 
 test('Site - Summary links each test to its page in the Allure report', () => {
@@ -93,14 +140,29 @@ test('Site - Summary links each test to its page in the Allure report', () => {
   assert.ok(read(siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html').includes('href="../allure/#id1"'));
 });
 
+test('Site - Only a Regression on main links Coverage Metrics and Regression runs', () => {
+  const runs: [string, Partial<SiteInput>, boolean][] = [
+    ['main', {}, true],
+    ['branch', { isMain: false, isScheduled: false }, false],
+    ['scoped', { isMain: false, isScheduled: false, isScoped: true }, false],
+  ];
+  for (const [name, overrides, tabs] of runs) {
+    const { input, siteDir } = setup([preflight(), record()], overrides);
+    buildSite(input);
+    const summary = read(siteDir, `${input.runFolder}/summary/index.html`);
+    assert.equal(summary.includes('>Coverage Metrics</a>'), tabs, `${name}: Coverage Metrics tab`);
+    assert.equal(summary.includes('>Regression runs</a>'), tabs, `${name}: Regression runs tab`);
+  }
+});
+
 test('Site - A branch run writes only its run folder', () => {
   const { input, siteDir } = setup([preflight(), record()], { isMain: false, runFolder: 'runs/2026-12-14-regression-feat-x-2-1' });
 
   const outcome = buildSite(input);
 
-  assert.equal(outcome.verdict.kind, 'GO');
+  assert.equal(outcome.verdict.kind, 'READY');
   assert.ok(existsSync(path.join(siteDir, 'runs/2026-12-14-regression-feat-x-2-1/summary/index.html')));
-  for (const folder of ['history', 'latest', 'badge', 'coverage']) {
+  for (const folder of ['history', 'latest', 'badge', 'coverage', 'regressions']) {
     assert.equal(existsSync(path.join(siteDir, folder)), false, folder);
   }
 });
@@ -121,16 +183,16 @@ test('Site - A branch run passes a copy of main\'s Allure history', () => {
   assert.ok(read(siteDir, `${input.runFolder}/summary/index.html`).includes('this run is not in it'));
 });
 
-test('Site - Allure-flaky failures are categorised Flaky and still fail the gate', () => {
+test('Site - Allure-flaky failures are categorised Flaky and still block', () => {
   const wobbly = record({ title: 'Catalog › Catalog - Wobbly', outcome: 'unexpected', status: 'failed' });
   const tests = [preflight(), ...Array.from({ length: 7 }, () => record()), wobbly];
   const { input, siteDir } = setup(tests, {}, [wobbly.title]);
 
   const outcome = buildSite(input);
 
-  assert.equal(outcome.verdict.passRate, 8 / 9);
-  assert.equal(outcome.verdict.kind, 'NO-GO');
-  assert.match(read(siteDir, `${input.runFolder}/summary/index.html`), /<tr data-category="flaky" hidden>[\s\S]*?Catalog - Wobbly/);
+  assert.equal(outcome.verdict.health, 8 / 9);
+  assert.equal(outcome.verdict.kind, 'BLOCKED');
+  assert.match(read(siteDir, `${input.runFolder}/summary/index.html`), /<tr [^>]*data-category="flaky" hidden>[\s\S]*?Catalog - Wobbly/);
   assert.match(read(siteDir, 'history/summary-history.jsonl'), /"flakyTests":\["Catalog › Catalog - Wobbly"\]/);
   assert.match(read(siteDir, 'history/summary-history.jsonl'), /"flaky":1/);
 });
@@ -155,7 +217,7 @@ test('Site - First run on an empty site works', () => {
 
   const outcome = buildSite(input);
 
-  assert.equal(outcome.verdict.kind, 'GO');
+  assert.equal(outcome.verdict.kind, 'READY');
   const summary = read(siteDir, `${input.runFolder}/summary/index.html`);
   assert.ok(!summary.includes('No history yet'), 'the trend shows this run');
   assert.ok(summary.includes('<td class="num">—</td>'));

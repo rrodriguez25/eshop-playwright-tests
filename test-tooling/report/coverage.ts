@@ -46,8 +46,6 @@ export interface ModuleCoverage extends CoverageFigures {
 export interface CoverageReport {
   measuredAt: string;
   commit: string;
-  /** Tests in tests/ui and tests/api, claiming rows or not, skipped included: each test() once. */
-  tests: number;
   totals: CoverageFigures;
   modules: ModuleCoverage[];
 }
@@ -106,7 +104,6 @@ export function computeCoverage(result: CheckResult, measuredAt: string, commit:
   return {
     measuredAt,
     commit,
-    tests: result.claims.length + result.unclaimed.length,
     totals: {
       screens: totalOf((m) => m.screens), endpoints: totalOf((m) => m.endpoints), scenarios,
       ui: totalOf((m) => m.ui), api: totalOf((m) => m.api), rows: totalOf((m) => m.rows), status: coverageStatus(scenarios),

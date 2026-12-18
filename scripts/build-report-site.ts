@@ -32,6 +32,7 @@ function count(name: string): number {
 function isRunResults(value: unknown): value is RunResults {
   return isRecord(value) && typeof value.status === 'string' && typeof value.startTime === 'string'
     && typeof value.durationMs === 'number' && Array.isArray(value.tests)
+    && (value.workers === undefined || typeof value.workers === 'number')
     && value.tests.every((t) => isRecord(t) && typeof t.title === 'string' && typeof t.outcome === 'string' && Array.isArray(t.tags));
 }
 
@@ -106,10 +107,12 @@ const outcome = buildSite({
 });
 
 const { verdict } = outcome;
-const rate = verdict.passRate === null ? '—' : formatRate(verdict.passRate);
+const health = verdict.health === null ? '—' : formatRate(verdict.health);
+const readiness = { READY: 'Ready', BLOCKED: 'Blocked', INCOMPLETE: 'Incomplete' }[verdict.kind];
 const reasons = verdict.kind === 'INCOMPLETE' ? ` (${verdict.reasons.join('; ')})` : '';
-console.log(`Verdict: ${verdict.kind} ${rate}${reasons}`);
+const line = `Merge readiness: ${readiness} · ${health} health${reasons}`;
+console.log(line);
 const summaryUrl = `${siteUrl}/${runFolder}/summary/`;
 if (process.env.GITHUB_STEP_SUMMARY) {
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Release readiness: ${verdict.kind} ${rate}${reasons}\n\n- [Run summary](${summaryUrl})\n`);
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${line}\n\n- [Run summary](${summaryUrl})\n`);
 }

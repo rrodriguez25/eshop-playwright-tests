@@ -1,16 +1,17 @@
-/** The README's release readiness badge, a shields-style SVG. */
+/** The README's regression badge, a shields-style SVG: merge readiness and regression health. */
 import { COLORS, escapeHtml } from './html';
 import { formatRate, type Verdict } from './verdict';
 
-const LABEL = 'release readiness';
+const LABEL = 'regression';
 /** Rough width of a character of 11px Verdana, as shields.io sizes its badges. */
 const CHAR_WIDTH = 6.6;
 
 /** Only a complete run updates the badge, so an INCOMPLETE verdict is a caller's mistake. */
 export function renderBadge(verdict: Verdict): string {
   if (verdict.kind === 'INCOMPLETE') throw new Error('renderBadge: an INCOMPLETE run never updates the badge');
-  const message = `${verdict.kind} ${formatRate(verdict.passRate)}`;
-  const color = verdict.kind === 'GO' ? COLORS.go : COLORS.noGo;
+  const ready = verdict.kind === 'READY';
+  const message = `${ready ? 'ready' : 'blocked'} · ${formatRate(verdict.health)} health`;
+  const color = ready ? COLORS.go : COLORS.noGo;
   const left = Math.round(LABEL.length * CHAR_WIDTH + 12);
   const right = Math.round(message.length * CHAR_WIDTH + 12);
   const width = left + right;

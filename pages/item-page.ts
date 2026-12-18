@@ -34,6 +34,8 @@ export class ItemPage extends BasePage<{ itemId: number }> {
   /** The product image; clicking it opens `imageDialog`. */
   readonly zoomImageButton: Locator;
   readonly imageDialog: Locator;
+  /** The picture inside `imageDialog`; its accessible name is the product's name. */
+  readonly enlargedImage: Locator;
   readonly closeImageButton: Locator;
   /** Rendered only when logged in. */
   readonly addToBagButton: Locator;
@@ -64,6 +66,7 @@ export class ItemPage extends BasePage<{ itemId: number }> {
     this.imageDialog = page.getByRole('dialog', {
       name: new RegExp(`^${ItemPage.TEXTS.enlargedImagePrefix} `),
     });
+    this.enlargedImage = this.imageDialog.getByRole('img');
     this.closeImageButton = this.imageDialog.getByRole('button', { name: ItemPage.TEXTS.closeImage });
     this.addToBagButton = main.getByRole('button', { name: ItemPage.TEXTS.addToBag });
     this.logInToPurchaseButton = main.getByRole('button', { name: ItemPage.TEXTS.logInToPurchase });

@@ -24,7 +24,7 @@ const writer = {
     { id: 'ORD-FX-PAYMENT-FAILED', result: 'set-aside', tests: [], note: "One order's payment can't fail alone." },
   ],
   added: [{ file: 'api/ordering-api-service.ts', what: 'getCardTypes()' }],
-  bugs: [{ id: 'issue-2026-12-10-12345', title: 'X is accepted', evidence: 'Expected 400, got 200. Ordering.API/Apis/OrdersApi.cs:120' }],
+  bugs: [{ id: 'issue-2026-12-10-12345', title: 'X is accepted', expected: '400', actual: '200', source: 'Ordering.API/Apis/OrdersApi.cs:120' }],
   checks: [{ command: 'pnpm typecheck', result: '0 errors' }],
   todo: ['Edit data/bugs.json: the title of issue-2026-12-10-12345.'],
   notes: ['The other card types use the same code.'],
@@ -56,6 +56,13 @@ function runDir() {
   return { dir, put };
 }
 
+test('batch: a bug from an answer written before the separate fields keeps its evidence on one line', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'loop-report-')), 'w.json');
+  writeFileSync(file, JSON.stringify({ ...writer, bugs: [{ id: 'issue-2026-12-10-12345', title: 'X is accepted', evidence: 'Expected 400, got 200.' }] }));
+
+  assert.match(run('batch', file).out, /- issue-2026-12-10-12345: X is accepted\. Expected 400, got 200\.\n/);
+});
+
 test('batch: describes each row, what was added, bugs and checks', () => {
   const file = join(mkdtempSync(join(tmpdir(), 'loop-report-')), 'w.json');
   writeFileSync(file, JSON.stringify(writer));
@@ -67,7 +74,7 @@ test('batch: describes each row, what was added, bugs and checks', () => {
   assert.match(out, /- ORD-VAL-X: blocked by a known bug, by "Ordering - X is refused"/);
   assert.match(out, /- ORD-FX-PAYMENT-FAILED: set aside\. One order's payment can't fail alone\./);
   assert.match(out, /`api\/ordering-api-service\.ts`: getCardTypes\(\)/);
-  assert.match(out, /issue-2026-12-10-12345: X is accepted/);
+  assert.match(out, /- issue-2026-12-10-12345: X is accepted\n  - Expected: 400\n  - Actual: 200\n  - Source: Ordering\.API\/Apis\/OrdersApi\.cs:120/);
   assert.match(out, /`pnpm typecheck`: 0 errors/);
 });
 
@@ -101,7 +108,7 @@ test("body: uses the writer's last answer and the last review, and lists what ne
   assert.match(body, /^## Loop A, Write: ordering/);
   assert.match(body, /\*\*Batch 1\*\* \(passed; 2 review rounds\): Two rows about card types\./, "the writer's last answer");
   assert.doesNotMatch(body, /First version/);
-  assert.match(body, /Bugs logged in `data\/bugs\.json`:\n- issue-2026-12-10-12345/);
+  assert.match(body, /Bugs logged in `data\/bugs\.json`:\n- issue-2026-12-10-12345: X is accepted\n  - Expected: 400\n  - Actual: 200\n  - Source: Ordering\.API\/Apis\/OrdersApi\.cs:120\n/, 'Expected, Actual and Source each on a line of their own');
   assert.match(body, /Rows left blocked by a known bug:\n- ORD-VAL-X/);
   assert.match(body, /ORD-FX-PAYMENT-FAILED was set aside, unclaimed: One order's payment/);
   assert.match(body, /the writer disputed "Rename the test": The title follows §9\./);
@@ -161,7 +168,8 @@ test('body: after a nit round that was dropped, the passing review\'s nits are l
 
   assert.match(body, /\(passed; 2 review rounds; nit fixes dropped\): Two rows about card types\./, 'the batch as it passed review');
   assert.doesNotMatch(body, /Dropped version/);
-  assert.match(body, /- \[ \] Batch 1, left by the passing review: \*\*nit\*\* .*A long title\./);
+  assert.match(body, /- \[ \] Batch 1, left by the passing review: \*\*nit\*\* [^\n]*A long title\.\n  - Fix: Read it back\.\n/, 'the suggested fix on a line of its own');
+  assert.doesNotMatch(body, /A long title\. Fix:/);
   assert.match(body, /the nit fixes were dropped, so its nits are listed as the review left them\. Why: the nit review's verdict was changes-needed/);
 });
 
@@ -223,7 +231,7 @@ test('body: Needs attention groups what to fix or decide, what to do by hand and
   assert.match(know, /Batch 1, test data: Each test creates a user, deleted at teardown\./);
   assert.match(know, /moved files the agent left untracked/);
   assert.doesNotMatch(todo + decide, /moved files the agent left untracked/);
-  for (const line of `${decide}\n${todo}`.split('\n')) assert.match(line, /^- \[ \] /, 'items to act on are boxes to tick');
+  for (const line of `${decide}\n${todo}`.split('\n')) assert.match(line, /^- \[ \] |^  - Fix: /, 'items to act on are boxes to tick, a suggested fix on a line under its box');
   for (const line of know.split('\n')) assert.match(line, /^- (?!\[ \])/, 'information is a plain list');
 });
 

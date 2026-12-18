@@ -324,14 +324,15 @@ writer's and the reviewer's JSON results:
   rewritten after each batch, so the total grows as batches land.
 - **Added:** each batch, with the rows its tests claim and the tests, page objects, fixtures and
   helpers it added.
-- **Issues found:** bugs logged in `data/bugs.json`, with their evidence, and rows left blocked
-  by a known bug.
+- **Issues found:** bugs logged in `data/bugs.json`, each with its Expected, Actual and Source on
+  a line of their own, and rows left blocked by a known bug. Why separate lines: a reviewer
+  compares expected with actual, and one run-on sentence hides where one ends.
 - **Needs attention,** in three groups by what the person merging does with each item (an
   empty group is left out):
   - **Fix or decide before merging:** rows set aside and why, findings the writer disputed, the
     nits the writer disputed in the nit round and the nit review's own nits, and a passing
-    review's nits when the nit round dropped its fixes. In Mine and Harvest: questions and
-    warnings.
+    review's nits when the nit round dropped its fixes. A review finding's suggested fix goes
+    on a line of its own under its box. In Mine and Harvest: questions and warnings.
   - **To do by hand:** why the run stopped, if it stopped early; what the agents couldn't do
     (`todo` in their answer, such as an edit outside the folders they may write); and what the
     script found that needs a person (`attention.txt`: uncommitted changes, an inventory that

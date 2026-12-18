@@ -1,6 +1,6 @@
 /**
- * The run's go/no-go verdict, the failure categories, and what a run may change on the report
- * site. Rules (decided with the user): docs/reporting.md.
+ * The run's merge readiness and regression health, the failure categories, and what a run may
+ * change on the report site. Rules (decided with the user): docs/reporting.md.
  */
 import type { TestRecord } from './types';
 
@@ -12,8 +12,6 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   'not-triaged': 'Not yet triaged',
 };
 
-/** GO at or above this pass rate, inclusive. */
-export const GATE_THRESHOLD = 0.9;
 
 export interface RunCounts {
   total: number;
@@ -25,9 +23,14 @@ export interface RunCounts {
   skipped: number;
 }
 
+/**
+ * Merge readiness and regression health. READY: no test failed unexpectedly (present known bugs
+ * don't block); BLOCKED: `newFailures` did, flaky ones included. `health` counts present known
+ * bugs as failures. `needsReview`: known bugs whose steps passed (`looks-fixed`), sorted.
+ */
 export type Verdict =
-  | { kind: 'GO' | 'NO-GO'; passRate: number }
-  | { kind: 'INCOMPLETE'; passRate: number | null; reasons: string[] };
+  | { kind: 'READY' | 'BLOCKED'; health: number; newFailures: number; needsReview: string[] }
+  | { kind: 'INCOMPLETE'; health: number | null; reasons: string[]; needsReview: string[] };
 
 export interface VerdictInput {
   tests: TestRecord[];
@@ -38,10 +41,14 @@ export interface VerdictInput {
   shardsReported: number;
 }
 
-const isPresentKnownBug = (test: TestRecord) => test.knownBug?.outcome === 'present';
+const isFailure = (test: TestRecord) => test.outcome === 'unexpected';
+/**
+ * A present known bug the run excused. A test that failed before its bug showed (a soft
+ * assertion) is a failure only, so the tiles, health and the categories count it once.
+ */
+const isPresentKnownBug = (test: TestRecord) => test.knownBug?.outcome === 'present' && !isFailure(test);
 /** A pass, including one on retry, that isn't an excused known bug. */
 const isPass = (test: TestRecord) => (test.outcome === 'expected' || test.outcome === 'flaky') && !isPresentKnownBug(test);
-const isFailure = (test: TestRecord) => test.outcome === 'unexpected';
 
 /**
  * The failure category, first match wins; null for anything that isn't a failure or a present
@@ -64,16 +71,22 @@ export function countRun(tests: TestRecord[], flakyTitles: ReadonlySet<string>):
   };
 }
 
-/** passed / (passed + failed), skipped tests and present known bugs left out of both; null with neither. */
-export function passRate(tests: TestRecord[]): number | null {
+/** passed / (passed + failed + present known bugs), skipped tests left out; null with none of them. */
+export function healthRate(tests: TestRecord[]): number | null {
   const passed = tests.filter(isPass).length;
-  const failed = tests.filter(isFailure).length;
-  return passed + failed === 0 ? null : passed / (passed + failed);
+  const measured = passed + tests.filter(isFailure).length + tests.filter(isPresentKnownBug).length;
+  return measured === 0 ? null : passed / measured;
+}
+
+function bugsNeedingReview(tests: TestRecord[]): string[] {
+  const ids = tests.flatMap((t) => (t.knownBug?.outcome === 'looks-fixed' ? [t.knownBug.bugId] : []));
+  return [...new Set(ids)].sort();
 }
 
 export function decideVerdict(input: VerdictInput): Verdict {
   const { tests } = input;
-  const rate = passRate(tests);
+  const health = healthRate(tests);
+  const needsReview = bugsNeedingReview(tests);
   const reasons: string[] = [];
   const preflight = tests.filter((t) => t.project === 'preflight');
   const preflightFailed = preflight.filter(isFailure).length;
@@ -83,9 +96,10 @@ export function decideVerdict(input: VerdictInput): Verdict {
     reasons.push(`${input.shards - input.shardsReported} of ${input.shards} shard(s) produced no results`);
   }
   if (tests.length < input.expectedTests) reasons.push(`${tests.length} of ${input.expectedTests} tests reported`);
-  if (rate === null) reasons.push('No results count toward the gate');
-  if (reasons.length > 0 || rate === null) return { kind: 'INCOMPLETE', passRate: rate, reasons };
-  return { kind: rate >= GATE_THRESHOLD ? 'GO' : 'NO-GO', passRate: rate };
+  if (health === null) reasons.push('No results to measure');
+  if (reasons.length > 0 || health === null) return { kind: 'INCOMPLETE', health, reasons, needsReview };
+  const newFailures = tests.filter(isFailure).length;
+  return { kind: newFailures === 0 ? 'READY' : 'BLOCKED', health, newFailures, needsReview };
 }
 
 /**

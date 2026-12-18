@@ -46,6 +46,9 @@ says why in the code that makes it:
 
 - **An endpoint outside the document** (a health check the host adds to every service): the
   service method's comment says so.
+- **A body under a media type that isn't JSON** (an item picture, `image/webp`): only the status
+  and content type are checked. Its schema is a string of raw bytes, so there is nothing to
+  validate; `isJsonMediaType` in `api/contract.ts` decides it.
 - **An undocumented status that is a logged bug** and would hide the behaviour a test is about
   (a refusal answered with a status the contract doesn't list):
   - only that status, only on the methods whose tests need it, behind a named constant that

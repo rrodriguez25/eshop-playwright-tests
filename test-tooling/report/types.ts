@@ -53,5 +53,10 @@ export interface RunResults {
   startTime: string;
   /** Wall-clock of the run; in merge-reports, from the first shard's start to the last one's end. */
   durationMs: number;
+  /**
+   * Workers per shard: the most worker slots any shard ran at once. Absent in files written before
+   * it was recorded; null when no test ran.
+   */
+  workers?: number | null;
   tests: TestRecord[];
 }

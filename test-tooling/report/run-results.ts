@@ -67,6 +67,15 @@ export interface EvidenceFile {
 }
 
 /** The screenshot and trace of a result that has them on disk, named by the test's index. */
+/**
+ * Workers per shard, from the slots tests ran in: Playwright numbers a shard's parallel slots from
+ * 0, so the highest index plus one is how many ran at once. Null when no test ran.
+ */
+export function workerCount(results: Pick<TestResult, 'parallelIndex'>[]): number | null {
+  if (results.length === 0) return null;
+  return Math.max(...results.map((result) => result.parallelIndex)) + 1;
+}
+
 export function evidenceFiles(index: number, result: TestResult): EvidenceFile[] {
   const files: EvidenceFile[] = [];
   for (const attachment of result.attachments) {
