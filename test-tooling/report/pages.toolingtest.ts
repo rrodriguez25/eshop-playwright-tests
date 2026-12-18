@@ -191,6 +191,14 @@ test('Summary page - The Tests table has a search, a module filter and sortable 
   assert.match(html, /<script>[\s\S]*data-sort[\s\S]*data-search[\s\S]*<\/script>/);
 });
 
+test('Summary page - A run off main has no Coverage Metrics or Regression runs tab', () => {
+  const html = renderSummaryPage(input({ links: { ...input().links, coverage: null, regressions: null } }));
+
+  assert.ok(!html.includes('>Coverage Metrics</a>'));
+  assert.ok(!html.includes('>Regression runs</a>'));
+  assert.ok(html.includes('aria-current="page">Run summary</a>'));
+});
+
 test('Summary page - Tabs include Regression runs', () => {
   assert.ok(renderSummaryPage(input()).includes('<a href="https://site/regressions/">Regression runs</a>'));
   assert.ok(renderCoveragePage(COVERAGE, [], LINKS).includes('<a href="https://site/regressions/">Regression runs</a>'));

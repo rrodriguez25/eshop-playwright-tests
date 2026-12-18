@@ -209,11 +209,13 @@ export function buildSite(input: SiteInput): SiteOutcome {
     allureLink: `../allure/${testLinks.get(allureFullName(test)) ?? ''}`,
   }));
   const runUrl = `${input.siteUrl}/${input.runFolder}`;
+  // Coverage Metrics and Regression runs are main's pages: only a Regression on main links them.
+  const onMain = input.isMain && input.isScoped !== true;
   write(`${input.runFolder}/summary/index.html`, renderSummaryPage({
     metadata, verdict, counts, durationMs: runResults.durationMs, workers: runResults.workers ?? null, tests: summaryTests,
     trend, trendNote: plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile),
     links: {
-      allure: '../allure/', playwright: '../playwright/', coverage: `${input.siteUrl}/coverage/`, regressions: `${input.siteUrl}/regressions/`,
+      allure: '../allure/', playwright: '../playwright/', coverage: onMain ? `${input.siteUrl}/coverage/` : null, regressions: onMain ? `${input.siteUrl}/regressions/` : null,
       evidenceBase: 'evidence/', siteUrl: `${runUrl}/summary/`,
     },
   }));

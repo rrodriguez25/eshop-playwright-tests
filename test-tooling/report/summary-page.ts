@@ -29,7 +29,8 @@ export interface SummaryPageInput {
   trend: SummaryHistoryEntry[];
   trendNote: string | null;
   coverage: CoverageReport | null;
-  links: { allure: string; playwright: string; coverage: string; regressions: string; evidenceBase: string; siteUrl: string };
+  /** `coverage` and `regressions` are main's pages: null on a run off main (a branch Regression, Scoped tests), which gets no tab for them. */
+  links: { allure: string; playwright: string; coverage: string | null; regressions: string | null; evidenceBase: string; siteUrl: string };
 }
 
 const TREND_RUNS = 20;
@@ -240,8 +241,8 @@ export function renderSummaryPage(input: SummaryPageInput): string {
     title: `${input.metadata.title}: ${{ READY: 'Ready', BLOCKED: 'Blocked', INCOMPLETE: 'Incomplete' }[input.verdict.kind]}`,
     tabs: [
       { label: 'Run summary', href: './', current: true },
-      { label: 'Coverage Metrics', href: input.links.coverage },
-      { label: 'Regression runs', href: input.links.regressions },
+      ...(input.links.coverage === null ? [] : [{ label: 'Coverage Metrics', href: input.links.coverage }]),
+      ...(input.links.regressions === null ? [] : [{ label: 'Regression runs', href: input.links.regressions }]),
       { label: 'Full Allure report ↗', href: input.links.allure, external: true },
       { label: 'Playwright report ↗', href: input.links.playwright, external: true },
     ],

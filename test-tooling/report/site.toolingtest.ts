@@ -131,6 +131,21 @@ test('Site - Summary links each test to its page in the Allure report', () => {
   assert.ok(read(siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html').includes('href="../allure/#id1"'));
 });
 
+test('Site - Only a Regression on main links Coverage Metrics and Regression runs', () => {
+  const runs: [string, Partial<SiteInput>, boolean][] = [
+    ['main', {}, true],
+    ['branch', { isMain: false, isScheduled: false }, false],
+    ['scoped', { isMain: false, isScheduled: false, isScoped: true }, false],
+  ];
+  for (const [name, overrides, tabs] of runs) {
+    const { input, siteDir } = setup([preflight(), record()], overrides);
+    buildSite(input);
+    const summary = read(siteDir, `${input.runFolder}/summary/index.html`);
+    assert.equal(summary.includes('>Coverage Metrics</a>'), tabs, `${name}: Coverage Metrics tab`);
+    assert.equal(summary.includes('>Regression runs</a>'), tabs, `${name}: Regression runs tab`);
+  }
+});
+
 test('Site - A branch run writes only its run folder', () => {
   const { input, siteDir } = setup([preflight(), record()], { isMain: false, runFolder: 'runs/2026-12-14-regression-feat-x-2-1' });
 
