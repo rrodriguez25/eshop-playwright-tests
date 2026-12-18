@@ -4,7 +4,7 @@
  */
 import { chartColor, escapeHtml } from './html';
 import type { SummaryHistoryEntry } from './history';
-import { formatRate, GATE_THRESHOLD, type RunCounts } from './verdict';
+import { formatRate, type RunCounts } from './verdict';
 
 /** Results donut: passed, failed, known bugs, skipped, with the pass rate in the middle. */
 export function donutChart(counts: RunCounts, centre: string): string {
@@ -36,35 +36,31 @@ ${empty}${arcs}<text x="70" y="76" text-anchor="middle" font-size="20" font-weig
 <div class="legend" style="flex-direction:column">${legend}</div></div>`;
 }
 
-/** Pass rate per run, oldest first; NO-GO runs in red; the 90% threshold as a dashed line. */
-export function trendChart(entries: SummaryHistoryEntry[]): string {
-  const width = 320;
+/**
+ * Regression health per run, oldest first; Ready runs in the series colour, Blocked runs in red.
+ * `width` is the drawing's own width: a wider drawing keeps its text and height small in a wide card.
+ */
+export function trendChart(entries: SummaryHistoryEntry[], width = 320): string {
   const height = 130;
   const top = 8;
   const bottom = 20;
   const plot = height - top - bottom;
-  // The threshold's label sits in a gutter right of the bars, so the tallest bars never cover it.
-  const gutter = 26;
-  const plotWidth = width - gutter;
-  const step = plotWidth / Math.max(entries.length, 1);
+  const step = width / Math.max(entries.length, 1);
   const barWidth = Math.max(Math.min(step - 2, 18), 2);
-  const y = (rate: number) => top + plot * (1 - rate);
   const bars = entries.map((entry, i) => {
-    const barHeight = Math.max(plot * entry.passRate, 2);
+    const barHeight = Math.max(plot * entry.health, 2);
     const x = i * step + (step - barWidth) / 2;
-    const color = entry.verdict === 'GO' ? chartColor.series[0] : chartColor.fail;
+    const color = entry.verdict === 'READY' ? chartColor.series[0] : chartColor.fail;
+    const label = entry.verdict === 'READY' ? 'Ready' : 'Blocked';
     return `<rect x="${x.toFixed(1)}" y="${(top + plot - barHeight).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="2" style="fill:${color}">
-<title>${escapeHtml(entry.date.slice(0, 10))}: ${entry.verdict} ${formatRate(entry.passRate)} (${entry.counts.total} tests)</title></rect>`;
+<title>${escapeHtml(entry.date.slice(0, 10))}: ${label} ${formatRate(entry.health)} health (${entry.counts.total} tests)</title></rect>`;
   }).join('');
-  const threshold = y(GATE_THRESHOLD);
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Pass rate of the last ${entries.length} runs">
-<line x1="0" x2="${plotWidth}" y1="${top + plot}" y2="${top + plot}" style="stroke:${chartColor.line}"/>
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Regression health of the last ${entries.length} runs">
+<line x1="0" x2="${width}" y1="${top + plot}" y2="${top + plot}" style="stroke:${chartColor.line}"/>
 ${bars}
-<line x1="0" x2="${plotWidth}" y1="${threshold.toFixed(1)}" y2="${threshold.toFixed(1)}" style="stroke:${chartColor.inkSoft}" stroke-dasharray="4 3"/>
-<text x="${width}" y="${(threshold + 3).toFixed(1)}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">90%</text>
 <text x="0" y="${height - 4}" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(entries[0]?.date.slice(0, 10) ?? '')}</text>
-<text x="${plotWidth}" y="${height - 4}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(entries.at(-1)?.date.slice(0, 10) ?? '')}</text>
-</svg><div class="legend"><span><i style="background:${chartColor.series[0]}"></i>GO</span><span><i style="background:${chartColor.fail}"></i>NO-GO</span><span>dashed line: 90% threshold</span></div>`;
+<text x="${width}" y="${height - 4}" text-anchor="end" font-size="10" style="fill:${chartColor.inkSoft}">${escapeHtml(entries.at(-1)?.date.slice(0, 10) ?? '')}</text>
+</svg><div class="legend"><span><i style="background:${chartColor.series[0]}"></i>Ready</span><span><i style="background:${chartColor.fail}"></i>Blocked</span></div>`;
 }
 
 export interface ChartSeries {

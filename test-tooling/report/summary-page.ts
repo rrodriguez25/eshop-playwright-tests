@@ -1,6 +1,6 @@
 /**
- * The run summary: the go/no-go verdict, the run's numbers, where it failed, and every failure with
- * its evidence. One static page; the Allure and Playwright reports hold the full detail.
+ * The run summary: merge readiness and regression health, the run's numbers, where it failed, and
+ * every failure with its evidence. One static page; the Allure and Playwright reports hold the full detail.
  */
 import { donutChart, trendChart } from './charts';
 import type { CoverageReport } from './coverage';
@@ -8,7 +8,7 @@ import type { SummaryHistoryEntry } from './history';
 import { escapeHtml, formatDuration, renderLayout } from './html';
 import type { RunMetadata } from './metadata';
 import type { TestRecord } from './types';
-import { CATEGORY_LABELS, formatRate, passRate, type Category, type RunCounts, type Verdict } from './verdict';
+import { CATEGORY_LABELS, formatRate, healthRate, type Category, type RunCounts, type Verdict } from './verdict';
 
 export interface SummaryTest extends TestRecord {
   /** Module id or `suite`. */
@@ -22,12 +22,15 @@ export interface SummaryPageInput {
   verdict: Verdict;
   counts: RunCounts;
   durationMs: number;
+  /** Workers per shard; null when not recorded. */
+  workers: number | null;
   tests: SummaryTest[];
   /** Oldest first. */
   trend: SummaryHistoryEntry[];
   trendNote: string | null;
   coverage: CoverageReport | null;
-  links: { allure: string; playwright: string; coverage: string; evidenceBase: string; siteUrl: string };
+  /** `coverage` and `regressions` are main's pages: null on a run off main (a branch Regression, Scoped tests), which gets no tab for them. */
+  links: { allure: string; playwright: string; coverage: string | null; regressions: string | null; evidenceBase: string; siteUrl: string };
 }
 
 const TREND_RUNS = 20;
@@ -45,33 +48,43 @@ const e = escapeHtml;
 function header(input: SummaryPageInput): string {
   const m = input.metadata;
   const { verdict } = input;
-  // The banner says only the rate and what it means; how the rate is counted is in docs/reporting.md.
-  const headline = verdict.kind === 'INCOMPLETE' ? 'INCOMPLETE' : `${formatRate(verdict.passRate)} · ${verdict.kind}`;
-  const meaning = { GO: 'Ready to release', 'NO-GO': 'Not ready to release', INCOMPLETE: "No verdict: the run didn't test everything" }[verdict.kind];
+  // The banner says only readiness, health and what they mean; how both are counted is in
+  // docs/reporting.md.
+  const headline = verdict.kind === 'INCOMPLETE' ? 'INCOMPLETE'
+    : `${verdict.kind === 'READY' ? 'Ready' : 'Blocked'} · ${formatRate(verdict.health)} health`;
+  const meaning = verdict.kind === 'INCOMPLETE' ? "No verdict: the run didn't test everything"
+    : verdict.newFailures === 0 ? 'No new failures' : `${verdict.newFailures} new failure${verdict.newFailures === 1 ? '' : 's'}`;
   const reasons = verdict.kind === 'INCOMPLETE' ? `<ul>${verdict.reasons.map((r) => `<li>${e(r)}</li>`).join('')}</ul>` : '';
+  const review = verdict.needsReview.length === 0 ? ''
+    : `<div class="small">Looks fixed, needs review: ${verdict.needsReview.map((id) => `<code>${e(id)}</code>`).join(', ')}</div>`;
   const run = m.runUrl ? `<a href="${e(m.runUrl)}">GitHub Actions run</a>` : 'local run';
   // The eShop commit the suite tested, short and linked to dotnet/eShop (a 40-character sha wraps).
   const eshop = /^[0-9a-f]{40}$/.test(m.eshopRef)
     ? `<a href="https://github.com/dotnet/eShop/commit/${m.eshopRef}">${m.eshopRef.slice(0, 7)}</a>` : e(m.eshopRef);
-  // Three per row: where and on what first, then the tools.
+  // Workers count per shard, so with several shards the figure says so.
+  const workers = input.workers === null ? '—' : `${input.workers}${m.shards > 1 ? ' per shard' : ''}`;
+  // Three per row: where and on what first, then the tools. Workers sits right below Shards.
   const meta: [string, string][] = [
     ['Environment', e(m.environment)], ['Branch', e(m.branch)], ['Started', e(m.startedAt.replace('T', ' ').slice(0, 16) + ' UTC')],
     ['eShop', eshop], ['Suite commit', e(m.suiteCommit.slice(0, 7))], ['Shards', e(String(m.shards))],
-    ['Runner', e(m.runnerOs)], ['Node', e(m.node)], ['Playwright', e(m.playwright)],
-    ['Chromium', e(m.chromium)],
+    ['Runner', e(m.runnerOs)], ['Node', e(m.node)], ['Workers', e(workers)],
+    ['Playwright', e(m.playwright)], ['Chromium', e(m.chromium)],
   ];
   return `<section class="card header"><div><h1>${e(m.title)}</h1><p class="muted small">${run}</p>
 <div class="meta">${meta.map(([k, v]) => `<span>${k}: <b>${v}</b></span>`).join('')}</div></div>
-<div class="banner ${verdict.kind.toLowerCase()}"><div class="verdict">${e(headline)}</div><div>${e(meaning)}</div>${reasons}</div></section>`;
+<div class="banner ${verdict.kind.toLowerCase()}"><div class="verdict">${e(headline)}</div><div>${e(meaning)}</div>${reasons}${review}</div></section>`;
 }
 
 function kpis(input: SummaryPageInput): string {
   const c = input.counts;
-  const tiles: [string, string][] = [
-    [String(c.total), 'Total'], [String(c.passed), 'Passed'], [String(c.failed), 'Failed'],
-    [String(c.knownBugs), 'Known bugs'], [String(c.flaky), 'Flaky'], [formatDuration(input.durationMs), 'Total duration'],
+  // The tiles add up to Total; flaky failures are counted in Failed, so they're a line under it.
+  const flaky = c.flaky > 0 ? `${c.flaky} flaky` : null;
+  const tiles: [string, string, string | null][] = [
+    [String(c.total), 'Total', null], [String(c.passed), 'Passed', null], [String(c.failed), 'Failed', flaky],
+    [String(c.knownBugs), 'Known bugs', null], [String(c.skipped), 'Skipped', null], [formatDuration(input.durationMs), 'Total duration', null],
   ];
-  return `<section class="kpis">${tiles.map(([n, l]) => `<div class="kpi"><div class="n">${e(n)}</div><div class="l">${l}</div></div>`).join('')}</section>`;
+  return `<section class="kpis">${tiles.map(([n, l, sub]) =>
+    `<div class="kpi"><div class="n">${e(n)}</div><div class="l">${l}</div>${sub === null ? '' : `<div class="sub">${e(sub)}</div>`}</div>`).join('')}</section>`;
 }
 
 function areaName(area: string, coverage: CoverageReport | null): string {
@@ -82,24 +95,24 @@ function areaName(area: string, coverage: CoverageReport | null): string {
 function hotspots(input: SummaryPageInput): string {
   const areas = [...new Set(input.tests.map((t) => t.area))].sort((a, b) => (a === 'suite' ? 1 : b === 'suite' ? -1 : a.localeCompare(b)));
   const rows = areas.map((area) => {
-    const rate = passRate(input.tests.filter((t) => t.area === area));
+    const rate = healthRate(input.tests.filter((t) => t.area === area));
     const module = input.coverage?.modules.find((m) => m.id === area);
     const covered = module && module.rows.total > 0 ? `${module.rows.covered} / ${module.rows.total}` : '—';
     const width = rate === null ? 0 : Math.round(rate * 100);
     return `<tr><td>${e(areaName(area, input.coverage))}</td><td class="num">${rate === null ? '—' : formatRate(rate)}</td>
 <td style="width:40%"><div class="bar"><span style="width:${width}%"></span></div></td><td class="num">${covered}</td></tr>`;
   }).join('');
-  return `<section class="card"><h2>Hotspots</h2><table><thead><tr><th>Area</th><th class="num">Pass rate</th><th></th>
-<th class="num">Rows covered</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+  return `<section class="card"><h2>Hotspots</h2><table><thead><tr><th>Area</th><th class="num">Health</th><th></th>
+<th class="num">Scenarios covered</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 
 function cards(input: SummaryPageInput): string {
-  const centre = input.verdict.passRate === null ? '—' : formatRate(input.verdict.passRate);
+  const centre = input.verdict.health === null ? '—' : formatRate(input.verdict.health);
   const trend = input.trend.slice(-TREND_RUNS);
   const note = input.trendNote ? `<p class="muted small">${e(input.trendNote)}</p>` : '';
   const trendBody = trend.length === 0 ? '<p class="placeholder">No history yet</p>' : trendChart(trend);
   return `<div class="grid3"><section class="card"><h2>Results</h2>${donutChart(input.counts, centre)}</section>
-<section class="card"><h2>Pass rate, last ${TREND_RUNS} runs</h2>${note}${trendBody}</section>${hotspots(input)}</div>`;
+<section class="card"><h2>Health, last ${TREND_RUNS} runs</h2>${note}${trendBody}</section>${hotspots(input)}</div>`;
 }
 
 function analysis(input: SummaryPageInput): string {
@@ -142,36 +155,94 @@ function evidence(test: SummaryTest, links: SummaryPageInput['links']): string {
 
 function testsTable(input: SummaryPageInput): string {
   const buttons = FILTERS.map((f, i) => `<button type="button" data-filter="${f.id}" aria-pressed="${i === 0}">${f.label}</button>`).join('');
+  let shown = 0;
   const rows = input.tests.map((test) => {
     const kind = test.category ?? (test.outcome === 'skipped' ? 'skipped' : 'passed');
     const label = test.category ? CATEGORY_LABELS[test.category] : kind === 'skipped' ? 'Skipped' : 'Passed';
-    const hidden = kind === FILTERS[0]?.id ? '' : ' hidden';
-    return `<tr data-category="${kind}"${hidden}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
+    const visible = kind === FILTERS[0]?.id;
+    if (visible) shown += 1;
+    // What the search box matches: title, file and claimed rows, lower case.
+    const text = [test.title, test.file, ...test.claims].join(' ').toLowerCase();
+    return `<tr data-module="${e(test.area)}" data-time="${test.durationMs}" data-text="${e(text)}" data-category="${kind}"${visible ? '' : ' hidden'}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
 <td>${e(areaName(test.area, input.coverage))}</td><td>${label}</td><td class="small">${test.claims.map(e).join('<br>') || '—'}</td>
 <td class="num">${formatDuration(test.durationMs)}</td></tr>`;
   }).join('');
+  const modules = [...new Set(input.tests.map((t) => t.area))]
+    .map((area) => ({ area, name: areaName(area, input.coverage) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((m) => `<option value="${e(m.area)}">${e(m.name)}</option>`).join('');
+  const sortable = (key: string, label: string, className = '') =>
+    `<th${className ? ` class="${className}"` : ''} aria-sort="none"><button type="button" data-sort="${key}">${label}</button></th>`;
   return `<section class="card"><h2>Tests</h2><div class="filters" role="group" aria-label="Show">${buttons}</div>
-<table><thead><tr><th>Test</th><th>Module</th><th>Category</th><th>Rows claimed</th><th class="num">Time</th></tr></thead>
-<tbody>${rows}</tbody></table></section>`;
+<div class="table-tools"><input type="search" data-search placeholder="Search tests, files or rows" aria-label="Search tests">
+<select data-module aria-label="Module"><option value="">All modules</option>${modules}</select>
+<span data-count class="muted small">Showing ${shown} of ${input.tests.length}</span></div>
+<table><thead><tr>${sortable('title', 'Test')}${sortable('module', 'Module')}${sortable('category', 'Category')}<th>Rows claimed</th>${sortable('time', 'Time', 'num')}</tr></thead>
+<tbody data-tests>${rows}</tbody></table></section>`;
 }
 
+// The category buttons, the search box and the module list combine: a row shows when it passes all
+// three. A column header sorts by that column, ascending then descending.
 const FILTER_SCRIPT = `
-document.querySelectorAll('[data-filter]').forEach(function (button) {
-  button.addEventListener('click', function () {
-    var filter = button.getAttribute('data-filter');
-    document.querySelectorAll('[data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
-    document.querySelectorAll('tr[data-category]').forEach(function (row) {
-      row.hidden = filter !== 'all' && row.getAttribute('data-category') !== filter;
+(function () {
+  var body = document.querySelector('tbody[data-tests]');
+  if (!body) return;
+  var rows = Array.prototype.slice.call(body.querySelectorAll('tr[data-category]'));
+  var search = document.querySelector('[data-search]');
+  var module = document.querySelector('select[data-module]');
+  var count = document.querySelector('[data-count]');
+  var pressed = document.querySelector('[data-filter][aria-pressed="true"]');
+  var category = pressed ? pressed.getAttribute('data-filter') : 'all';
+  function apply() {
+    var words = search.value.toLowerCase().split(/\\s+/).filter(Boolean);
+    var shown = 0;
+    rows.forEach(function (row) {
+      var text = row.getAttribute('data-text');
+      row.hidden = !((category === 'all' || row.getAttribute('data-category') === category)
+        && (!module.value || row.getAttribute('data-module') === module.value)
+        && words.every(function (word) { return text.indexOf(word) !== -1; }));
+      if (!row.hidden) shown += 1;
+    });
+    count.textContent = 'Showing ' + shown + ' of ' + rows.length;
+  }
+  document.querySelectorAll('[data-filter]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      category = button.getAttribute('data-filter');
+      document.querySelectorAll('[data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
+      apply();
     });
   });
-});`;
+  search.addEventListener('input', apply);
+  module.addEventListener('change', apply);
+  function key(row, by) {
+    if (by === 'time') return Number(row.getAttribute('data-time'));
+    var cell = by === 'title' ? row.querySelector('summary') : row.cells[by === 'module' ? 1 : 2];
+    return cell ? cell.textContent.toLowerCase() : '';
+  }
+  document.querySelectorAll('[data-sort]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var th = button.parentNode;
+      var by = button.getAttribute('data-sort');
+      var direction = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+      document.querySelectorAll('th[aria-sort]').forEach(function (h) { h.setAttribute('aria-sort', 'none'); });
+      th.setAttribute('aria-sort', direction);
+      var sign = direction === 'ascending' ? 1 : -1;
+      rows.sort(function (a, b) {
+        var x = key(a, by), y = key(b, by);
+        return sign * (x < y ? -1 : x > y ? 1 : 0);
+      });
+      rows.forEach(function (row) { body.appendChild(row); });
+    });
+  });
+})();`;
 
 export function renderSummaryPage(input: SummaryPageInput): string {
   return renderLayout({
-    title: `${input.metadata.title}: ${input.verdict.kind}`,
+    title: `${input.metadata.title}: ${{ READY: 'Ready', BLOCKED: 'Blocked', INCOMPLETE: 'Incomplete' }[input.verdict.kind]}`,
     tabs: [
       { label: 'Run summary', href: './', current: true },
-      { label: 'Coverage Metrics', href: input.links.coverage },
+      ...(input.links.coverage === null ? [] : [{ label: 'Coverage Metrics', href: input.links.coverage }]),
+      ...(input.links.regressions === null ? [] : [{ label: 'Regression runs', href: input.links.regressions }]),
       { label: 'Full Allure report ↗', href: input.links.allure, external: true },
       { label: 'Playwright report ↗', href: input.links.playwright, external: true },
     ],

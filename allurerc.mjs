@@ -30,6 +30,7 @@ export default defineConfig({
     { name: 'Flaky', matchers: { flaky: true, statuses: ['failed', 'broken'] } },
     { name: 'Not yet triaged', matchers: { statuses: ['failed', 'broken'] } },
   ],
-  // No qualityGate: the go/no-go verdict is computed by test-tooling/report/verdict.ts. Allure's
-  // gate would exit 1 on a NO-GO run and fail the report job, and it can't see known bugs.
+  // No qualityGate: merge readiness and regression health are computed by
+  // test-tooling/report/verdict.ts. Allure's gate would fail the report job, and it can't see
+  // known bugs.
 });

@@ -61,7 +61,7 @@ mkdir -p runs
 if [[ ${ALLURE:-false} == true ]]; then
   mkdir -p "runs/$folder"
   cp -r "$GITHUB_WORKSPACE/$REPORT" "runs/$folder/playwright"
-  if SITE_DIR="$SITE" RUN_FOLDER="runs/$folder" SITE_URL="$site_url" ALLURE_RESULTS_DIR="$GITHUB_WORKSPACE/$ALLURE_RESULTS_DIR" \
+  if SITE_DIR="$SITE" RUN_FOLDER="runs/$folder" SITE_URL="$site_url" KEEP_DAYS="$KEEP_DAYS" ALLURE_RESULTS_DIR="$GITHUB_WORKSPACE/$ALLURE_RESULTS_DIR" \
     pnpm --dir "$GITHUB_WORKSPACE" -s report:site; then
     site_built=true
   else

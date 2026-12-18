@@ -53,7 +53,7 @@ read it before changing anything.
   Tests name the rows they check with `claims()` from `fixtures/test`. Rules:
   `docs/scenario-catalog.md`.
 - `test-tooling/report/` builds the Regression report site (Allure report, run summary with the
-  go/no-go verdict, coverage page, history); rules in `docs/reporting.md`.
+  merge readiness and regression health, coverage page, history); rules in `docs/reporting.md`.
 - `tests/api/<api>-contract.api.spec.ts` (`@api-contract`, `pnpm test:contract`): how every API
   response is checked against eShop's OpenAPI documents, and the few exceptions. Rules:
   `docs/api-contract-testing.md`; read it before changing an API service or its contract spec.

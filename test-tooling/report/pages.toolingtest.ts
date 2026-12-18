@@ -29,15 +29,16 @@ const COUNTS: RunCounts = { total: 4, passed: 2, failed: 1, knownBugs: 1, flaky:
 function input(overrides: Partial<SummaryPageInput> = {}): SummaryPageInput {
   return {
     metadata: METADATA,
-    verdict: { kind: 'GO', passRate: 0.95 },
+    verdict: { kind: 'READY', health: 0.95, newFailures: 0, needsReview: [] },
     counts: COUNTS,
     durationMs: 3_725_000,
+    workers: 5,
     tests: [summaryTest()],
     trend: [],
     trendNote: null,
     coverage: null,
     links: {
-      allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/',
+      allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/', regressions: 'https://site/regressions/',
       evidenceBase: 'evidence/', siteUrl: 'https://site/runs/1/',
     },
     ...overrides,
@@ -92,27 +93,33 @@ test('Summary page - Test titles and errors are escaped', () => {
   assert.ok(!html.includes('<script>alert'));
 });
 
-test('Summary page - Banner shows GO, NO-GO or INCOMPLETE with its reasons', () => {
-  const go = renderSummaryPage(input());
-  const incomplete = renderSummaryPage(input({ verdict: { kind: 'INCOMPLETE', passRate: 0.97, reasons: ['Preflight did not run', '1 of 2 shard(s) produced no results'] } }));
+test('Summary page - Banner shows readiness and health, or INCOMPLETE with its reasons', () => {
+  const ready = renderSummaryPage(input({ verdict: { kind: 'READY', health: 0.955, newFailures: 0, needsReview: [] } }));
+  const blocked = renderSummaryPage(input({ verdict: { kind: 'BLOCKED', health: 0.8996, newFailures: 3, needsReview: [] } }));
+  const one = renderSummaryPage(input({ verdict: { kind: 'BLOCKED', health: 0.99, newFailures: 1, needsReview: [] } }));
+  const incomplete = renderSummaryPage(input({ verdict: { kind: 'INCOMPLETE', health: 0.97, reasons: ['Preflight did not run', '1 of 2 shard(s) produced no results'], needsReview: [] } }));
 
-  assert.match(go, /class="banner go"><div class="verdict">95% · GO<\/div><div>Ready to release<\/div>/);
+  assert.match(ready, /class="banner ready"><div class="verdict">Ready · 95\.5% health<\/div><div>No new failures<\/div><\/div>/);
+  assert.match(blocked, /class="banner blocked"><div class="verdict">Blocked · 89\.9% health<\/div><div>3 new failures<\/div><\/div>/);
+  assert.match(one, /<div>1 new failure<\/div>/);
   assert.match(incomplete, /class="banner incomplete"><div class="verdict">INCOMPLETE<\/div><div>No verdict: the run didn&#39;t test everything<\/div>/);
   assert.ok(incomplete.includes('<li>Preflight did not run</li>'));
   assert.ok(incomplete.includes('<li>1 of 2 shard(s) produced no results</li>'));
+  for (const html of [ready, blocked]) {
+    assert.ok(!/\bGO\b|NO-GO|threshold|Ready to release/.test(html));
+  }
 });
 
-test('Summary page - Banner shows only the floored rate and the verdict', () => {
-  const html = renderSummaryPage(input({ verdict: { kind: 'NO-GO', passRate: 0.8996 } }));
+test('Summary page - Looks-fixed bugs are listed for review', () => {
+  const listed = renderSummaryPage(input({ verdict: { kind: 'READY', health: 1, newFailures: 0, needsReview: ['issue-2026-11-25-49350'] } }));
+  const none = renderSummaryPage(input());
 
-  assert.match(html, /class="banner no-go"><div class="verdict">89\.9% · NO-GO<\/div><div>Not ready to release<\/div><\/div>/);
-  assert.ok(!html.includes('known bugs excluded'));
-  assert.ok(!html.includes('threshold'));
-  assert.ok(!html.includes('90.0%'));
+  assert.match(listed, /Looks fixed, needs review[\s\S]*?issue-2026-11-25-49350/);
+  assert.ok(!none.includes('Looks fixed, needs review'));
 });
 
 test('Summary page - Theme toggle switches light and dark and remembers the choice', () => {
-  for (const html of [renderSummaryPage(input()), renderCoveragePage(null, [], { summary: 'x' })]) {
+  for (const html of [renderSummaryPage(input()), renderCoveragePage(null, [], { summary: 'x', regressions: 'y' })]) {
     assert.match(html, /<button type="button" id="theme-toggle"[^>]*>/);
     assert.match(html, /:root\[data-theme="dark"\]\{[^}]*--surface:#191919/);
     assert.match(html, /@media \(prefers-color-scheme: dark\)\{:root:not\(\[data-theme="light"\]\)\{[^}]*--surface:#191919/);
@@ -137,6 +144,66 @@ test('Summary page - KPIs show counts and the total duration', () => {
   assert.ok(html.includes('1h 2m 5s'));
 });
 
+test('Summary page - Count tiles are Total, Passed, Failed, Known bugs, Skipped, Total duration', () => {
+  const html = renderSummaryPage(input({ counts: { total: 9, passed: 4, failed: 3, knownBugs: 1, flaky: 2, skipped: 1 } }));
+  const tiles = html.match(/<section class="kpis">[\s\S]*?<\/section>/)?.[0] ?? '';
+
+  assert.deepEqual([...tiles.matchAll(/<div class="l">([^<]*)<\/div>/g)].map((m) => m[1]), ['Total', 'Passed', 'Failed', 'Known bugs', 'Skipped', 'Total duration']);
+  assert.match(tiles, /<div class="n">1<\/div><div class="l">Skipped<\/div>/);
+  assert.match(tiles, /<div class="n">3<\/div><div class="l">Failed<\/div><div class="sub">2 flaky<\/div>/);
+  assert.ok(!renderSummaryPage(input()).includes('flaky</div>'), 'no flaky line at 0');
+});
+
+test('Summary page - The donut stays titled Results, and the trend and hotspots show health', () => {
+  const html = renderSummaryPage(input());
+
+  assert.match(html, /<h2>Results<\/h2>/);
+  assert.match(html, /<h2>Health, last 20 runs<\/h2>/);
+  assert.match(html, /<h2>Hotspots<\/h2><table><thead><tr><th>Area<\/th><th class="num">Health<\/th>/);
+  assert.match(html, /<th class="num">Scenarios covered<\/th>/);
+  assert.ok(!html.includes('Rows covered'));
+});
+
+test('Summary page - Workers sit right below Shards, per shard when there are several', () => {
+  const labels = (html: string) => [...html.matchAll(/<span>([^:<]+): <b>/g)].map((m) => m[1]);
+  const html = renderSummaryPage(input());
+
+  const order = labels(html);
+  assert.equal(order.indexOf('Workers') - order.indexOf('Shards'), 3, 'three per row: the next row, same column');
+  assert.ok(html.includes('<span>Workers: <b>5 per shard</b></span>'));
+  assert.ok(renderSummaryPage(input({ metadata: { ...METADATA, shards: 1 } })).includes('<span>Workers: <b>5</b></span>'));
+  assert.ok(renderSummaryPage(input({ workers: null })).includes('<span>Workers: <b>—</b></span>'));
+});
+
+test('Summary page - The Tests table has a search, a module filter and sortable columns', () => {
+  const html = renderSummaryPage(input({
+    tests: [summaryTest({ title: 'Basket - Adds <one>', area: 'basket', claims: ['BSK-ADD'], durationMs: 2500 }), summaryTest({ title: 'Catalog - Lists', area: 'catalog' })],
+    coverage: COVERAGE,
+  }));
+
+  assert.match(html, /<input type="search" data-search placeholder="Search tests, files or rows" aria-label="Search tests">/);
+  assert.match(html, /<select data-module aria-label="Module"><option value="">All modules<\/option><option value="basket">Basket<\/option><option value="catalog">Catalog<\/option><\/select>/);
+  for (const [key, label] of [['title', 'Test'], ['module', 'Module'], ['category', 'Category'], ['time', 'Time']]) {
+    assert.match(html, new RegExp(`<th[^>]*aria-sort="none"[^>]*><button type="button" data-sort="${key}">${label}</button></th>`), key);
+  }
+  assert.match(html, /<tr data-module="basket" data-time="2500" data-text="basket - adds &lt;one&gt; tests\/api\/catalog\.api\.spec\.ts bsk-add" data-category=/);
+  assert.match(html, /<span data-count[^>]*>Showing 0 of 2<\/span>/, 'the Failed tab starts shown: no failures here');
+  assert.match(html, /<script>[\s\S]*data-sort[\s\S]*data-search[\s\S]*<\/script>/);
+});
+
+test('Summary page - A run off main has no Coverage Metrics or Regression runs tab', () => {
+  const html = renderSummaryPage(input({ links: { ...input().links, coverage: null, regressions: null } }));
+
+  assert.ok(!html.includes('>Coverage Metrics</a>'));
+  assert.ok(!html.includes('>Regression runs</a>'));
+  assert.ok(html.includes('aria-current="page">Run summary</a>'));
+});
+
+test('Summary page - Tabs include Regression runs', () => {
+  assert.ok(renderSummaryPage(input()).includes('<a href="https://site/regressions/">Regression runs</a>'));
+  assert.ok(renderCoveragePage(COVERAGE, [], LINKS).includes('<a href="https://site/regressions/">Regression runs</a>'));
+});
+
 test('Summary page - Failed tab is the default and lists not-triaged tests only', () => {
   const html = renderSummaryPage(input({
     tests: [
@@ -148,9 +215,9 @@ test('Summary page - Failed tab is the default and lists not-triaged tests only'
 
   assert.match(html, /<button[^>]*data-filter="not-triaged"[^>]*aria-pressed="true"/);
   assert.match(html, /<button[^>]*data-filter="all"[^>]*aria-pressed="false"/);
-  assert.match(html, /<tr data-category="not-triaged">[\s\S]*?Catalog - Broken/);
-  assert.match(html, /<tr data-category="known-bug" hidden>[\s\S]*?Catalog - Bugged/);
-  assert.match(html, /<tr data-category="passed" hidden>[\s\S]*?Catalog - Fine/);
+  assert.match(html, /<tr [^>]*data-category="not-triaged">[\s\S]*?Catalog - Broken/);
+  assert.match(html, /<tr [^>]*data-category="known-bug" hidden>[\s\S]*?Catalog - Bugged/);
+  assert.match(html, /<tr [^>]*data-category="passed" hidden>[\s\S]*?Catalog - Fine/);
   assert.ok(html.includes('issue-2026-11-25-49350'));
 });
 
@@ -162,12 +229,18 @@ test('Summary page - Empty history and missing coverage render placeholders', ()
   assert.match(html, /<td>Suite<\/td>/);
 });
 
-test('Summary page - Trend note shows above the trend, and hotspots show rows covered', () => {
+test('Summary page - Trend note shows above the trend, and hotspots show scenarios covered', () => {
   const entry: SummaryHistoryEntry = {
-    runId: '9', runUrl: 'u', date: '2026-12-13T04:00:00Z', commit: 'c', verdict: 'NO-GO', passRate: 0.8,
+    runId: '9', runUrl: 'u', date: '2026-12-13T04:00:00Z', commit: 'c', verdict: 'BLOCKED', health: 0.8,
     counts: COUNTS, durationMs: 1, flakyTests: ['Catalog - Wobbly'], areas: {},
   };
-  const html = renderSummaryPage(input({ trend: [entry, { ...entry, runId: '10', flakyTests: ['Catalog - Wobbly'] }], trendNote: "main's trend; this run is not in it", coverage: COVERAGE }));
+  const html = renderSummaryPage(input({ trend: [entry, { ...entry, runId: '10', flakyTests: ['Catalog - Wobbly'], verdict: 'READY', health: 0.955 }], trendNote: "main's trend; this run is not in it", coverage: COVERAGE }));
+  const trend = html.match(/<h2>Health, last 20 runs<\/h2>[\s\S]*?<\/section>/)?.[0] ?? '';
+
+  assert.ok(!trend.includes('stroke-dasharray') && !trend.includes('90%'), 'no threshold line');
+  assert.match(trend, /<title>2026-12-13: Ready 95\.5% health \(4 tests\)<\/title>/);
+  assert.match(trend, /<title>2026-12-13: Blocked 80% health \(4 tests\)<\/title>/);
+  assert.match(trend, /<\/i>Ready<\/span><span><i[^>]*><\/i>Blocked<\/span>/);
 
   assert.ok(html.includes('main&#39;s trend; this run is not in it'));
   assert.ok(!html.includes('No history yet'));
@@ -197,13 +270,13 @@ test('Summary page - Tabs link the coverage page and both reports', () => {
 });
 
 test('Coverage page - The description has one line per point', () => {
-  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/' });
+  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/', regressions: 'https://site/regressions/' });
 
   assert.match(html, /<ul class="notes muted small"><li>Measured 2026-12-13 at abc1234\.<\/li>\s*<li>A screen or endpoint is reached when a covered scenario row names it\.<\/li>\s*<li>Scenarios count the tests the catalog owes\.<\/li>\s*<li>High: 80% and over · Moderate: 50–79% · Low: under 50%\.<\/li><\/ul>/);
 });
 
 test('Coverage page - Module cells show covered of total and the percent', () => {
-  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/' });
+  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/', regressions: 'https://site/regressions/' });
   const catalog = html.match(/<tr><td>Catalog<\/td>[\s\S]*?<\/tr>/)?.[0] ?? '';
 
   assert.match(catalog, /<td class="num">1\/2 <span class="muted">50%<\/span><\/td>/, 'screens');
@@ -213,7 +286,7 @@ test('Coverage page - Module cells show covered of total and the percent', () =>
 });
 
 test('Coverage page - Null report renders the not-measured message', () => {
-  const html = renderCoveragePage(null, [], { summary: 'https://site/latest/' });
+  const html = renderCoveragePage(null, [], { summary: 'https://site/latest/', regressions: 'https://site/regressions/' });
 
   assert.ok(html.includes('Coverage not measured yet: the daily scheduled Regression on main measures it.'));
 });
@@ -222,7 +295,7 @@ test('Coverage page - Status pills and per-module lists', () => {
   const html = renderCoveragePage(COVERAGE, [
     { date: '2026-12-12T04:10:00Z', commit: 'a', screens: 0.4, endpoints: 1, scenarios: 0.7, ui: 0.7, api: null },
     { date: '2026-12-13T04:10:00Z', commit: 'b', screens: 0.5, endpoints: 1, scenarios: 0.75, ui: 0.75, api: null },
-  ], { summary: 'https://site/latest/' });
+  ], { summary: 'https://site/latest/', regressions: 'https://site/regressions/' });
 
   assert.ok(html.includes('Measured 2026-12-13 at abc1234'));
   assert.match(html, /<span class="pill high">High<\/span>/);
@@ -234,13 +307,14 @@ test('Coverage page - Status pills and per-module lists', () => {
   assert.match(html, /<a href="https:\/\/site\/latest\/">Run summary<\/a>/);
 });
 
-test('Badge - GO is green with the floored rate, INCOMPLETE is never produced', () => {
-  const go = renderBadge({ kind: 'GO', passRate: 0.96 });
-  const noGo = renderBadge({ kind: 'NO-GO', passRate: 0.8996 });
-  const incomplete: Verdict = { kind: 'INCOMPLETE', passRate: 1, reasons: ['Preflight did not run'] };
+test('Badge - Shows readiness and the floored health, INCOMPLETE is never produced', () => {
+  const ready = renderBadge({ kind: 'READY', health: 0.955, newFailures: 0, needsReview: [] });
+  const blocked = renderBadge({ kind: 'BLOCKED', health: 0.8996, newFailures: 2, needsReview: [] });
+  const incomplete: Verdict = { kind: 'INCOMPLETE', health: 1, reasons: ['Preflight did not run'], needsReview: [] };
 
-  assert.ok(go.includes('release readiness') && go.includes('GO 96%') && go.includes('#2e7d32'));
-  assert.ok(noGo.includes('NO-GO 89.9%') && noGo.includes('#c62828'));
+  assert.ok(ready.includes('>regression<') && ready.includes('ready · 95.5% health') && ready.includes('#2e7d32'));
+  assert.ok(blocked.includes('blocked · 89.9% health') && blocked.includes('#c62828'));
+  assert.ok(!ready.includes('release readiness'));
   assert.throws(() => renderBadge(incomplete), /INCOMPLETE/);
 });
 
@@ -292,21 +366,21 @@ function coverageEntry(date: string, scenarios: number | null, covered?: number,
   return { date: `${date}T09:05:00Z`, commit: 'abc1234', screens: 0.5, endpoints: 0.6, scenarios, ui: 0.5, api: 0.4, ...counts, ...testCount };
 }
 
-const LINKS = { summary: 'https://site/latest/' };
+const LINKS = { summary: 'https://site/latest/', regressions: 'https://site/regressions/' };
 const trendCard = (html: string) => html.match(/<section class="card trend">[\s\S]*?<\/section>/)?.[0] ?? '';
 
 test('Coverage page - The trend card shows today and a column per window', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
   const card = trendCard(html);
 
-  assert.match(card, /<h2>Coverage Trend <span class="muted small">Overall Coverage Score · All modules<\/span><\/h2>/);
+  assert.match(card, /<h2>Coverage Trend <span class="muted small">Scenario Coverage · All modules<\/span><\/h2>/);
   assert.doesNotMatch(card, /class="n"/, 'the Scenarios tile above already shows today\'s figure');
   assert.equal(card.match(/40% → 46%/g)?.length, 3, 'each window shows its from → to percents');
   for (const window of ['Last 7 days', 'Last 30 days', 'Last 90 days']) assert.ok(card.includes(window), window);
   assert.match(card, /<span style="color:var\(--pass\)">\+6 pts<\/span>/);
-  assert.match(card, /Tests 210 → 219 \(\+9\)/);
+  assert.match(card, /Tests count 210 → 219 \(\+9\)/);
   assert.doesNotMatch(card, /Tested/);
-  assert.match(card, /Scenarios 145 → 160 \(\+15\)/);
+  assert.match(card, /Scenarios Count 145 → 160 \(\+15\)/);
   assert.doesNotMatch(card, /Covered|Owed/);
   assert.match(card, /more scenarios tested; catalog grew/);
   assert.equal(card.match(/since 2026-12-01 \(first\)/g)?.length, 2, '30 and 90 days reach past the first measurement');
@@ -314,16 +388,25 @@ test('Coverage page - The trend card shows today and a column per window', () =>
   assert.doesNotMatch(card, /[+−-]\d+%/, 'a change is written in pts, never %');
 });
 
-test('Coverage page - Three tiles, label first: Screens, Endpoints and the overall score with its rating', () => {
+test('Coverage page - Scenario Coverage leads the first row, larger, with Screens and Endpoints on its right', () => {
   const html = renderCoveragePage(COVERAGE, [], LINKS);
-  const tiles = html.match(/<section class="kpis">[\s\S]*?<\/section>/)?.[0] ?? '';
+  const tiles = html.match(/<section class="kpis coverage-tiles">[\s\S]*?<\/section>/)?.[0] ?? '';
+  const labels = [...tiles.matchAll(/<div class="t">([^<]*)<\/div>/g)].map((m) => m[1]);
 
-  assert.equal(tiles.match(/class="kpi"/g)?.length, 3);
-  assert.match(tiles, /<div class="t">Screens<\/div><div class="n">50%<\/div><div class="small muted">2 of 4 reached<\/div>/);
-  assert.match(tiles, /<div class="t">Endpoints<\/div><div class="n">100%<\/div>/);
-  assert.match(tiles, /<div class="t">Overall Coverage Score<\/div><div class="n">75% <span class="pill moderate">Moderate<\/span><\/div><div class="small muted">Scenarios: UI 75% · API —<\/div>/);
-  assert.doesNotMatch(tiles, /Coverage rating|>Scenarios<\/div>/, 'one tile holds the score; no separate Scenarios or rating tile');
+  assert.deepEqual(labels, ['Scenario Coverage', 'Screens', 'Endpoints']);
+  assert.match(tiles, /^<section class="kpis coverage-tiles">\s*<div class="kpi lead"><div class="t">Scenario Coverage<\/div><div class="n">75% <span class="pill moderate">Moderate<\/span><\/div><div class="small muted">Scenarios: UI 75% · API —<\/div><\/div>/);
+  assert.match(tiles, /<div class="kpi"><div class="t">Screens<\/div><div class="n">50%<\/div><div class="small muted">2 of 4 reached<\/div><\/div>/);
+  assert.match(tiles, /<div class="kpi"><div class="t">Endpoints<\/div><div class="n">100%<\/div>/);
+  assert.doesNotMatch(html, /Overall Coverage Score/);
   assert.match(html, /<th>Rating<\/th>/);
+});
+
+test('Coverage page - Modules and By module come before Coverage Trend, then Suite Growth', () => {
+  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
+  const headings = [...html.matchAll(/<h2>([^<]*)/g)].map((m) => (m[1] ?? '').trim());
+
+  assert.deepEqual(headings, ['Modules', 'By module', 'Coverage Trend', 'Suite Growth']);
+  assert.ok(html.indexOf('coverage-tiles') < html.indexOf('<h2>Modules'));
 });
 
 test('Coverage page - The tab, heading and title say Coverage Metrics', () => {
@@ -344,7 +427,7 @@ test('Coverage page - A drop is red and written with a minus', () => {
   const card = trendCard(renderCoveragePage(COVERAGE, [coverageEntry('2026-12-08', 0.5), coverageEntry('2026-12-15', 0.46)], LINKS));
 
   assert.match(card, /<span style="color:var\(--fail\)">−4 pts<\/span>/);
-  assert.match(card, /Tests —/, 'no counts before the change was recorded');
+  assert.match(card, /Tests count —/, 'no counts before the change was recorded');
 });
 
 test('Coverage page - A count the baseline day predates starts at the first day that has it, and says so', () => {
@@ -354,10 +437,10 @@ test('Coverage page - A count the baseline day predates starts at the first day 
   const later = trendCard(renderCoveragePage(COVERAGE,
     [firstDay, coverageEntry('2026-12-16', 0.6, 175, 291, 325), coverageEntry('2026-12-17', 0.62, 180, 291, 330)], LINKS));
 
-  assert.equal(onlyToday.match(/Tests 325 <span class="muted">\(first counted 2026-12-16\)<\/span>/g)?.length, 3);
-  assert.match(onlyToday, /Scenarios 291 <span class="muted">\(first counted 2026-12-16\)<\/span>/);
-  assert.doesNotMatch(onlyToday, /Tests —|no change/, 'no dash and no note when only today has the counts');
-  assert.match(later, /Tests 325 → 330 \(\+5\) <span class="muted">since 2026-12-16<\/span>/);
+  assert.equal(onlyToday.match(/Tests count 325 <span class="muted">\(first counted 2026-12-16\)<\/span>/g)?.length, 3);
+  assert.match(onlyToday, /Scenarios Count 291 <span class="muted">\(first counted 2026-12-16\)<\/span>/);
+  assert.doesNotMatch(onlyToday, /Tests count —|no change/, 'no dash and no note when only today has the counts');
+  assert.match(later, /Tests count 325 → 330 \(\+5\) <span class="muted">since 2026-12-16<\/span>/);
   assert.match(later, /more scenarios tested/);
 });
 
@@ -390,49 +473,34 @@ test('Coverage page - The graph has a 7 / 30 / 90 switch with 30 shown without s
   assert.match(html, /<script>[\s\S]*data-range[\s\S]*<\/script>/);
 });
 
-test('Coverage page - Each range is one graph of the three percents, without the test count', () => {
-  const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
-  const panel = html.match(/<div data-panel="30">[\s\S]*?<\/svg>/)?.[0] ?? '';
-
-  assert.equal(panel.match(/<svg/g)?.length, 1);
-  assert.match(panel, /<title>Scenarios 2026-12-15: 46%<\/title>/);
-  assert.doesNotMatch(panel, /data-series="tests"|Tests 2026-12-15/, 'the test count is in the Coverage Trend card only');
-  assert.doesNotMatch(html, /Owed 2026-12-15|Scenarios covered and owed/);
-});
-
-test('Coverage page - Coverage Over Time and Suite Growth are two cards, each with its own range switch', () => {
+test('Coverage page - Suite Growth is the one graph card, with no Coverage Over Time and no explanation paragraph', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
   const cards = [...html.matchAll(/<section class="card graph">[\s\S]*?<\/section>/g)].map((m) => m[0]);
 
-  assert.equal(cards.length, 2);
-  assert.match(cards[0] ?? '', /^<section class="card graph"><h2>Coverage Over Time <span class="muted small">Screens · Endpoints · Scenarios<\/span><\/h2>/);
-  assert.match(cards[1] ?? '', /^<section class="card graph"><h2>Suite Growth <span class="muted small">Scenarios owed · Tests<\/span><\/h2>/);
-  for (const card of cards) assert.equal(card.match(/data-range="30"/g)?.length, 1, 'each card has its own switch');
-  assert.match(cards[0] ?? '', /<\/h2><p class="graph-intro muted small">How much of eShop the suite reaches, day by day\./);
-  assert.match(cards[1] ?? '', /<\/h2><p class="graph-intro muted small">How the scenario catalog and the test suite grow\./);
-  for (const card of cards) assert.doesNotMatch(card, /UI and API test/, 'tests are just tests');
-  assert.doesNotMatch(html, /<h2>Over time<\/h2>/);
-  for (const card of cards) assert.doesNotMatch(card, /<h3>/, 'one graph per card, named by its title');
+  assert.equal(cards.length, 1);
+  assert.match(cards[0] ?? '', /^<section class="card graph"><h2>Suite Growth <span class="muted small">Scenarios Count · Tests count<\/span><\/h2><div class="filters"/);
+  assert.doesNotMatch(html, /Coverage Over Time|graph-intro/);
+  assert.doesNotMatch(cards[0] ?? '', /<h3>/, 'one graph per card, named by its title');
 });
 
 test('Coverage page - Suite Growth counts scenarios and tests, in every range', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
   const panels = [...html.matchAll(/<div data-panel="30">[\s\S]*?<\/svg>/g)].map((m) => m[0]);
 
-  assert.equal(panels.length, 2, 'a percent graph and a count graph for 30 days');
-  assert.match(panels[1] ?? '', /<title>Scenarios 2026-12-15: 160<\/title>/);
-  assert.match(panels[1] ?? '', /<title>Tests 2026-12-15: 219<\/title>/);
-  assert.doesNotMatch(panels[1] ?? '', /Tested|74<\/title>/, 'scenarios with a test stay out: the percent graph shows them');
-  assert.equal(html.match(/<div data-panel="7" hidden>/g)?.length, 2);
+  assert.equal(panels.length, 1, 'one count graph for 30 days');
+  assert.match(panels[0] ?? '', /<title>Scenarios Count 2026-12-15: 160<\/title>/);
+  assert.match(panels[0] ?? '', /<title>Tests count 2026-12-15: 219<\/title>/);
+  assert.doesNotMatch(panels[0] ?? '', /Tested|74<\/title>/);
+  assert.equal(html.match(/<div data-panel="7" hidden>/g)?.length, 1);
 });
 
 test('Coverage page - A checkbox per line shows or hides it in every range', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
 
-  for (const key of ['screens', 'endpoints', 'scenarios', 'count-scenarios', 'count-tests']) {
-    assert.match(html, new RegExp(`<label class="series-toggle"><input type="checkbox" data-toggle="${key}" checked>`), key);
+  for (const [key, label] of [['count-scenarios', 'Scenarios Count'], ['count-tests', 'Tests count']]) {
+    assert.match(html, new RegExp(`<label class="series-toggle"><input type="checkbox" data-toggle="${key}" checked><i[^>]*></i>${label}</label>`), key);
   }
-  assert.equal(html.match(/class="series-toggle"/g)?.length, 5);
+  assert.equal(html.match(/class="series-toggle"/g)?.length, 2);
   assert.match(html, /<script>[\s\S]*data-toggle[\s\S]*<\/script>/);
 });
 
