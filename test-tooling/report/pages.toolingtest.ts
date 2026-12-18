@@ -32,6 +32,7 @@ function input(overrides: Partial<SummaryPageInput> = {}): SummaryPageInput {
     verdict: { kind: 'READY', health: 0.95, newFailures: 0, needsReview: [] },
     counts: COUNTS,
     durationMs: 3_725_000,
+    workers: 5,
     tests: [summaryTest()],
     trend: [],
     trendNote: null,
@@ -163,6 +164,33 @@ test('Summary page - The donut stays titled Results, and the trend and hotspots 
   assert.ok(!html.includes('Rows covered'));
 });
 
+test('Summary page - Workers sit right below Shards, per shard when there are several', () => {
+  const labels = (html: string) => [...html.matchAll(/<span>([^:<]+): <b>/g)].map((m) => m[1]);
+  const html = renderSummaryPage(input());
+
+  const order = labels(html);
+  assert.equal(order.indexOf('Workers') - order.indexOf('Shards'), 3, 'three per row: the next row, same column');
+  assert.ok(html.includes('<span>Workers: <b>5 per shard</b></span>'));
+  assert.ok(renderSummaryPage(input({ metadata: { ...METADATA, shards: 1 } })).includes('<span>Workers: <b>5</b></span>'));
+  assert.ok(renderSummaryPage(input({ workers: null })).includes('<span>Workers: <b>—</b></span>'));
+});
+
+test('Summary page - The Tests table has a search, a module filter and sortable columns', () => {
+  const html = renderSummaryPage(input({
+    tests: [summaryTest({ title: 'Basket - Adds <one>', area: 'basket', claims: ['BSK-ADD'], durationMs: 2500 }), summaryTest({ title: 'Catalog - Lists', area: 'catalog' })],
+    coverage: COVERAGE,
+  }));
+
+  assert.match(html, /<input type="search" data-search placeholder="Search tests, files or rows" aria-label="Search tests">/);
+  assert.match(html, /<select data-module aria-label="Module"><option value="">All modules<\/option><option value="basket">Basket<\/option><option value="catalog">Catalog<\/option><\/select>/);
+  for (const [key, label] of [['title', 'Test'], ['module', 'Module'], ['category', 'Category'], ['time', 'Time']]) {
+    assert.match(html, new RegExp(`<th[^>]*aria-sort="none"[^>]*><button type="button" data-sort="${key}">${label}</button></th>`), key);
+  }
+  assert.match(html, /<tr data-module="basket" data-time="2500" data-text="basket - adds &lt;one&gt; tests\/api\/catalog\.api\.spec\.ts bsk-add" data-category=/);
+  assert.match(html, /<span data-count[^>]*>Showing 0 of 2<\/span>/, 'the Failed tab starts shown: no failures here');
+  assert.match(html, /<script>[\s\S]*data-sort[\s\S]*data-search[\s\S]*<\/script>/);
+});
+
 test('Summary page - Tabs include Regression runs', () => {
   assert.ok(renderSummaryPage(input()).includes('<a href="https://site/regressions/">Regression runs</a>'));
   assert.ok(renderCoveragePage(COVERAGE, [], LINKS).includes('<a href="https://site/regressions/">Regression runs</a>'));
@@ -179,9 +207,9 @@ test('Summary page - Failed tab is the default and lists not-triaged tests only'
 
   assert.match(html, /<button[^>]*data-filter="not-triaged"[^>]*aria-pressed="true"/);
   assert.match(html, /<button[^>]*data-filter="all"[^>]*aria-pressed="false"/);
-  assert.match(html, /<tr data-category="not-triaged">[\s\S]*?Catalog - Broken/);
-  assert.match(html, /<tr data-category="known-bug" hidden>[\s\S]*?Catalog - Bugged/);
-  assert.match(html, /<tr data-category="passed" hidden>[\s\S]*?Catalog - Fine/);
+  assert.match(html, /<tr [^>]*data-category="not-triaged">[\s\S]*?Catalog - Broken/);
+  assert.match(html, /<tr [^>]*data-category="known-bug" hidden>[\s\S]*?Catalog - Bugged/);
+  assert.match(html, /<tr [^>]*data-category="passed" hidden>[\s\S]*?Catalog - Fine/);
   assert.ok(html.includes('issue-2026-11-25-49350'));
 });
 
@@ -193,7 +221,7 @@ test('Summary page - Empty history and missing coverage render placeholders', ()
   assert.match(html, /<td>Suite<\/td>/);
 });
 
-test('Summary page - Trend note shows above the trend, and hotspots show rows covered', () => {
+test('Summary page - Trend note shows above the trend, and hotspots show scenarios covered', () => {
   const entry: SummaryHistoryEntry = {
     runId: '9', runUrl: 'u', date: '2026-12-13T04:00:00Z', commit: 'c', verdict: 'BLOCKED', health: 0.8,
     counts: COUNTS, durationMs: 1, flakyTests: ['Catalog - Wobbly'], areas: {},

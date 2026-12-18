@@ -105,6 +105,11 @@ td.num .muted{display:inline-block;min-width:3.3em}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .filters button{font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .filters button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.table-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.table-tools input,.table-tools select{font:inherit;font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.table-tools input{min-width:240px}
+th button[data-sort]{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+th[aria-sort=ascending] button::after{content:" ▲"}th[aria-sort=descending] button::after{content:" ▼"}
 details>summary{cursor:pointer}
 .evidence{display:grid;gap:8px;padding:8px 0 4px}
 .evidence pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--plane);padding:10px;border-radius:6px;font-size:12px;margin:0;max-height:320px;overflow:auto}

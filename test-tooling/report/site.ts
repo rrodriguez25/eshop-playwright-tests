@@ -210,7 +210,7 @@ export function buildSite(input: SiteInput): SiteOutcome {
   }));
   const runUrl = `${input.siteUrl}/${input.runFolder}`;
   write(`${input.runFolder}/summary/index.html`, renderSummaryPage({
-    metadata, verdict, counts, durationMs: runResults.durationMs, tests: summaryTests,
+    metadata, verdict, counts, durationMs: runResults.durationMs, workers: runResults.workers ?? null, tests: summaryTests,
     trend, trendNote: plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile),
     links: {
       allure: '../allure/', playwright: '../playwright/', coverage: `${input.siteUrl}/coverage/`, regressions: `${input.siteUrl}/regressions/`,

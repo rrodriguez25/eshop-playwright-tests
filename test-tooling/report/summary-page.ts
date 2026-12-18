@@ -22,6 +22,8 @@ export interface SummaryPageInput {
   verdict: Verdict;
   counts: RunCounts;
   durationMs: number;
+  /** Workers per shard; null when not recorded. */
+  workers: number | null;
   tests: SummaryTest[];
   /** Oldest first. */
   trend: SummaryHistoryEntry[];
@@ -58,12 +60,14 @@ function header(input: SummaryPageInput): string {
   // The eShop commit the suite tested, short and linked to dotnet/eShop (a 40-character sha wraps).
   const eshop = /^[0-9a-f]{40}$/.test(m.eshopRef)
     ? `<a href="https://github.com/dotnet/eShop/commit/${m.eshopRef}">${m.eshopRef.slice(0, 7)}</a>` : e(m.eshopRef);
-  // Three per row: where and on what first, then the tools.
+  // Workers count per shard, so with several shards the figure says so.
+  const workers = input.workers === null ? '—' : `${input.workers}${m.shards > 1 ? ' per shard' : ''}`;
+  // Three per row: where and on what first, then the tools. Workers sits right below Shards.
   const meta: [string, string][] = [
     ['Environment', e(m.environment)], ['Branch', e(m.branch)], ['Started', e(m.startedAt.replace('T', ' ').slice(0, 16) + ' UTC')],
     ['eShop', eshop], ['Suite commit', e(m.suiteCommit.slice(0, 7))], ['Shards', e(String(m.shards))],
-    ['Runner', e(m.runnerOs)], ['Node', e(m.node)], ['Playwright', e(m.playwright)],
-    ['Chromium', e(m.chromium)],
+    ['Runner', e(m.runnerOs)], ['Node', e(m.node)], ['Workers', e(workers)],
+    ['Playwright', e(m.playwright)], ['Chromium', e(m.chromium)],
   ];
   return `<section class="card header"><div><h1>${e(m.title)}</h1><p class="muted small">${run}</p>
 <div class="meta">${meta.map(([k, v]) => `<span>${k}: <b>${v}</b></span>`).join('')}</div></div>
@@ -150,29 +154,86 @@ function evidence(test: SummaryTest, links: SummaryPageInput['links']): string {
 
 function testsTable(input: SummaryPageInput): string {
   const buttons = FILTERS.map((f, i) => `<button type="button" data-filter="${f.id}" aria-pressed="${i === 0}">${f.label}</button>`).join('');
+  let shown = 0;
   const rows = input.tests.map((test) => {
     const kind = test.category ?? (test.outcome === 'skipped' ? 'skipped' : 'passed');
     const label = test.category ? CATEGORY_LABELS[test.category] : kind === 'skipped' ? 'Skipped' : 'Passed';
-    const hidden = kind === FILTERS[0]?.id ? '' : ' hidden';
-    return `<tr data-category="${kind}"${hidden}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
+    const visible = kind === FILTERS[0]?.id;
+    if (visible) shown += 1;
+    // What the search box matches: title, file and claimed rows, lower case.
+    const text = [test.title, test.file, ...test.claims].join(' ').toLowerCase();
+    return `<tr data-module="${e(test.area)}" data-time="${test.durationMs}" data-text="${e(text)}" data-category="${kind}"${visible ? '' : ' hidden'}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
 <td>${e(areaName(test.area, input.coverage))}</td><td>${label}</td><td class="small">${test.claims.map(e).join('<br>') || '—'}</td>
 <td class="num">${formatDuration(test.durationMs)}</td></tr>`;
   }).join('');
+  const modules = [...new Set(input.tests.map((t) => t.area))]
+    .map((area) => ({ area, name: areaName(area, input.coverage) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((m) => `<option value="${e(m.area)}">${e(m.name)}</option>`).join('');
+  const sortable = (key: string, label: string, className = '') =>
+    `<th${className ? ` class="${className}"` : ''} aria-sort="none"><button type="button" data-sort="${key}">${label}</button></th>`;
   return `<section class="card"><h2>Tests</h2><div class="filters" role="group" aria-label="Show">${buttons}</div>
-<table><thead><tr><th>Test</th><th>Module</th><th>Category</th><th>Rows claimed</th><th class="num">Time</th></tr></thead>
-<tbody>${rows}</tbody></table></section>`;
+<div class="table-tools"><input type="search" data-search placeholder="Search tests, files or rows" aria-label="Search tests">
+<select data-module aria-label="Module"><option value="">All modules</option>${modules}</select>
+<span data-count class="muted small">Showing ${shown} of ${input.tests.length}</span></div>
+<table><thead><tr>${sortable('title', 'Test')}${sortable('module', 'Module')}${sortable('category', 'Category')}<th>Rows claimed</th>${sortable('time', 'Time', 'num')}</tr></thead>
+<tbody data-tests>${rows}</tbody></table></section>`;
 }
 
+// The category buttons, the search box and the module list combine: a row shows when it passes all
+// three. A column header sorts by that column, ascending then descending.
 const FILTER_SCRIPT = `
-document.querySelectorAll('[data-filter]').forEach(function (button) {
-  button.addEventListener('click', function () {
-    var filter = button.getAttribute('data-filter');
-    document.querySelectorAll('[data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
-    document.querySelectorAll('tr[data-category]').forEach(function (row) {
-      row.hidden = filter !== 'all' && row.getAttribute('data-category') !== filter;
+(function () {
+  var body = document.querySelector('tbody[data-tests]');
+  if (!body) return;
+  var rows = Array.prototype.slice.call(body.querySelectorAll('tr[data-category]'));
+  var search = document.querySelector('[data-search]');
+  var module = document.querySelector('select[data-module]');
+  var count = document.querySelector('[data-count]');
+  var pressed = document.querySelector('[data-filter][aria-pressed="true"]');
+  var category = pressed ? pressed.getAttribute('data-filter') : 'all';
+  function apply() {
+    var words = search.value.toLowerCase().split(/\\s+/).filter(Boolean);
+    var shown = 0;
+    rows.forEach(function (row) {
+      var text = row.getAttribute('data-text');
+      row.hidden = !((category === 'all' || row.getAttribute('data-category') === category)
+        && (!module.value || row.getAttribute('data-module') === module.value)
+        && words.every(function (word) { return text.indexOf(word) !== -1; }));
+      if (!row.hidden) shown += 1;
+    });
+    count.textContent = 'Showing ' + shown + ' of ' + rows.length;
+  }
+  document.querySelectorAll('[data-filter]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      category = button.getAttribute('data-filter');
+      document.querySelectorAll('[data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
+      apply();
     });
   });
-});`;
+  search.addEventListener('input', apply);
+  module.addEventListener('change', apply);
+  function key(row, by) {
+    if (by === 'time') return Number(row.getAttribute('data-time'));
+    var cell = by === 'title' ? row.querySelector('summary') : row.cells[by === 'module' ? 1 : 2];
+    return cell ? cell.textContent.toLowerCase() : '';
+  }
+  document.querySelectorAll('[data-sort]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var th = button.parentNode;
+      var by = button.getAttribute('data-sort');
+      var direction = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+      document.querySelectorAll('th[aria-sort]').forEach(function (h) { h.setAttribute('aria-sort', 'none'); });
+      th.setAttribute('aria-sort', direction);
+      var sign = direction === 'ascending' ? 1 : -1;
+      rows.sort(function (a, b) {
+        var x = key(a, by), y = key(b, by);
+        return sign * (x < y ? -1 : x > y ? 1 : 0);
+      });
+      rows.forEach(function (row) { body.appendChild(row); });
+    });
+  });
+})();`;
 
 export function renderSummaryPage(input: SummaryPageInput): string {
   return renderLayout({

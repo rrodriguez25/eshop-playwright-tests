@@ -168,7 +168,7 @@ test('Site - Allure-flaky failures are categorised Flaky and still block', () =>
 
   assert.equal(outcome.verdict.health, 8 / 9);
   assert.equal(outcome.verdict.kind, 'BLOCKED');
-  assert.match(read(siteDir, `${input.runFolder}/summary/index.html`), /<tr data-category="flaky" hidden>[\s\S]*?Catalog - Wobbly/);
+  assert.match(read(siteDir, `${input.runFolder}/summary/index.html`), /<tr [^>]*data-category="flaky" hidden>[\s\S]*?Catalog - Wobbly/);
   assert.match(read(siteDir, 'history/summary-history.jsonl'), /"flakyTests":\["Catalog › Catalog - Wobbly"\]/);
   assert.match(read(siteDir, 'history/summary-history.jsonl'), /"flaky":1/);
 });
