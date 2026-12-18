@@ -1,5 +1,5 @@
 {
-  "about": "Tags a spec may use besides the module tags, which come from test-tooling/modules.json as @<module id>. Every test carries exactly one area tag (a module, or @suite) and any number of cross tags, all on its test.describe. pnpm check:tags checks the specs and the Scoped tests checkboxes against this list. See docs/playwright-conventions.md §9.",
+  "about": "Tags a spec may use besides the module tags, which come from test-tooling/modules.json as @<module id>. Every test carries an area tag (a module, or @suite), its claimed rows' module first and then each other module it touches when it crosses modules, and any number of cross tags, all on its test.describe. pnpm check:tags checks the specs and the Scoped tests checkboxes against this list. See docs/playwright-conventions.md §9.",
   "tags": [
     { "tag": "@suite", "kind": "area", "description": "Tests of the suite's own machinery and environment, not of eShop." },
     { "tag": "@smoke", "kind": "cross", "description": "The fast checks that prove the system is up." },

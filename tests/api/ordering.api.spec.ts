@@ -434,7 +434,7 @@ test.describe('Ordering API, the last unit', { tag: ['@ordering', '@catalog'] },
   // steps: both confirmed and paid when eShop oversells, else one paid (2) and one rejected (1).
   test.describe.configure({ timeout: 780_000 });
   const STATUS_CHANGE_TIMEOUT = 690_000;
-  const SETTLED: readonly string[] = [ORDER_STATUS.paid, ORDER_STATUS.cancelled];
+  const SETTLED = expect.stringMatching(new RegExp(`^(${ORDER_STATUS.paid}|${ORDER_STATUS.cancelled})$`));
 
   test('Ordering - Two orders for the last unit: one is paid, the other cancelled', claims('ORD-FX-STOCK-LAST-UNIT', 'api'), async ({ orderingApi, testData }) => {
     const buyers = [await testData.users.create(), await testData.users.create()];
@@ -443,9 +443,9 @@ test.describe('Ordering API, the last unit', { tag: ['@ordering', '@catalog'] },
     const placed = await Promise.all(buyers.map(async (buyer) => ({ asBuyer: orderingApi.as(buyer), order: await testData.orders.place({ buyer, lines: [{ item, quantity: 1 }] }) })));
     const statuses = () => Promise.all(placed.map(async ({ asBuyer, order }) => (await asBuyer.getOrder(order.orderNumber)).status ?? 'none'));
 
-    await expect.poll(async () => (await statuses()).every((status) => SETTLED.includes(status)), {
-      message: 'both orders paid or cancelled', timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000],
-    }).toBe(true);
+    // Polls the statuses themselves, so a timeout shows where each order stopped.
+    await expect.poll(statuses, { message: 'both orders paid or cancelled', timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] })
+      .toEqual([SETTLED, SETTLED]);
 
     // Both orders are paid: Catalog checks the stock without reserving it.
     await knownBug('issue-2026-12-18-24858', async () => {
