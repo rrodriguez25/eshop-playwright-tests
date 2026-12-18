@@ -198,5 +198,15 @@
     "expected": "Sorted by price from low to high, every product on the next catalog page costs at least as much as the last product on the page before it (CAT-UI-SORT-WHOLE-RESULT, approved by the requester 2026-12-11)",
     "actual": "Brands B&R and Daybird sorted Price: Low to High: page 1 ends at $449.99, page 2 starts at $49.99; each page is sorted on its own",
     "source": "src/WebApp/wwwroot/js/catalog-sort.js:59-77 (reorders only the cards in the grid); src/Catalog.API/Apis/CatalogApi.cs:161 (pages always ordered by name, no sort parameter)"
+  },
+  "issue-2026-12-18-24858": {
+    "title": "Two orders for the last unit are both paid",
+    "priority": "high",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "One order is paid, the other cancelled for lack of stock",
+    "actual": "Both orders are paid; Catalog fails to remove the second unit",
+    "source": "src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToAwaitingValidationIntegrationEventHandler.cs:20"
   }
 }

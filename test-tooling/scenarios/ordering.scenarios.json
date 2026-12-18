@@ -620,6 +620,17 @@
       "lastUpdated": "2026-11-27"
     },
     {
+      "id": "ORD-FX-STOCK-LAST-UNIT",
+      "behaviour": "When two customers order the last unit of a product at about the same time, one order is paid and the other is cancelled for lack of stock.",
+      "screens": [],
+      "endpoints": ["POST /api/orders", "GET /api/orders/{orderId}"],
+      "kind": "edge",
+      "source": "business-rule",
+      "sourceNote": "Proposed by tester: a unit must never be sold twice; src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToAwaitingValidationIntegrationEventHandler.cs:20 reads the stock without reserving it, and src/Catalog.API/Model/CatalogItem.cs:64-66 refuses the second removal. Known bug issue-2026-12-18-24858: both orders are paid.",
+      "status": "active",
+      "lastUpdated": "2026-12-18"
+    },
+    {
       "id": "ORD-FX-STOCK-REJECTED-REFRESH",
       "behaviour": "An open orders page shows 'Cancelled' without a reload when an order is cancelled for lack of stock.",
       "screens": ["webapp:/user/orders"],

@@ -340,13 +340,13 @@ test.describe("Ordering API, another buyer's order", { tag: '@ordering' }, () =>
 test.describe('Ordering API, orders eShop moves on', { tag: '@ordering' }, () => {
   // eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
   // then 10 s per stock and payment step on Ordering's one event queue, shared by every order in
-  // the pipeline. Two describes let orders run: this one (9 steps: four paid at 2 each, one
-  // rejected at 1) and "Order status over time" in `tests/ui/ordering.ui.spec.ts` (6 steps), which
-  // `pnpm test` runs at the same time. Both run three times at once (`--repeat-each=3`): 45 steps,
-  // so the last can wait 90 s + 45 × 10 s = 540 s. Other tests' orders are cancelled while still
-  // submitted, when their user is cleaned up.
-  test.describe.configure({ timeout: 660_000 });
-  const STATUS_CHANGE_TIMEOUT = 570_000;
+  // the pipeline. Three describes let orders run: this one (9 steps: four paid at 2 each, one
+  // rejected at 1), "the last unit" below (4 steps) and "Order status over time" in
+  // `tests/ui/ordering.ui.spec.ts` (6 steps), which `pnpm test` runs at the same time. All run
+  // three times at once (`--repeat-each=3`): 57 steps, so the last can wait 90 s + 57 × 10 s =
+  // 660 s. Other tests' orders are cancelled while still submitted, when their user is cleaned up.
+  test.describe.configure({ timeout: 780_000 });
+  const STATUS_CHANGE_TIMEOUT = 690_000;
 
   test('Ordering - PUT /api/orders/ship ships a Paid order', claims('ORD-WRITE-SHIP', 'api'), async ({ orderingApi, testData }) => {
     const buyer = await testData.users.create();
@@ -426,6 +426,31 @@ test.describe('Ordering API, orders eShop moves on', { tag: '@ordering' }, () =>
     const { description } = await asBuyer.getOrder(placed.orderNumber);
     expect(description).toContain(short.name);
     expect(description, 'only the product without stock').not.toContain(inStock.name);
+  });
+});
+
+test.describe('Ordering API, the last unit', { tag: ['@ordering', '@catalog'] }, () => {
+  // Same pipeline and budget as "orders eShop moves on" above. This test's two orders take up to 4
+  // steps: both confirmed and paid when eShop oversells, else one paid (2) and one rejected (1).
+  test.describe.configure({ timeout: 780_000 });
+  const STATUS_CHANGE_TIMEOUT = 690_000;
+  const SETTLED: readonly string[] = [ORDER_STATUS.paid, ORDER_STATUS.cancelled];
+
+  test('Ordering - Two orders for the last unit: one is paid, the other cancelled', claims('ORD-FX-STOCK-LAST-UNIT', 'api'), async ({ orderingApi, testData }) => {
+    const buyers = [await testData.users.create(), await testData.users.create()];
+    const item = await testData.catalogItems.create({ availableStock: 1 });
+    // Placed back to back, so both reach stock validation in the same OrderProcessor pass.
+    const placed = await Promise.all(buyers.map(async (buyer) => ({ asBuyer: orderingApi.as(buyer), order: await testData.orders.place({ buyer, lines: [{ item, quantity: 1 }] }) })));
+    const statuses = () => Promise.all(placed.map(async ({ asBuyer, order }) => (await asBuyer.getOrder(order.orderNumber)).status ?? 'none'));
+
+    await expect.poll(async () => (await statuses()).every((status) => SETTLED.includes(status)), {
+      message: 'both orders paid or cancelled', timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000],
+    }).toBe(true);
+
+    // Both orders are paid: Catalog checks the stock without reserving it.
+    await knownBug('issue-2026-12-18-24858', async () => {
+      expect((await statuses()).sort(), 'one unit in stock, two orders').toEqual([ORDER_STATUS.cancelled, ORDER_STATUS.paid]);
+    });
   });
 });
 
