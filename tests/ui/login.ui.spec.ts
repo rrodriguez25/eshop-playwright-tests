@@ -1,5 +1,18 @@
-import { claims, expect, test } from '../../fixtures/test';
+import { claims, expect, knownBug, test } from '../../fixtures/test';
+import { enterWrongPasswords } from '../../helpers/api/identity';
 import { staticCredentials, staticUser } from '../../helpers/setup/static-users';
+import { uniqueName } from '../../helpers/setup/unique';
+import { dropIdentitySignIn, dropWebAppSession, openLoginAddress, openLoginForm, signIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
+import { LoginPage } from '../../pages/login-page';
+
+/** A page on another site, asked for as the return address. `.invalid` never resolves, so no real site is reached. */
+const OTHER_SITE_PAGE = 'https://other-site.invalid/phish';
+/** The same page written without a scheme, which a browser still reads as the other site. */
+const OTHER_SITE_PAGE_SCHEMELESS = '//other-site.invalid/phish';
+/** An item from eShop's catalog seed, only opened, never changed. */
+const SEEDED_ITEM_ID = 1;
+/** Identity locks an account after this many wrong passwords in a row (ASP.NET Identity's default, eShop `src/Identity.API/Program.cs:14`). */
+const LOCKOUT_LIMIT = 5;
 
 test.describe('Logged-in header as alice', { tag: '@identity' }, () => {
   test.use({ user: 'alice' });
@@ -55,6 +68,121 @@ test.describe('Per-worker login', { tag: '@suite' }, () => {
     await identity.logIn(staticCredentials('alice'));
 
     await expect(identity.logIn(staticCredentials('bob'))).resolves.toBeDefined();
+  });
+});
+
+test.describe('Identity login form', { tag: '@identity' }, () => {
+  // An unknown username never counts toward a real account's lockout.
+  test('Login - Unknown username is refused with Invalid username or password', claims('IDN-AUTH-UNKNOWN-USER', 'ui'), async ({ page, homePage }) => {
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await loginPage.logIn({ username: uniqueName('unknown-user'), password: 'Not-the-password1$' });
+
+    await loginPage.verifyErrors([LoginPage.TEXTS.invalidCredentials]);
+  });
+
+  // A user of its own: wrong passwords count toward Identity's lockout.
+  test('Login - Wrong password for an existing account is refused with Invalid username or password', claims('IDN-AUTH-WRONG-PASSWORD', 'ui'), async ({ page, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await loginPage.logIn({ username: user.username, password: `${user.password}-wrong` });
+
+    await loginPage.verifyErrors([LoginPage.TEXTS.invalidCredentials]);
+  });
+
+  test('Login - Right username and password take the user back to the web app logged in as them', claims('IDN-AUTH-LOGIN-SUCCESS', 'ui'), async ({ page, homePage, testData }) => {
+    const user = await testData.users.create();
+    await homePage.goto();
+    const loginPage = await signIn(page);
+
+    await loginPage.logIn(user);
+
+    await homePage.verifyPageIsOpen();
+    await homePage.header.verifyLoggedInAs(user.username);
+  });
+
+  // A user of its own: the account is locked for 5 minutes. The wrong passwords go over HTTP; only
+  // the login with the right one is typed.
+  test('Login - Locked account is refused with Invalid username or password even with the right password', claims('IDN-AUTH-LOCKOUT', 'ui'), async ({ page, homePage, identity, testData }) => {
+    const user = await testData.users.create();
+    await enterWrongPasswords(identity, user, LOCKOUT_LIMIT);
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await loginPage.logIn(user);
+
+    await loginPage.verifyErrors([LoginPage.TEXTS.invalidCredentials]);
+  });
+
+  test('Login - Refused login shows the typed username again with the password box empty', claims('IDN-VAL-KEEPS-USERNAME', 'ui'), async ({ page, homePage }) => {
+    const username = uniqueName('unknown-user');
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await loginPage.logIn({ username, password: 'Not-the-password1$' });
+
+    // The error only appears once Identity has answered, so the boxes below are its answer, not what was typed.
+    await expect(loginPage.errorMessages).toHaveText([LoginPage.TEXTS.invalidCredentials]);
+    await expect(loginPage.passwordInput, 'Password box after a refused login').toHaveValue('');
+    await expect(loginPage.usernameInput, 'Username box after a refused login').toHaveValue(username);
+  });
+
+  test('Login - Signing in from an item page lands back on that item page', claims('IDN-ROUTE-RETURN-TO-PAGE', 'ui'), async ({ page, itemPage, testData }) => {
+    const user = await testData.users.create();
+    await itemPage.goto({ itemId: SEEDED_ITEM_ID });
+    const loginPage = await signIn(page);
+
+    await loginPage.logIn(user);
+
+    await itemPage.verifyPageIsOpen({ itemId: SEEDED_ITEM_ID });
+    await itemPage.header.verifyLoggedInAs(user.username);
+  });
+
+  test('Login - Return address on another site lands on the home page instead', claims('IDN-ROUTE-RETURN-EXTERNAL-HOME', 'ui'), async ({ page, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, OTHER_SITE_PAGE);
+
+    await loginPage.logIn(user);
+
+    await homePage.verifyPageIsOpen();
+  });
+
+  test('Login - Return address on another site without a scheme lands on the home page instead', claims('IDN-ROUTE-RETURN-SCHEMELESS-HOME', 'ui'), async ({ page, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, OTHER_SITE_PAGE_SCHEMELESS);
+
+    // Together, so the redirect is awaited whichever fails first. Outside the wrapper: a refused
+    // login never reaches the web app's redirect, and fails here.
+    const [target] = await Promise.all([waitForLoginAddressRedirect(page), loginPage.logIn(user)]);
+
+    // Bug: the web app redirects to '//host/page' after login, leaving eShop.
+    await knownBug('issue-2026-12-16-23513', async () => {
+      expect(target.host, 'Where the web app sends the user after login').not.toBe(new URL(OTHER_SITE_PAGE).host);
+      await homePage.verifyPageIsOpen();
+    });
+  });
+});
+
+test.describe('Opening the login address as alice', { tag: '@identity' }, () => {
+  test.use({ user: 'alice' });
+
+  test('Login - Logged-in user opening the login address goes straight to the page it names', claims('IDN-ROUTE-LOGGED-IN-SKIPS-FORM', 'ui'), async ({ page, context, ordersPage }) => {
+    // Without Identity's sign-in, a login that went through Identity would stop at its form, so
+    // landing on the page proves the web app let its own logged-in user through.
+    await dropIdentitySignIn(context);
+
+    await openLoginAddress(page, ordersPage.URL_PATH);
+
+    await ordersPage.verifyPageIsOpen();
+  });
+
+  test('Login - Signing in again while still signed in to Identity skips the login form', claims('IDN-AUTH-SSO-SKIPS-FORM', 'ui'), async ({ context, homePage }) => {
+    await dropWebAppSession(context);
+    await homePage.goto();
+
+    await homePage.header.signInLink.click();
+
+    await homePage.verifyPageIsOpen();
+    await homePage.header.verifyLoggedInAs(staticUser('alice').username);
   });
 });
 
