@@ -37,7 +37,7 @@ function input(overrides: Partial<SummaryPageInput> = {}): SummaryPageInput {
     trendNote: null,
     coverage: null,
     links: {
-      allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/',
+      allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/', regressions: 'https://site/regressions/',
       evidenceBase: 'evidence/', siteUrl: 'https://site/runs/1/',
     },
     ...overrides,
@@ -118,7 +118,7 @@ test('Summary page - Looks-fixed bugs are listed for review', () => {
 });
 
 test('Summary page - Theme toggle switches light and dark and remembers the choice', () => {
-  for (const html of [renderSummaryPage(input()), renderCoveragePage(null, [], { summary: 'x' })]) {
+  for (const html of [renderSummaryPage(input()), renderCoveragePage(null, [], { summary: 'x', regressions: 'y' })]) {
     assert.match(html, /<button type="button" id="theme-toggle"[^>]*>/);
     assert.match(html, /:root\[data-theme="dark"\]\{[^}]*--surface:#191919/);
     assert.match(html, /@media \(prefers-color-scheme: dark\)\{:root:not\(\[data-theme="light"\]\)\{[^}]*--surface:#191919/);
@@ -159,6 +159,13 @@ test('Summary page - The donut stays titled Results, and the trend and hotspots 
   assert.match(html, /<h2>Results<\/h2>/);
   assert.match(html, /<h2>Health, last 20 runs<\/h2>/);
   assert.match(html, /<h2>Hotspots<\/h2><table><thead><tr><th>Area<\/th><th class="num">Health<\/th>/);
+  assert.match(html, /<th class="num">Scenarios covered<\/th>/);
+  assert.ok(!html.includes('Rows covered'));
+});
+
+test('Summary page - Tabs include Regression runs', () => {
+  assert.ok(renderSummaryPage(input()).includes('<a href="https://site/regressions/">Regression runs</a>'));
+  assert.ok(renderCoveragePage(COVERAGE, [], LINKS).includes('<a href="https://site/regressions/">Regression runs</a>'));
 });
 
 test('Summary page - Failed tab is the default and lists not-triaged tests only', () => {
@@ -227,13 +234,13 @@ test('Summary page - Tabs link the coverage page and both reports', () => {
 });
 
 test('Coverage page - The description has one line per point', () => {
-  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/' });
+  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/', regressions: 'https://site/regressions/' });
 
   assert.match(html, /<ul class="notes muted small"><li>Measured 2026-12-13 at abc1234\.<\/li>\s*<li>A screen or endpoint is reached when a covered scenario row names it\.<\/li>\s*<li>Scenarios count the tests the catalog owes\.<\/li>\s*<li>High: 80% and over · Moderate: 50–79% · Low: under 50%\.<\/li><\/ul>/);
 });
 
 test('Coverage page - Module cells show covered of total and the percent', () => {
-  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/' });
+  const html = renderCoveragePage(COVERAGE, [], { summary: 'https://site/latest/', regressions: 'https://site/regressions/' });
   const catalog = html.match(/<tr><td>Catalog<\/td>[\s\S]*?<\/tr>/)?.[0] ?? '';
 
   assert.match(catalog, /<td class="num">1\/2 <span class="muted">50%<\/span><\/td>/, 'screens');
@@ -243,7 +250,7 @@ test('Coverage page - Module cells show covered of total and the percent', () =>
 });
 
 test('Coverage page - Null report renders the not-measured message', () => {
-  const html = renderCoveragePage(null, [], { summary: 'https://site/latest/' });
+  const html = renderCoveragePage(null, [], { summary: 'https://site/latest/', regressions: 'https://site/regressions/' });
 
   assert.ok(html.includes('Coverage not measured yet: the daily scheduled Regression on main measures it.'));
 });
@@ -252,7 +259,7 @@ test('Coverage page - Status pills and per-module lists', () => {
   const html = renderCoveragePage(COVERAGE, [
     { date: '2026-12-12T04:10:00Z', commit: 'a', screens: 0.4, endpoints: 1, scenarios: 0.7, ui: 0.7, api: null },
     { date: '2026-12-13T04:10:00Z', commit: 'b', screens: 0.5, endpoints: 1, scenarios: 0.75, ui: 0.75, api: null },
-  ], { summary: 'https://site/latest/' });
+  ], { summary: 'https://site/latest/', regressions: 'https://site/regressions/' });
 
   assert.ok(html.includes('Measured 2026-12-13 at abc1234'));
   assert.match(html, /<span class="pill high">High<\/span>/);
@@ -323,7 +330,7 @@ function coverageEntry(date: string, scenarios: number | null, covered?: number,
   return { date: `${date}T09:05:00Z`, commit: 'abc1234', screens: 0.5, endpoints: 0.6, scenarios, ui: 0.5, api: 0.4, ...counts, ...testCount };
 }
 
-const LINKS = { summary: 'https://site/latest/' };
+const LINKS = { summary: 'https://site/latest/', regressions: 'https://site/regressions/' };
 const trendCard = (html: string) => html.match(/<section class="card trend">[\s\S]*?<\/section>/)?.[0] ?? '';
 
 test('Coverage page - The trend card shows today and a column per window', () => {

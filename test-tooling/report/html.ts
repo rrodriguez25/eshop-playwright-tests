@@ -97,6 +97,7 @@ td.num .muted{display:inline-block;min-width:3.3em}
 .bar span{display:block;height:100%;border-radius:4px;background:var(--s1)}
 .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600;color:#fff}
 .pill.high{background:${COLORS.go}}.pill.moderate{background:${COLORS.amber}}.pill.low{background:${COLORS.noGo}}.pill.none{background:${COLORS.grey}}
+.pill.ready{background:${COLORS.go}}.pill.blocked{background:${COLORS.noGo}}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .filters button{font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .filters button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}

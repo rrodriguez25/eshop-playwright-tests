@@ -27,7 +27,7 @@ export interface SummaryPageInput {
   trend: SummaryHistoryEntry[];
   trendNote: string | null;
   coverage: CoverageReport | null;
-  links: { allure: string; playwright: string; coverage: string; evidenceBase: string; siteUrl: string };
+  links: { allure: string; playwright: string; coverage: string; regressions: string; evidenceBase: string; siteUrl: string };
 }
 
 const TREND_RUNS = 20;
@@ -98,7 +98,7 @@ function hotspots(input: SummaryPageInput): string {
 <td style="width:40%"><div class="bar"><span style="width:${width}%"></span></div></td><td class="num">${covered}</td></tr>`;
   }).join('');
   return `<section class="card"><h2>Hotspots</h2><table><thead><tr><th>Area</th><th class="num">Health</th><th></th>
-<th class="num">Rows covered</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+<th class="num">Scenarios covered</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 
 function cards(input: SummaryPageInput): string {
@@ -180,6 +180,7 @@ export function renderSummaryPage(input: SummaryPageInput): string {
     tabs: [
       { label: 'Run summary', href: './', current: true },
       { label: 'Coverage Metrics', href: input.links.coverage },
+      { label: 'Regression runs', href: input.links.regressions },
       { label: 'Full Allure report ↗', href: input.links.allure, external: true },
       { label: 'Playwright report ↗', href: input.links.playwright, external: true },
     ],

@@ -187,7 +187,7 @@ ${itemList('Screens', m.screenItems)}${itemList('Endpoints', m.endpointItems)}${
 <section class="card"><h2>By module</h2>${details}</section>`;
 }
 
-export function renderCoveragePage(report: CoverageReport | null, entries: CoverageHistoryEntry[], links: { summary: string }): string {
+export function renderCoveragePage(report: CoverageReport | null, entries: CoverageHistoryEntry[], links: { summary: string; regressions: string }): string {
   const body = report === null
     ? '<section class="card"><h1>Coverage Metrics</h1><p class="placeholder">Coverage not measured yet: the daily scheduled Regression on main measures it.</p></section>'
     : [
@@ -199,7 +199,7 @@ export function renderCoveragePage(report: CoverageReport | null, entries: Cover
     ].join('\n');
   return renderLayout({
     title: 'Coverage Metrics',
-    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage Metrics', href: './', current: true }],
+    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage Metrics', href: './', current: true }, { label: 'Regression runs', href: links.regressions }],
     body,
     script: report !== null && entries.length > 0 ? RANGE_SCRIPT : undefined,
   });
