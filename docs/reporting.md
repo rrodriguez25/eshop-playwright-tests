@@ -137,20 +137,28 @@ shard reported at all, nothing is published.
     history is shorter, it compares with the oldest day and says "since <date> (first)". With no
     earlier day, it says "No earlier measurement".
   - A change is in percentage points, written "pts", green up and red down. Beside it are the
-    counts before and after: **Tests count**, the tests in the suite (every `test()` under
-    `tests/ui` and `tests/api`, claiming rows or not, skipped included), and **Scenarios Count**,
-    all the scenarios the catalog owes. A note says what moved: "more scenarios tested",
+    counts before and after: **Tests count**, the tests in the suite as the run's `playwright test
+    --list` counts them (every project, claiming rows or not, skipped included, a test generated
+    in a loop once per value), and **Scenarios Count**, all the scenarios the catalog owes. A note
+    says what moved: "more scenarios tested",
     "fewer scenarios tested (tests skipped, removed or blocked)", "catalog grew", "rows retired",
     or both. Net counts only. Why: coverage falls when the catalog grows, even with no test lost,
     and the note says which it was; the test count shows the suite growing even when a new test
     covers a scenario that already had one.
-  - Measurements written before the counts were recorded show "—" for them.
+  - A count starts from the window's baseline day. When that day was measured before the count
+    was recorded, it starts from the first later day that has it and says "since <date>"; when
+    that is today, it shows today's figure alone, "(first counted <date>)", with no note. Why:
+    old measurements never gain a count, so a window reaching back to one would otherwise show
+    "—" until it slid past it, 90 days for the longest. Today without a count shows "—".
 - **Suite Growth:** one graph, one point per day, of Scenarios Count and Tests count, with a 7, 30
   or 90 day switch (30 without JavaScript) and a checkbox per line that shows or hides it in every
-  range (without JavaScript both lines show). Tests count is read from the code, so database tests
-  and preflight checks are left out and a test generated in a loop counts once. A day counts once,
-  with its last measurement, since a manual "measure coverage" run can add a second one. Why no
-  percent graph: the tiles and Coverage Trend already say where coverage stands and how it moved.
+  range (without JavaScript both lines show). Tests count is the run's expected count, what
+  `playwright test --list` printed before the shards started: every project (preflight and
+  database checks too), and a test generated in a loop once per value, so it matches the total on
+  the run summary. Only a full Regression on `main` measures coverage, so it's always the whole
+  suite. A day counts once, with its last measurement, since a manual "measure coverage" run can
+  add a second one. Why no percent graph: the tiles and Coverage Trend already say where coverage
+  stands and how it moved.
 
 ## A full Regression on a branch
 

@@ -20,7 +20,7 @@ const preflight = () => record({ title: 'Static users › Static users - alice l
 const fullName = (r: TestRecord) => `${r.file.replace(/^tests\//, '')} › ${r.title}`;
 
 const COVERAGE: CoverageReport = {
-  measuredAt: '2026-12-14T04:00:00Z', commit: 'abc', tests: 7,
+  measuredAt: '2026-12-14T04:00:00Z', commit: 'abc',
   totals: { screens: { covered: 1, total: 2 }, endpoints: { covered: 1, total: 1 }, scenarios: { covered: 3, total: 4 }, ui: { covered: 2, total: 2 }, api: { covered: 1, total: 2 }, rows: { covered: 3, total: 4 }, status: 'moderate' },
   modules: [],
 };
@@ -81,7 +81,16 @@ test('Site - A complete main run writes summary, history, latest and badge', () 
   assert.equal(read(siteDir, 'history/history.jsonl'), '{"allure":"run"}\n');
   assert.ok(read(siteDir, 'coverage/index.html').includes('Measured 2026-12-14'));
   assert.equal(read(siteDir, 'history/coverage-history.jsonl').trim().split('\n').length, 1);
-  assert.match(read(siteDir, 'history/coverage-history.jsonl'), /"scenariosCovered":3,"scenariosOwed":4,"tests":7/);
+  assert.match(read(siteDir, 'history/coverage-history.jsonl'), /"scenariosCovered":3,"scenariosOwed":4,"tests":3/);
+});
+
+test('Site - Coverage history records the tests playwright test --list counted', () => {
+  // The listed count, not the tests that reported: a test generated in a loop counts once per value.
+  const { input, siteDir } = setup([record()], { expectedTests: 325 });
+
+  buildSite(input);
+
+  assert.match(read(siteDir, 'history/coverage-history.jsonl'), /"tests":325\}/);
 });
 
 test('Site - A complete main run rebuilds the Regression runs page, linking summaries whose folder exists', () => {

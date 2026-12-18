@@ -60,12 +60,6 @@ function result(): CheckResult {
   return { problems: [], obligations: computeObligations(catalogs, claims), catalogs, modules: MODULES, inventory: INVENTORY, claims, unclaimed: [] };
 }
 
-test('Coverage - Tests counts every UI and API test, claiming rows or not', () => {
-  const checked = { ...result(), unclaimed: [{ file: 'tests/ui/x.spec.ts', line: 9, title: 'X', layer: 'ui' as const, skipped: false }] };
-
-  assert.equal(computeCoverage(checked, 'd', 'c').tests, 5);
-});
-
 test('Coverage - A screen is covered by a covered row in another module\'s catalog', () => {
   const coverage = computeCoverage(result(), '2026-12-14T04:00:00Z', 'abc1234');
   const catalog = coverage.modules.find((m) => m.id === 'catalog');

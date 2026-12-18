@@ -42,7 +42,10 @@ export interface CoverageHistoryEntry {
   /** Scenario obligations covered and owed. Absent in entries written before they were recorded. */
   scenariosCovered?: number;
   scenariosOwed?: number;
-  /** UI and API tests in the suite when measured. Absent in entries written before it was recorded. */
+  /**
+   * Tests in the suite when measured, as `playwright test --list` counts them (every project).
+   * Absent in entries written before it was recorded.
+   */
   tests?: number;
 }
 

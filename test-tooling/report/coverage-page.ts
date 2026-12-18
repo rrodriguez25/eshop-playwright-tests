@@ -47,10 +47,15 @@ function ptsChange(pts: number | null): string {
   return color === null ? `<span>${signed(pts)} pts</span>` : `<span style="color:${color}">${signed(pts)} pts</span>`;
 }
 
-function countLine(label: string, counts: Counts | null): string {
-  return counts === null
-    ? `<div class="small">${label} —</div>`
-    : `<div class="small">${label} ${counts.from} → ${counts.to} (${signed(counts.to - counts.from)})</div>`;
+/**
+ * A count before and after. When the window's baseline day predates the count, it starts from the
+ * first day that has it, and says so; when that day is today, there's only today's figure.
+ */
+function countLine(label: string, counts: Counts | null, today: string): string {
+  if (counts === null) return `<div class="small">${label} —</div>`;
+  if (counts.since === today) return `<div class="small">${label} ${counts.to} <span class="muted">(first counted ${e(today)})</span></div>`;
+  const since = counts.since === null ? '' : ` <span class="muted">since ${e(counts.since)}</span>`;
+  return `<div class="small">${label} ${counts.from} → ${counts.to} (${signed(counts.to - counts.from)})${since}</div>`;
 }
 
 const percentOf = (entry: CoverageHistoryEntry) => (entry.scenarios === null ? '—' : `${Math.round(entry.scenarios * 100)}%`);
@@ -62,7 +67,7 @@ function windowColumn(daily: CoverageHistoryEntry[], days: WindowDays): string {
   const baseline = e(change.sinceFirst ? `since ${dayLabel(change.from)} (first)` : `vs ${dayLabel(change.from)}`);
   return `<div>${title}<div class="pts">${ptsChange(change.pts)}</div>
 <div class="small">${percentOf(change.from)} → ${percentOf(change.to)}</div>
-${countLine('Tests count', change.tests)}${countLine('Scenarios Count', change.owed)}
+${countLine('Tests count', change.tests, dayLabel(change.to))}${countLine('Scenarios Count', change.owed, dayLabel(change.to))}
 ${change.note === null ? '' : `<div class="small muted">${e(change.note)}</div>`}<div class="small muted">${baseline}</div></div>`;
 }
 

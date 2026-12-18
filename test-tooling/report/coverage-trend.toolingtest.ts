@@ -53,11 +53,28 @@ test('Coverage trend - The change is null when either percent is null', () => {
   assert.equal(windowChange([day('2026-12-08', 0.4), day('2026-12-15', null)], 7)?.pts, null);
 });
 
-test('Coverage trend - Counts and note are null when the baseline has no counts', () => {
-  const change = windowChange([day('2026-12-08', 0.4), day('2026-12-15', 0.46, 74, 160)], 7);
+test('Coverage trend - Counts are null when today has none', () => {
+  const change = windowChange([day('2026-12-08', 0.4, 58, 145), day('2026-12-15', 0.46)], 7);
 
   assert.equal(change?.covered, null);
   assert.equal(change?.owed, null);
+  assert.equal(change?.note, null);
+  assert.equal(change?.pts, 6);
+});
+
+test('Coverage trend - Counts start at the first day that has them when the baseline predates them', () => {
+  const change = windowChange([day('2026-12-08', 0.4), day('2026-12-10', 0.42, 60, 150), day('2026-12-15', 0.46, 74, 160)], 7);
+
+  assert.equal(change?.from.date, '2026-12-08');
+  assert.deepEqual(change?.covered, { from: 60, to: 74, since: '2026-12-10' });
+  assert.deepEqual(change?.owed, { from: 150, to: 160, since: '2026-12-10' });
+  assert.equal(change?.note, 'more scenarios tested; catalog grew');
+});
+
+test('Coverage trend - Counts only today has give today\'s figure and no note', () => {
+  const change = windowChange([day('2026-12-08', 0.4), day('2026-12-15', 0.46, 74, 160)], 7);
+
+  assert.deepEqual(change?.covered, { from: 74, to: 74, since: '2026-12-15' });
   assert.equal(change?.note, null);
   assert.equal(change?.pts, 6);
 });
@@ -78,15 +95,18 @@ test('Coverage trend - The note names what moved', () => {
 test('Coverage trend - The window gives counts before and after', () => {
   const change = windowChange([day('2026-12-08', 0.4, 58, 145), day('2026-12-15', 0.46, 74, 160)], 7);
 
-  assert.deepEqual(change?.covered, { from: 58, to: 74 });
-  assert.deepEqual(change?.owed, { from: 145, to: 160 });
+  assert.deepEqual(change?.covered, { from: 58, to: 74, since: null });
+  assert.deepEqual(change?.owed, { from: 145, to: 160, since: null });
 });
 
-test('Coverage trend - The window gives the test counts before and after, or null when either lacks one', () => {
+test('Coverage trend - Test counts start at the first day that has one, and are null when today lacks one', () => {
   const withTests = (date: string, tests?: number) => ({ ...day(date, 0.4), ...(tests === undefined ? {} : { tests }) });
 
-  assert.deepEqual(windowChange([withTests('2026-12-08', 210), withTests('2026-12-15', 219)], 7)?.tests, { from: 210, to: 219 });
-  assert.equal(windowChange([withTests('2026-12-08'), withTests('2026-12-15', 219)], 7)?.tests, null);
+  assert.deepEqual(windowChange([withTests('2026-12-08', 210), withTests('2026-12-15', 219)], 7)?.tests, { from: 210, to: 219, since: null });
+  // The published history: test counts began on 2026-12-16, after the first day measured.
+  assert.deepEqual(windowChange([withTests('2026-12-15'), withTests('2026-12-16', 325), withTests('2026-12-17', 330)], 7)?.tests, { from: 325, to: 330, since: '2026-12-16' });
+  assert.deepEqual(windowChange([withTests('2026-12-15'), withTests('2026-12-16', 325)], 7)?.tests, { from: 325, to: 325, since: '2026-12-16' });
+  assert.equal(windowChange([withTests('2026-12-08', 210), withTests('2026-12-15')], 7)?.tests, null);
 });
 
 test('Coverage trend - Last days keeps the days within the window of the newest one', () => {
