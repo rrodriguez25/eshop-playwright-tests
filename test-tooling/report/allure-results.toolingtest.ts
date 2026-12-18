@@ -9,6 +9,7 @@ const CONTEXT: LabelContext = {
   areas: new Set(['@catalog', '@basket', '@suite']),
   tags: new Set(['@catalog', '@basket', '@suite', '@smoke', '@api-contract']),
   catalogFiles: new Map([['CAT', 'test-tooling/scenarios/catalog.scenarios.json']]),
+  moduleByPrefix: new Map([['CAT', 'catalog'], ['BSK', 'basket']]),
   blobBase: 'https://github.com/o/r/blob/abc/',
 };
 
@@ -38,6 +39,17 @@ test('Allure results - Module label from the area tag', () => {
   assert.deepEqual(labels(labelled), [
     { name: 'tag', value: 'catalog' }, { name: 'tag', value: 'smoke' },
     { name: 'module', value: 'catalog' },
+  ]);
+});
+
+test('Allure results - Module label comes from the claimed row', () => {
+  const labelled = labelAllureResult(result({
+    labels: [{ name: 'tag', value: 'catalog' }, { name: 'tag', value: 'basket' }, { name: 'tag', value: 'BSK-ADD' }],
+  }), CONTEXT);
+
+  assert.deepEqual(labels(labelled), [
+    { name: 'tag', value: 'catalog' }, { name: 'tag', value: 'basket' },
+    { name: 'module', value: 'basket' },
   ]);
 });
 

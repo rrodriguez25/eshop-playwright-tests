@@ -91,6 +91,7 @@ const outcome = buildSite({
     areas: new Set(tags.filter((t) => t.kind === 'area').map((t) => t.tag)),
     tags: new Set(tags.map((t) => t.tag)),
     catalogFiles: new Map(modules.map((m) => [m.prefix, repoRelative(path.join(SCENARIOS_DIR, `${m.id}.scenarios.json`))])),
+    moduleByPrefix: new Map(modules.map((m) => [m.prefix, m.id])),
     blobBase: `${server}/${repository}/blob/${sha}/`,
   },
   allureResultDirs,
