@@ -67,6 +67,13 @@ pnpm test:tooling                  # the tooling's own tests
 - **`source`**: `screen` (read from a page), `business-rule` (a rule in eShop's code),
   `bug`, `new-feature`, or `existing-test` (written from a test that already checks it).
   `sourceNote` is free text for the next reader: an eShop `file:line`, an issue, the test.
+- **Stories and tester proposals** feed rows without a `source` of their own: a user story's
+  acceptance criteria, or a scenario a tester proposes, may be given to mining as input (pasted, or
+  a file the person names; nothing fetches them). Each is checked against eShop like any other
+  evidence, and one eShop contradicts gives a 'Suspected eShop bug.' row or a question. `source`
+  stays whatever fits the behaviour; `sourceNote` starts with where it came from, then the eShop
+  evidence: `SHOP-101 AC3; src/…` for a story's criterion,
+  `Proposed by tester: <expectation>; src/…` for a tester's scenario. One criterion may map to several rows, new or existing.
 - **`lastUpdated`** is the day the row was written, and moves to today whenever `behaviour`,
   `screens`, `endpoints`, `kind` or `status` changes.
 
@@ -113,6 +120,13 @@ an endpoint.
 
 A row may list both, and then owes both. A row naming another module's screen or endpoint is
 allowed, with a warning; usually the row belongs to that module.
+
+**Which module owns a scenario that crosses services.** A scenario that spans modules belongs to
+the module that owns its outcome: the one whose promise breaks if the scenario fails. When that
+isn't clear, the module where the user's action starts wins. The other modules are only set up or
+observed. Two orders for the last unit of a product touch Catalog's stock, but the promise that
+breaks is Ordering's (one order paid, the other cancelled), so the row is Ordering's. Its test
+carries every module's tag, the owner's first (conventions §9).
 
 ## Obligations
 

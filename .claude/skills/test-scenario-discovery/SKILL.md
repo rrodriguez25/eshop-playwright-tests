@@ -46,11 +46,18 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    `wwwroot/js`, and integration events. Rules live in services more often than in pages.
    Where each kind of file lives: [requirement-evidence.md](requirement-evidence.md), "Finding a
    service's parts". Before writing an effect that crosses into another module (checkout empties
-   the bag), read that module's catalog: if a row there already states it, don't repeat it.
+   the bag), read that module's catalog: if a row there already states it, don't repeat it. A
+   scenario that spans modules goes in the module that owns its outcome (`docs/scenario-catalog.md`,
+   "Which module owns a scenario that crosses services").
 
 3. **Collect requirement evidence for each behaviour,** best source first:
    [requirement-evidence.md](requirement-evidence.md). A row says what that evidence requires,
    not only what the code happens to do.
+   - **Stories and tester proposals given as input** are evidence too, checked against eShop like
+     the rest. Match each outcome a criterion states to the row that states it, new or existing:
+     one criterion often maps to several rows. Add a row only for an outcome no row states, and add
+     the ticket to a matched row's `sourceNote` only when you change that row anyway. `sourceNote`
+     wording: `docs/scenario-catalog.md`, "A row".
 
 4. **Write candidates by kind.** For each behaviour, ask in turn:
    - **happy:** the normal path a user or caller takes. For a create or an update, the row

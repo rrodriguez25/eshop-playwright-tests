@@ -122,7 +122,8 @@ written like any other row.
    unclaimed and reported.
 
 9. **Check coverage.** `pnpm typecheck`, `pnpm check:scenarios` (0 errors), `pnpm check:tags`
-   (0 errors: each describe carries its area tag, conventions §9) and
+   (0 errors: each describe carries its area tag, the claimed rows' module first when a test
+   crosses modules, conventions §9) and
    `pnpm scenarios:report <module>`: each row given is covered or blocked by a known bug.
 
 10. **Stay in scope.** Change what these rows need: their spec, and the page objects, fixtures and

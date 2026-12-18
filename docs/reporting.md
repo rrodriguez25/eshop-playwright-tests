@@ -15,7 +15,7 @@ in `runs/<date>-<label>-<run id>-<attempt>/`:
 
 | Folder | What it is |
 | --- | --- |
-| `summary/` | The run summary, in light or dark mode (the system's, until the reader picks one with the toggle; the choice is remembered): where it ran (Environment, the `environment` input of Setup eShop tests: `Local`, the eShop each shard starts in its runner, until a QA, Release or Production environment is added), the eShop commit, the shards and the workers per shard, readiness and health, the run's numbers (Total, Passed, Failed with its flaky ones, Known bugs, Skipped, Total duration), the trend, hotspots per module, the failures by category, and every test with its error, screenshot, trace and Allure link, in a table that filters by category, module and a search over title, file and claimed rows, and sorts by test, module, category or time. Only a Regression on main has the Coverage Metrics and Regression runs tabs; a branch Regression or Scoped tests run shows its own summary and reports only. |
+| `summary/` | The run summary, in light or dark mode (the system's, until the reader picks one with the toggle; the choice is remembered): where it ran (Environment, the `environment` input of Setup eShop tests: `Local`, the eShop each shard starts in its runner, until a QA, Release or Production environment is added), the eShop commit, the shards and the workers per shard, readiness and health, the run's numbers (Total, Passed, Failed with its flaky ones, Known bugs, Skipped, Total duration), the trend, hotspots per module (a test counts under the module of the row it claims, so a test tagged with every module it touches counts once), the failures by category, and every test with its error, screenshot, trace and Allure link, in a table that filters by category, module and a search over title, file and claimed rows, and sorts by test, module, category or time. Only a Regression on main has the Coverage Metrics and Regression runs tabs; a branch Regression or Scoped tests run shows its own summary and reports only. |
 | `allure/` | The full Allure report: every test, step and attachment, grouped by module, with Allure's own history and flaky detection. A test's page gets an "All tests" button back to the list (`allure-page.ts`), since Allure 3 has no setting for one. |
 | `playwright/` | Playwright's HTML report. It opens in light mode, whatever the system's theme, unless the reader picked Dark in its settings: its dark mode greys the tag colours. |
 
@@ -77,7 +77,7 @@ with a test in them: a run with no failures shows Known bug alone.
   (`allurerc.mjs`), so both reports file a failure the same way. Why: two reports that disagree on
   what failed are worse than one.
 - Tests never import Allure. Before `allure generate`, the site builder adds a `module` label from
-  each result's area tag, keeps only registered tags (`tags.json` and the modules) as Allure tags, a `knownBug` label from the failed `Known bug <id>` step, and links from
+  the module of the row each result claims (the first claimed row's, else its area tag), keeps only registered tags (`tags.json` and the modules) as Allure tags, a `knownBug` label from the failed `Known bug <id>` step, and links from
   claimed rows to their catalog (instead of the row-id tags `claims()` adds for `--grep`) and from the bug to `data/bugs.json`. Why: Allure stays a reporting
   detail, and `test-tooling/` keeps its allowed imports.
 - Why Flaky follows Allure's history and not retries: a test that passed on a retry already passed,
