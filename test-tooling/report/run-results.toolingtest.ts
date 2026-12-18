@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestCase, TestResult } from '@playwright/test/reporter';
-import { evidenceFiles, mergeDuplicateRecords, toTestRecord } from './run-results';
+import { evidenceFiles, mergeDuplicateRecords, toTestRecord, workerCount } from './run-results';
 import type { TestRecord } from './types';
 
 const ROOT = 'C:/repo';
@@ -39,6 +39,11 @@ function fakeResult(overrides: Partial<{
   };
   return fake as unknown as TestResult;
 }
+
+test('Run results - Workers are the most worker slots any shard ran at once', () => {
+  assert.equal(workerCount([{ parallelIndex: 0 }, { parallelIndex: 4 }, { parallelIndex: 2 }]), 5);
+  assert.equal(workerCount([]), null);
+});
 
 test('Run results - A record takes the last attempt and counts retries', () => {
   const record = toTestRecord(

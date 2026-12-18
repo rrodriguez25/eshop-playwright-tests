@@ -93,8 +93,11 @@ test('History - A new line is read as it is', () => {
   const file = join(makeTempDir(), 'summary-history.jsonl');
   const line = { ...SUMMARY_BASE, verdict: 'READY', health: 0.95, counts: { total: 20, passed: 19, failed: 0, knownBugs: 1, flaky: 0, skipped: 0 } };
   appendJsonLine(file, line);
+  appendJsonLine(file, { ...line, runFolder: 'runs/2026-12-17-regression-2-1' });
 
-  assert.deepEqual(readSummaryHistory(file).entries, [line]);
+  const { entries } = readSummaryHistory(file);
+  assert.deepEqual(entries[0], line);
+  assert.equal(entries[1]?.runFolder, 'runs/2026-12-17-regression-2-1');
 });
 
 test('History - A summary line of neither shape is skipped', () => {

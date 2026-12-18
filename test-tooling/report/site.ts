@@ -12,6 +12,7 @@ import { labelAllureResults, type LabelContext } from './allure-results';
 import { renderBadge } from './badge';
 import { percent, type CoverageReport } from './coverage';
 import { renderCoveragePage } from './coverage-page';
+import { renderRunsPage } from './runs-page';
 import {
   appendJsonLine, appendJsonLineWithinDays, COVERAGE_HISTORY_DAYS, isCoverageHistoryEntry, pruneJsonLines, readJsonLines, readSummaryHistory,
   type CoverageHistoryEntry, type SummaryHistoryEntry,
@@ -39,7 +40,10 @@ export interface SiteInput {
   isScoped?: boolean;
   /** Measure coverage although not scheduled: a Regression started by hand on main with the box ticked. */
   coverageRequested?: boolean;
+  /** `KEEP_DAYS`: how many days the publish keeps run folders (default 14). */
   env: NodeJS.ProcessEnv;
+  /** The publish's clock, for the run folders it prunes; tests fix it. */
+  now?: Date;
   /** Runs `allure generate`; the history file is the one Allure reads and appends to. */
   generateAllure: (dirs: string[], output: string, historyPath: string, metadata: RunMetadata) => void;
   coverage: () => CoverageReport;
@@ -106,6 +110,14 @@ function readCoverage(file: string): CoverageReport | null {
   }
 }
 
+/** KEEP_DAYS as publish-report.sh reads it: a whole number of days, 14 when unset. */
+function keptDays(value: string | undefined): number {
+  if (value === undefined || value === '') return 14;
+  const days = Number(value);
+  if (!Number.isInteger(days) || days < 0) throw new Error(`KEEP_DAYS must be a whole number of days, got "${value}"`);
+  return days;
+}
+
 function areaOf(test: TestRecord, labels: LabelContext): string {
   return test.tags.find((tag) => labels.areas.has(tag))?.slice(1) ?? 'suite';
 }
@@ -162,7 +174,7 @@ export function buildSite(input: SiteInput): SiteOutcome {
     appendJsonLineWithinDays(coverageHistoryFile, entry, COVERAGE_HISTORY_DAYS);
     written.push('history/coverage-history.jsonl');
     const history = readJsonLines(coverageHistoryFile, isCoverageHistoryEntry).entries;
-    write('coverage/index.html', renderCoveragePage(report, history, { summary: `${input.siteUrl}/latest/summary/` }));
+    write('coverage/index.html', renderCoveragePage(report, history, { summary: `${input.siteUrl}/latest/summary/`, regressions: `${input.siteUrl}/regressions/` }));
   }
 
   // 6. The summary page, with this run in the trend when it counts.
@@ -185,6 +197,7 @@ export function buildSite(input: SiteInput): SiteOutcome {
     counts,
     durationMs: runResults.durationMs,
     flakyTests: [...flakyTitles],
+    runFolder: input.runFolder,
     areas,
   };
   const pastTrend = readSummaryHistory(summaryHistoryFile).entries;
@@ -196,21 +209,33 @@ export function buildSite(input: SiteInput): SiteOutcome {
     allureLink: `../allure/${testLinks.get(allureFullName(test)) ?? ''}`,
   }));
   const runUrl = `${input.siteUrl}/${input.runFolder}`;
+  // Coverage Metrics and Regression runs are main's pages: only a Regression on main links them.
+  const onMain = input.isMain && input.isScoped !== true;
   write(`${input.runFolder}/summary/index.html`, renderSummaryPage({
-    metadata, verdict, counts, durationMs: runResults.durationMs, tests: summaryTests,
+    metadata, verdict, counts, durationMs: runResults.durationMs, workers: runResults.workers ?? null, tests: summaryTests,
     trend, trendNote: plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile),
     links: {
-      allure: '../allure/', playwright: '../playwright/', coverage: `${input.siteUrl}/coverage/`,
+      allure: '../allure/', playwright: '../playwright/', coverage: onMain ? `${input.siteUrl}/coverage/` : null, regressions: onMain ? `${input.siteUrl}/regressions/` : null,
       evidenceBase: 'evidence/', siteUrl: `${runUrl}/summary/`,
     },
   }));
   const evidenceDir = input.evidenceDir ?? EVIDENCE_DIR;
   if (existsSync(evidenceDir)) cpSync(evidenceDir, path.join(siteDir, input.runFolder, 'summary', 'evidence'), { recursive: true });
 
-  // 7. History.
+  // 7. History, and the Regression runs page built from it. A run's summary is linked only while
+  //    its folder exists and survives this publish: publish-report.sh deletes folders dated before
+  //    KEEP_DAYS ago after this build, by the same rule.
   if (plan.appendHistory && entry) {
     appendJsonLine(summaryHistoryFile, entry);
     written.push('history/summary-history.jsonl');
+    const keepDays = keptDays(input.env.KEEP_DAYS);
+    const cutoff = new Date((input.now ?? new Date()).getTime() - keepDays * 86_400_000).toISOString().slice(0, 10);
+    const kept = (folder: string) => path.posix.basename(folder).slice(0, 10) >= cutoff && existsSync(path.join(siteDir, folder, 'summary'));
+    const rows = readSummaryHistory(summaryHistoryFile).entries.map((run) => ({
+      entry: run,
+      summaryHref: run.runFolder !== undefined && kept(run.runFolder) ? `../${run.runFolder}/summary/` : null,
+    }));
+    write('regressions/index.html', renderRunsPage(rows, { summary: `${input.siteUrl}/latest/summary/`, coverage: `${input.siteUrl}/coverage/`, keepDays }));
   }
 
   // 8. Latest: a full copy, so it never depends on a run folder that is later pruned.

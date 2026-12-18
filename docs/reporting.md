@@ -15,7 +15,7 @@ in `runs/<date>-<label>-<run id>-<attempt>/`:
 
 | Folder | What it is |
 | --- | --- |
-| `summary/` | The run summary, in light or dark mode (the system's, until the reader picks one with the toggle; the choice is remembered): where it ran (Environment, the `environment` input of Setup eShop tests: `Local`, the eShop each shard starts in its runner, until a QA, Release or Production environment is added), the eShop commit, readiness and health, the run's numbers (Total, Passed, Failed with its flaky ones, Known bugs, Skipped, Total duration), the trend, hotspots per module, the failures by category, and every test with its error, screenshot, trace and Allure link. |
+| `summary/` | The run summary, in light or dark mode (the system's, until the reader picks one with the toggle; the choice is remembered): where it ran (Environment, the `environment` input of Setup eShop tests: `Local`, the eShop each shard starts in its runner, until a QA, Release or Production environment is added), the eShop commit, the shards and the workers per shard, readiness and health, the run's numbers (Total, Passed, Failed with its flaky ones, Known bugs, Skipped, Total duration), the trend, hotspots per module, the failures by category, and every test with its error, screenshot, trace and Allure link, in a table that filters by category, module and a search over title, file and claimed rows, and sorts by test, module, category or time. Only a Regression on main has the Coverage Metrics and Regression runs tabs; a branch Regression or Scoped tests run shows its own summary and reports only. |
 | `allure/` | The full Allure report: every test, step and attachment, grouped by module, with Allure's own history and flaky detection. A test's page gets an "All tests" button back to the list (`allure-page.ts`), since Allure 3 has no setting for one. |
 | `playwright/` | Playwright's HTML report. It opens in light mode, whatever the system's theme, unless the reader picked Dark in its settings: its dark mode greys the tag colours. |
 
@@ -25,6 +25,7 @@ A run on `main` also updates the shared folders:
 | --- | --- |
 | `latest/` | A full copy of the last complete main run's folder: `latest/summary/` is the link to share. |
 | `badge/readiness.svg` | The README's badge: `regression · ready · 95.5% health` in green or `blocked · 82.4% health` in red. |
+| `regressions/` | The Regression runs page: every complete main run in `summary-history.jsonl`, newest first, with its readiness, health, counts, duration and commit, a health bar chart of them all, and links to its summary (only while its folder outlives this publish's `KEEP_DAYS` pruning) and its Actions run. Rebuilt by each run that adds to history. |
 | `coverage/` | The Coverage Metrics page and `coverage.json`, from the last run that measured it: the scheduled run, or one started by hand on main with "measure coverage" ticked. |
 | `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so the 90-day window has data however many runs measured it. |
 
@@ -122,39 +123,34 @@ shard reported at all, nothing is published.
 - **Screens** and **endpoints**: the share of each module's reachable inventory items named by at
   least one covered row, from any module's catalog. Items marked unreachable are left out.
 - **Scenarios**: the UI and API tests the catalog owes, covered. For the whole suite this is the
-  **Overall Coverage Score** tile (the percent, its rating, and the UI and API parts); per module,
-  the Scenarios and Rating columns. The rating: **High** 80% and over, **Moderate** 50–79%,
-  **Low** under 50%, **No catalog** when nothing is owed.
-- **Coverage Trend:** a card shows how the Overall Coverage Score, all modules, moved over the last
-  7, 30 and 90 days. Today's figure is the Overall Coverage Score tile above it, so the card
-  doesn't repeat it; each window shows its from → to percents.
+  **Scenario Coverage** tile, first and larger in the top row (the percent, its rating, and the UI
+  and API parts), with the smaller Screens and Endpoints tiles on its right; per module, the
+  Scenarios and Rating columns. The rating: **High** 80% and over, **Moderate** 50–79%, **Low**
+  under 50%, **No catalog** when nothing is owed.
+- **Modules** and **By module** come next and show the latest measurement only. Modules is ordered
+  by scenario coverage, highest first, with modules that have no catalog last; By module keeps the
+  module list's order.
+- **Coverage Trend:** a card shows how Scenario Coverage, all modules, moved over the last 7, 30
+  and 90 days. Today's figure is the Scenario Coverage tile, so the card doesn't repeat it; each
+  window shows its from → to percents.
   - Each window compares today with the newest day at least that many days earlier. When the
     history is shorter, it compares with the oldest day and says "since <date> (first)". With no
     earlier day, it says "No earlier measurement".
   - A change is in percentage points, written "pts", green up and red down. Beside it are the
-    counts before and after: **Tests**, the UI and API tests in the suite (every `test()` under
-    `tests/ui` and `tests/api`, claiming rows or not, skipped included), and **Scenarios**, all
-    the scenarios the catalog owes. A note says what moved: "more scenarios tested",
+    counts before and after: **Tests count**, the tests in the suite (every `test()` under
+    `tests/ui` and `tests/api`, claiming rows or not, skipped included), and **Scenarios Count**,
+    all the scenarios the catalog owes. A note says what moved: "more scenarios tested",
     "fewer scenarios tested (tests skipped, removed or blocked)", "catalog grew", "rows retired",
     or both. Net counts only. Why: coverage falls when the catalog grows, even with no test lost,
     and the note says which it was; the test count shows the suite growing even when a new test
     covers a scenario that already had one.
   - Measurements written before the counts were recorded show "—" for them.
-- **Graphs:** two cards, one point per day, each with a few sentences under its title saying what
-  its lines measure, its own 7, 30 or 90 day switch (30 without JavaScript), and a checkbox per
-  line that shows or hides it in every range (without JavaScript all lines show):
-  - **Coverage Over Time:** the Screens, Endpoints and Scenarios percentages.
-  - **Suite Growth:** the counts of scenarios the catalog owes and of tests. Tests is every
-    `test()` call under `tests/ui` and `tests/api`, read from the code, so database tests and
-    preflight checks are left out and a test generated in a loop counts once.
-
-  Counts get a card of their own. Why: on the percent graph they would need a second scale, and
-  where a count line sat against the percent lines would mean nothing. Scenarios with a test stay
-  out of Suite Growth, since Coverage Over Time shows them. A day counts once, with its last
-  measurement, since a manual "measure coverage" run can add a second one.
-- **Modules** and **By module** show the latest measurement only. Modules is ordered by scenario
-  coverage, highest first, with modules that have no catalog last; By module keeps the module
-  list's order.
+- **Suite Growth:** one graph, one point per day, of Scenarios Count and Tests count, with a 7, 30
+  or 90 day switch (30 without JavaScript) and a checkbox per line that shows or hides it in every
+  range (without JavaScript both lines show). Tests count is read from the code, so database tests
+  and preflight checks are left out and a test generated in a loop counts once. A day counts once,
+  with its last measurement, since a manual "measure coverage" run can add a second one. Why no
+  percent graph: the tiles and Coverage Trend already say where coverage stands and how it moved.
 
 ## A full Regression on a branch
 

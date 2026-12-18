@@ -22,6 +22,11 @@ export interface SummaryHistoryEntry {
   durationMs: number;
   /** Titles Allure marked flaky in this run, whatever their status. */
   flakyTests: string[];
+  /**
+   * The run's folder on the site (`runs/<date>-…`), for its summary link. Absent in entries
+   * written before it was recorded.
+   */
+  runFolder?: string;
   /** Per area (module id or `suite`): tests passed and failed. */
   areas: Record<string, { passed: number; failed: number }>;
 }
@@ -72,6 +77,7 @@ export function toSummaryHistoryEntry(value: unknown): SummaryHistoryEntry | nul
     || typeof durationMs !== 'number' || !Array.isArray(flakyTests) || !isRecord(areas)) return null;
   const base = {
     runId, runUrl: typeof runUrl === 'string' ? runUrl : '', date, commit, counts, durationMs,
+    ...(typeof value.runFolder === 'string' ? { runFolder: value.runFolder } : {}),
     flakyTests: flakyTests.filter((title): title is string => typeof title === 'string'),
     areas: Object.fromEntries(Object.entries(areas).flatMap(([area, tally]) =>
       isRecord(tally) && isCount(tally.passed) && isCount(tally.failed) ? [[area, { passed: Number(tally.passed), failed: Number(tally.failed) }]] : [])),

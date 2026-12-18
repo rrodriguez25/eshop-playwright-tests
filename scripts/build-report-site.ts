@@ -32,6 +32,7 @@ function count(name: string): number {
 function isRunResults(value: unknown): value is RunResults {
   return isRecord(value) && typeof value.status === 'string' && typeof value.startTime === 'string'
     && typeof value.durationMs === 'number' && Array.isArray(value.tests)
+    && (value.workers === undefined || typeof value.workers === 'number')
     && value.tests.every((t) => isRecord(t) && typeof t.title === 'string' && typeof t.outcome === 'string' && Array.isArray(t.tags));
 }
 
