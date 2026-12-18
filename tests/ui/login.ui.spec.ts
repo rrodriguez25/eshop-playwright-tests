@@ -149,11 +149,10 @@ test.describe('Identity login form', { tag: '@identity' }, () => {
   test('Login - Return address on another site without a scheme lands on the home page instead', claims('IDN-ROUTE-RETURN-SCHEMELESS-HOME', 'ui'), async ({ page, homePage, testData }) => {
     const user = await testData.users.create();
     const loginPage = await openLoginForm(page, OTHER_SITE_PAGE_SCHEMELESS);
-    const redirect = waitForLoginAddressRedirect(page);
 
-    await loginPage.logIn(user);
-    // Outside the wrapper: a refused login never reaches the web app's redirect, and fails here.
-    const target = await redirect;
+    // Together, so the redirect is awaited whichever fails first. Outside the wrapper: a refused
+    // login never reaches the web app's redirect, and fails here.
+    const [target] = await Promise.all([waitForLoginAddressRedirect(page), loginPage.logIn(user)]);
 
     // Bug: the web app redirects to '//host/page' after login, leaving eShop.
     await knownBug('issue-2026-12-16-23513', async () => {

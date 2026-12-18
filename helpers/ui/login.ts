@@ -45,13 +45,15 @@ export async function openLoginForm(page: Page, returnUrl: string): Promise<Logi
  * The target isn't followed, so a target on another site is read even when it never loads.
  */
 export async function waitForLoginAddressRedirect(page: Page): Promise<URL> {
-  const response = await page.waitForResponse(candidate =>
-    new URL(candidate.url()).pathname === WEB_APP_LOGIN_PATH && candidate.status() >= 300 && candidate.status() < 400);
-  const location = await response.headerValue('location');
-  if (location === null) {
-    throw new Error(`${response.status()} from ${response.url()} has no Location header`);
-  }
-  return new URL(location, response.url());
+  return test.step("Wait for the web app's login address to redirect after login", async () => {
+    const response = await page.waitForResponse(candidate =>
+      new URL(candidate.url()).pathname === WEB_APP_LOGIN_PATH && candidate.status() >= 300 && candidate.status() < 400);
+    const location = await response.headerValue('location');
+    if (location === null) {
+      throw new Error(`${response.status()} from ${response.url()} has no Location header`);
+    }
+    return new URL(location, response.url());
+  });
 }
 
 /** Clicks "Sign in" in the header of the web app page that is open, and waits for Identity's login form. */
