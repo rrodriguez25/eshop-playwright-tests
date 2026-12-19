@@ -26,6 +26,8 @@ export interface LoginFields {
   returnUrl?: string;
   /** Leave the form's anti-forgery token out of the post. */
   withoutAntiforgeryToken?: boolean;
+  /** Tick 'Remember me'. Unticked by default. */
+  rememberLogin?: boolean;
 }
 
 /** What Identity answered a posted login with. */
@@ -68,6 +70,12 @@ export interface IdentityPageAnswer {
  */
 const LOGOUT_PATH = '/Account/Logout';
 const LOGOUT_FIELD = { logoutId: 'logoutId', antiforgeryToken: LOGIN_FIELD.antiforgeryToken } as const;
+
+/**
+ * ASP.NET Identity's sign-in cookie (from `AddIdentity`, `Program.cs:14`), which 'Remember me'
+ * makes persistent (`PasswordSignInAsync`'s `isPersistent`, `AccountController.cs:95`).
+ */
+const IDENTITY_SIGN_IN_COOKIE = '.AspNetCore.Identity.Application';
 
 /** Identity's grants page, which only a user signed in to Identity can open (`GrantsController.cs:10`, `[Authorize]`). */
 const GRANTS_PATH = '/grants';
@@ -295,7 +303,8 @@ export class IdentityApiService {
   }
 
   /**
-   * Posts the login form opened with `openLoginForm`, pressing Login, with 'Remember me' unticked.
+   * Posts the login form opened with `openLoginForm`, pressing Login, with 'Remember me' unticked
+   * unless `fields.rememberLogin` ticks it.
    * Returns Identity's answer without following a redirect, whatever its status.
    */
   async submitLogin(form: LoginForm, fields: LoginFields): Promise<LoginOutcome> {
@@ -304,7 +313,7 @@ export class IdentityApiService {
       form: {
         [LOGIN_FIELD.username]: fields.username,
         [LOGIN_FIELD.password]: fields.password,
-        [LOGIN_FIELD.rememberLogin]: 'false',
+        [LOGIN_FIELD.rememberLogin]: fields.rememberLogin ? 'true' : 'false',
         [LOGIN_FIELD.returnUrl]: fields.returnUrl ?? form.returnUrl,
         [LOGIN_FIELD.button]: LOGIN_BUTTON_VALUE,
         ...(fields.withoutAntiforgeryToken ? {} : { [LOGIN_FIELD.antiforgeryToken]: form.antiforgeryToken }),
@@ -342,6 +351,18 @@ export class IdentityApiService {
       },
     });
     return readPageAnswer(response);
+  }
+
+  /**
+   * When this context's sign-in to Identity expires, as Identity's sign-in cookie says: its expiry
+   * for a persistent cookie, `'session'` for one that ends when the browser closes. Read from the
+   * cookie the last successful login in this context set; throws when there is none.
+   */
+  async signInCookieExpiry(): Promise<Date | 'session'> {
+    const { cookies } = await this.request.storageState();
+    const cookie = cookies.find(candidate => candidate.name === IDENTITY_SIGN_IN_COOKIE);
+    if (cookie === undefined) throw new Error(`signInCookieExpiry: no ${IDENTITY_SIGN_IN_COOKIE} cookie in this context; did a login succeed in it?`);
+    return cookie.expires === -1 ? 'session' : new Date(cookie.expires * 1000);
   }
 
   /**

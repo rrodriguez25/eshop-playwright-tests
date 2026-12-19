@@ -23,6 +23,12 @@ const WEB_APP_SESSION_COOKIE = /^\.AspNetCore\.Cookies(C\d+)?$/;
  */
 const IDENTITY_SIGN_IN_COOKIE = /^(\.AspNetCore\.Identity\.Application|idsrv\.session)$/;
 
+/**
+ * ASP.NET Identity's cookie, the part of Identity's sign-in that 'Remember me' makes persistent
+ * (`PasswordSignInAsync`'s `isPersistent`, `src/Identity.API/Quickstart/Account/AccountController.cs:95`).
+ */
+const IDENTITY_APPLICATION_COOKIE = '.AspNetCore.Identity.Application';
+
 /** Opens the web app's login address with the page it names to return to. */
 export async function openLoginAddress(page: Page, returnUrl: string): Promise<void> {
   await test.step(`Open the web app's login address returning to ${returnUrl}`, async () => {
@@ -121,6 +127,32 @@ export async function verifyNoOneSignedIn(page: Page): Promise<void> {
 export async function dropWebAppSession(context: BrowserContext): Promise<void> {
   await test.step("Drop the web app's session, keeping Identity's sign-in", async () => {
     await context.clearCookies({ name: WEB_APP_SESSION_COOKIE });
+  });
+}
+
+/**
+ * Closes and reopens the browser, as far as eShop can tell: every cookie without an expiry (a
+ * session cookie) is dropped and the cookies with one are kept. eShop keeps its logins only in
+ * cookies, and the next page opened starts a new Blazor connection, so nothing else carries over.
+ */
+export async function restartBrowser(context: BrowserContext): Promise<void> {
+  await test.step('Close and reopen the browser, keeping only cookies with an expiry', async () => {
+    const cookies = await context.cookies();
+    await context.clearCookies();
+    await context.addCookies(cookies.filter(cookie => cookie.expires !== -1));
+  });
+}
+
+/**
+ * When the browser's sign-in to Identity expires, as Identity's sign-in cookie says: its expiry for
+ * a persistent cookie, `'session'` for one that ends when the browser closes. Throws when the
+ * browser holds no such cookie.
+ */
+export async function identitySignInExpiry(context: BrowserContext): Promise<Date | 'session'> {
+  return test.step("Read when the browser's sign-in to Identity expires", async () => {
+    const cookie = (await context.cookies()).find(candidate => candidate.name === IDENTITY_APPLICATION_COOKIE);
+    if (cookie === undefined) throw new Error(`identitySignInExpiry: the browser holds no ${IDENTITY_APPLICATION_COOKIE} cookie; is it signed in to Identity?`);
+    return cookie.expires === -1 ? 'session' : new Date(cookie.expires * 1000);
   });
 }
 

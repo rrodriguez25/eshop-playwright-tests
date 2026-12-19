@@ -2,7 +2,7 @@ import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { enterWrongPasswords } from '../../helpers/api/identity';
 import { staticCredentials, staticUser } from '../../helpers/setup/static-users';
 import { uniqueName } from '../../helpers/setup/unique';
-import { dropIdentitySignIn, dropWebAppSession, openLoginAddress, openLoginForm, signIn, verifyNoOneSignedIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
+import { dropIdentitySignIn, dropWebAppSession, identitySignInExpiry, openLoginAddress, openLoginForm, restartBrowser, signIn, verifyNoOneSignedIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
 import { watchAssetLoads } from '../../helpers/ui/page-assets';
 import { LoginPage } from '../../pages/login-page';
 
@@ -14,6 +14,10 @@ const OTHER_SITE_PAGE_SCHEMELESS = '//other-site.invalid/phish';
 const SEEDED_ITEM_ID = 1;
 /** Identity locks an account after this many wrong passwords in a row (ASP.NET Identity's default, eShop `src/Identity.API/Program.cs:14`). */
 const LOCKOUT_LIMIT = 5;
+/** How long 'Remember me' keeps a user signed in to Identity: ASP.NET Identity's cookie default, which eShop doesn't change (`src/Identity.API/Program.cs:14`). */
+const REMEMBER_ME_LIFETIME_MS = 14 * 24 * 60 * 60 * 1000;
+/** A cookie's expiry is written to the second, and the server stamps it while the login is under way. */
+const COOKIE_EXPIRY_SLACK_MS = 5_000;
 
 test.describe('Logged-in header as alice', { tag: '@identity' }, () => {
   test.use({ user: 'alice' });
@@ -230,6 +234,57 @@ test.describe('Opening the login address as alice', { tag: '@identity' }, () => 
 
     await homePage.verifyPageIsOpen();
     await homePage.header.verifyLoggedInAs(staticUser('alice').username);
+  });
+});
+
+// Each test logs in a user of its own: 'Remember me' and the restart change the user's sign-in.
+test.describe('Remember me', { tag: '@identity' }, () => {
+  // The web app's own login is a session cookie, so after the restart Sign in goes to Identity,
+  // and only a sign-in Identity kept can let the user through without the form.
+  test('Login - Remember me lets the user sign in again after a browser restart without the login form', claims('IDN-AUTH-REMEMBER-ME-RESTART-SKIPS-FORM', 'ui'), async ({ page, context, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+    await loginPage.rememberMeCheckbox.check();
+    await loginPage.logIn(user);
+    await homePage.verifyPageIsOpen();
+    await restartBrowser(context);
+    await homePage.goto();
+
+    await homePage.header.signInLink.click();
+
+    await homePage.verifyPageIsOpen();
+    await homePage.header.verifyLoggedInAs(user.username);
+  });
+
+  test('Login - Without Remember me signing in after a browser restart asks for the username and password again', claims('IDN-AUTH-NO-REMEMBER-RESTART-ASKS', 'ui'), async ({ page, context, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+    await loginPage.logIn(user);
+    await homePage.verifyPageIsOpen();
+    await restartBrowser(context);
+    await homePage.goto();
+
+    await homePage.header.signInLink.click();
+
+    await loginPage.verifyPageIsOpen();
+  });
+
+  // The cookie's expiry is the one ASP.NET Identity also seals inside it, so it is the sign-in's
+  // lifetime; waiting the 14 days out to see the sign-in end isn't possible.
+  test('Login - Remember me keeps the user signed in to Identity for 14 days', claims('IDN-AUTH-REMEMBER-ME-LIFETIME', 'ui'), async ({ page, context, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+    await loginPage.rememberMeCheckbox.check();
+    const loginStarted = Date.now();
+
+    await loginPage.logIn(user);
+
+    await homePage.verifyPageIsOpen();
+    const loginEnded = Date.now();
+    const expiry = await identitySignInExpiry(context);
+    const expiresAt = expiry === 'session' ? Number.NaN : expiry.getTime();
+    expect(expiresAt, "Expiry of Identity's sign-in cookie, ms since the epoch (NaN: a session cookie)").toBeGreaterThanOrEqual(loginStarted + REMEMBER_ME_LIFETIME_MS - COOKIE_EXPIRY_SLACK_MS);
+    expect(expiresAt, "Expiry of Identity's sign-in cookie, ms since the epoch (NaN: a session cookie)").toBeLessThanOrEqual(loginEnded + REMEMBER_ME_LIFETIME_MS + COOKIE_EXPIRY_SLACK_MS);
   });
 });
 

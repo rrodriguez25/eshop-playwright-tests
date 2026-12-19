@@ -11,6 +11,10 @@ const OTHER_SITE_PAGE = 'https://other-site.invalid/phish';
 
 /** Identity locks an account after this many wrong passwords in a row (ASP.NET Identity's default, eShop `src/Identity.API/Program.cs:14`). */
 const LOCKOUT_LIMIT = 5;
+/** How long 'Remember me' keeps a user signed in to Identity: ASP.NET Identity's cookie default, which eShop doesn't change (`src/Identity.API/Program.cs:14`). */
+const REMEMBER_ME_LIFETIME_MS = 14 * 24 * 60 * 60 * 1000;
+/** A cookie's expiry is written to the second, and the server stamps it while the login is under way. */
+const COOKIE_EXPIRY_SLACK_MS = 5_000;
 
 /** A return address on another site for a sign-in request. `.invalid` never resolves, so no real site is reached. */
 const OTHER_SITE_SIGN_IN = 'https://other-site.invalid/signin-oidc';
@@ -119,6 +123,25 @@ test.describe('Identity login form over HTTP', { tag: '@identity' }, () => {
     expect(outcome.location, 'Where Identity redirects after the login').toBeUndefined();
     expect(outcome.status, "Identity's status for the login").toBe(500);
     expect(await identityApi.isSignedIn(), 'Signed in to Identity after the login').toBe(false);
+  });
+});
+
+// A user of its own: 'Remember me' changes how long their sign-in lasts.
+test.describe('Identity Remember me over HTTP', { tag: '@identity' }, () => {
+  // The cookie's expiry is the one ASP.NET Identity also seals inside it, so it is the sign-in's
+  // lifetime; waiting the 14 days out to see the sign-in end isn't possible.
+  test('Identity - Login with Remember me ticked keeps the user signed in to Identity for 14 days', claims('IDN-AUTH-REMEMBER-ME-LIFETIME', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    const form = await identityApi.openLoginForm();
+    const loginStarted = Date.now();
+
+    await identityApi.submitLogin(form, { ...user, rememberLogin: true });
+
+    const loginEnded = Date.now();
+    const expiry = await identityApi.signInCookieExpiry();
+    const expiresAt = expiry === 'session' ? Number.NaN : expiry.getTime();
+    expect(expiresAt, "Expiry of Identity's sign-in cookie, ms since the epoch (NaN: a session cookie)").toBeGreaterThanOrEqual(loginStarted + REMEMBER_ME_LIFETIME_MS - COOKIE_EXPIRY_SLACK_MS);
+    expect(expiresAt, "Expiry of Identity's sign-in cookie, ms since the epoch (NaN: a session cookie)").toBeLessThanOrEqual(loginEnded + REMEMBER_ME_LIFETIME_MS + COOKIE_EXPIRY_SLACK_MS);
   });
 });
 
