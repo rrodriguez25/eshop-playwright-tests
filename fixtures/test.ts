@@ -21,6 +21,7 @@ import { OrdersPage } from '../pages/orders-page';
 import { ItemPage } from '../pages/item-page';
 import { AccessDeniedPage } from '../pages/access-denied-page';
 import { LoggedOutPage } from '../pages/logged-out-page';
+import { IdentityErrorPage } from '../pages/identity-error-page';
 import { apiServiceFixture, pageFixture } from './factory';
 
 /**
@@ -42,6 +43,8 @@ type PageFixtures = {
   loggedOutPage: LoggedOutPage;
   /** Identity's page, on Identity's origin: open it with `openIdentityPage` (helpers/ui/login.ts). */
   accessDeniedPage: AccessDeniedPage;
+  /** Identity's page, on Identity's origin: a refused sign-in request opens it (`openSignInRequest`, helpers/ui/login.ts). */
+  identityErrorPage: IdentityErrorPage;
 };
 
 /** eShop's APIs. */
@@ -56,8 +59,9 @@ type ApiFixtures = {
     anonymous(): OrderingApiService;
   };
   /**
-   * Identity's own pages over HTTP, for tests of what Identity answers. Each test gets a request
-   * context of its own, with no cookies at the start, that keeps Identity's cookies between calls.
+   * Identity's own pages over HTTP, for tests of what Identity answers, and the sign-in requests
+   * the apps it registers send. Each test gets a request context of its own, with no cookies at
+   * the start, that keeps Identity's cookies between calls.
    */
   identityApi: IdentityApiService;
 };
@@ -200,6 +204,7 @@ export const test = base.extend<
   ordersPage: pageFixture(OrdersPage),
   loggedOutPage: pageFixture(LoggedOutPage),
   accessDeniedPage: pageFixture(AccessDeniedPage),
+  identityErrorPage: pageFixture(IdentityErrorPage),
 
   // APIs
   catalogApi: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
@@ -223,7 +228,7 @@ export const test = base.extend<
   // set empty so a static user's saved Identity cookie never carries over.
   identityApi: async ({ playwright }, use) => {
     const request = await playwright.request.newContext({ ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
-    await use(new IdentityApiService(request, env.identityUrl));
+    await use(new IdentityApiService(request, env.identityUrl, { webAppUrl: env.baseUrl, orderingSwaggerUi: TOKEN_CLIENTS.ordering }));
     await request.dispose();
   },
 

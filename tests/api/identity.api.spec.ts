@@ -1,6 +1,8 @@
 import { claims, expect, test } from '../../fixtures/test';
 import { CREDENTIALS_REFUSED, enterWrongPasswords, signInToIdentity, webAppAccountName } from '../../helpers/api/identity';
 import { uniqueName } from '../../helpers/setup/unique';
+import type { SignInAnswer } from '../../api/identity-api-service';
+import { IdentityErrorPage } from '../../pages/identity-error-page';
 import { LoggedOutPage } from '../../pages/logged-out-page';
 import { LoginPage } from '../../pages/login-page';
 
@@ -9,6 +11,18 @@ const OTHER_SITE_PAGE = 'https://other-site.invalid/phish';
 
 /** Identity locks an account after this many wrong passwords in a row (ASP.NET Identity's default, eShop `src/Identity.API/Program.cs:14`). */
 const LOCKOUT_LIMIT = 5;
+
+/** A return address on another site for a sign-in request. `.invalid` never resolves, so no real site is reached. */
+const OTHER_SITE_SIGN_IN = 'https://other-site.invalid/signin-oidc';
+/** A client id no app registered in Identity has (`src/Identity.API/Configuration/Config.cs:40-189`). */
+const UNKNOWN_APP = 'unknown-app';
+
+const { errors } = IdentityErrorPage.TEXTS;
+
+/** Identity's error page, as `sendSignInRequest` reads it, showing `error` and its description. */
+function errorPageAnswer({ error, description }: { error: string; description: string }): SignInAnswer {
+  return { status: 200, heading: IdentityErrorPage.TEXTS.heading, error, errorDescription: description };
+}
 
 test.describe('Identity login', { tag: '@identity' }, () => {
   // An unknown username never counts toward a real account's lockout, so this is safe to repeat.
@@ -151,6 +165,52 @@ test.describe('Identity logout over HTTP', { tag: '@identity' }, () => {
 
     expect(answer.status, "Identity's status for a logout without a form token").toBe(400);
     expect(await identityApi.isSignedIn(), 'Signed in to Identity after the refused logout').toBe(true);
+  });
+});
+
+test.describe('Identity sign-in requests over HTTP', { tag: '@identity' }, () => {
+  test("Identity - GET /connect/authorize from the Ordering API's Swagger UI, for its return address and the orders scope, shows the login form", claims('IDN-AUTH-AUTHORIZE-REGISTERED-APP', 'api'), async ({ identityApi }) => {
+    const request = identityApi.signInRequest('orderingSwaggerUi');
+
+    const answer = await identityApi.sendSignInRequest(request);
+
+    expect(answer, "Identity's answer to the sign-in request").toEqual({ status: 200, heading: LoginPage.TEXTS.heading });
+  });
+
+  test("Identity - GET /connect/authorize from an app Identity doesn't know shows the error page with unauthorized_client", claims('IDN-VAL-AUTHORIZE-UNKNOWN-APP', 'api'), async ({ identityApi }) => {
+    const request = { ...identityApi.signInRequest('webApp'), clientId: UNKNOWN_APP };
+
+    const answer = await identityApi.sendSignInRequest(request);
+
+    expect(answer, "Identity's answer to the sign-in request").toEqual(errorPageAnswer(errors.unknownApp));
+  });
+
+  // Signed in to Identity first, so a request Identity accepted would be sent straight back to
+  // the return address with a sign-in code, without stopping at the login form.
+  test("Identity - GET /connect/authorize for the web app returning to an address it hasn't registered shows the error page with Invalid redirect_uri and never sends the user there", claims('IDN-VAL-AUTHORIZE-UNREGISTERED-RETURN', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    await signInToIdentity(identityApi, user);
+    const request = { ...identityApi.signInRequest('webApp'), redirectUri: OTHER_SITE_SIGN_IN };
+
+    const answer = await identityApi.sendSignInRequest(request);
+
+    expect(answer, "Identity's answer to the sign-in request (redirectedOffIdentity would name the address it sent the user to)").toEqual(errorPageAnswer(errors.unregisteredReturn));
+  });
+
+  test("Identity - GET /connect/authorize from the Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope", claims('IDN-VAL-AUTHORIZE-SCOPE-NOT-ALLOWED', 'api'), async ({ identityApi }) => {
+    const request = { ...identityApi.signInRequest('orderingSwaggerUi'), scope: 'basket' };
+
+    const answer = await identityApi.sendSignInRequest(request);
+
+    expect(answer, "Identity's answer to the sign-in request").toEqual(errorPageAnswer(errors.scopeNotAllowed));
+  });
+
+  test('Identity - GET /connect/authorize from the mobile app without a PKCE code challenge shows the error page with code challenge required', claims('IDN-VAL-AUTHORIZE-MOBILE-NEEDS-PKCE', 'api'), async ({ identityApi }) => {
+    const request = identityApi.signInRequest('mobileApp');
+
+    const answer = await identityApi.sendSignInRequest(request);
+
+    expect(answer, "Identity's answer to the sign-in request").toEqual(errorPageAnswer(errors.codeChallengeRequired));
   });
 });
 

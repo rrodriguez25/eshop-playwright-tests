@@ -52,6 +52,18 @@ export async function openIdentityPage(page: Page, identityPage: BasePage): Prom
   });
 }
 
+/**
+ * Opens an app's sign-in request in the browser, as the app would send the user there: the address
+ * of Identity's authorize endpoint, from `identityApi.signInRequestUrl()`. The caller verifies
+ * where Identity takes the browser.
+ */
+export async function openSignInRequest(page: Page, signInRequestUrl: string): Promise<void> {
+  const { searchParams } = new URL(signInRequestUrl);
+  await test.step(`Open a sign-in request from ${searchParams.get('client_id')} returning to ${searchParams.get('redirect_uri')}`, async () => {
+    await page.goto(signInRequestUrl);
+  });
+}
+
 /** Opens the web app's login address while logged out and waits for Identity's login form. */
 export async function openLoginForm(page: Page, returnUrl: string): Promise<LoginPage> {
   return test.step(`Open the login form returning to ${returnUrl}`, async () => {

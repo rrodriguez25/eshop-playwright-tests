@@ -72,6 +72,52 @@ const LOGOUT_FIELD = { logoutId: 'logoutId', antiforgeryToken: LOGIN_FIELD.antif
 /** Identity's grants page, which only a user signed in to Identity can open (`GrantsController.cs:10`, `[Authorize]`). */
 const GRANTS_PATH = '/grants';
 
+/** Identity's OAuth authorize endpoint (Duende IdentityServer's default path), where an app's sign-in request starts. */
+const AUTHORIZE_PATH = '/connect/authorize';
+/** Redirects followed on Identity's own origin before giving up: an error or the login form is one hop away. */
+const MAX_SIGN_IN_HOPS = 5;
+
+/** A sign-in request an app sends to Identity's authorize endpoint, without a PKCE code challenge. */
+export interface SignInRequest {
+  clientId: string;
+  responseType: 'code' | 'token';
+  /** Space-separated scopes, such as `openid profile`. */
+  scope: string;
+  redirectUri: string;
+}
+
+/** An app eShop's Identity registers, by the name the tests use (`src/Identity.API/Configuration/Config.cs:40-189`). */
+export type IdentityApp = 'webApp' | 'orderingSwaggerUi' | 'mobileApp';
+
+/** Where eShop runs the apps whose registered addresses depend on it. */
+export interface IdentityAppAddresses {
+  /** The web app's base URL; Identity registers `{WebAppClient}/signin-oidc` for it (`Config.cs:91-94`). */
+  webAppUrl: string;
+  /** The Ordering API's Swagger UI client as the suite already gets tokens from it (`config/token-clients.ts`). */
+  orderingSwaggerUi: { clientId: string; scope: string; redirectUri: string };
+}
+
+/**
+ * eShop's mobile app (`maui`): its return address is Identity's `MauiCallback` setting
+ * (`src/Identity.API/appsettings.json:8`, which the AppHost doesn't override), and it must send a
+ * PKCE code challenge (`Config.cs:44-75`). The scopes are some of those it may ask for.
+ */
+const MOBILE_APP_SIGN_IN: SignInRequest = { clientId: 'maui', responseType: 'code', scope: 'openid profile orders', redirectUri: 'maui://authcallback' };
+
+/** What Identity answered a sign-in request with, after following its redirects on its own origin. */
+export interface SignInAnswer {
+  /** Status of the last answer, on Identity's origin. */
+  status: number;
+  /** The page's first `<h1>`, as `IdentityPageAnswer.heading`: 'Login' on the login form, 'Error' on the error page. */
+  heading?: string;
+  /** The error code Identity's error page names, such as `unauthorized_client`; absent on other pages. */
+  error?: string;
+  /** The description under the error code, which Identity shows in Development; absent when none. */
+  errorDescription?: string;
+  /** A redirect off Identity's origin, such as back to the app, resolved and not followed; absent when none. */
+  redirectedOffIdentity?: string;
+}
+
 /**
  * Identity's own pages over HTTP, the way a browser posts them, for tests of what Identity answers.
  * Logging a user in for other tests is the `identity` fixture's job, not this service's.
@@ -93,7 +139,64 @@ export class IdentityApiService {
   constructor(
     private readonly request: APIRequestContext,
     private readonly baseUrl: string,
+    private readonly apps: IdentityAppAddresses,
   ) {}
+
+  /**
+   * The sign-in request `app` sends as Identity registers it: its client id, a response type and
+   * scopes it may use, and its registered return address. Change one field to make a request
+   * Identity must refuse.
+   */
+  signInRequest(app: IdentityApp): SignInRequest {
+    switch (app) {
+      case 'webApp':
+        return { clientId: 'webapp', responseType: 'code', scope: 'openid profile', redirectUri: new URL('/signin-oidc', this.apps.webAppUrl).toString() };
+      case 'orderingSwaggerUi': {
+        const { clientId, scope, redirectUri } = this.apps.orderingSwaggerUi;
+        return { clientId, responseType: 'token', scope, redirectUri };
+      }
+      case 'mobileApp':
+        return { ...MOBILE_APP_SIGN_IN };
+    }
+  }
+
+  /** The address of Identity's authorize endpoint for `request`, with a fresh state and nonce, for a browser to open. */
+  signInRequestUrl(request: SignInRequest): string {
+    const url = new URL(AUTHORIZE_PATH, this.baseUrl);
+    url.search = new URLSearchParams({
+      client_id: request.clientId,
+      response_type: request.responseType,
+      scope: request.scope,
+      redirect_uri: request.redirectUri,
+      state: crypto.randomUUID(),
+      nonce: crypto.randomUUID(),
+    }).toString();
+    return url.toString();
+  }
+
+  /**
+   * Sends `request` to Identity's authorize endpoint and follows Identity's redirects while they
+   * stay on its own origin, as a browser would. A redirect off Identity (back to the app) is
+   * recorded, not followed. Returns the page it ended on, whatever its status. Outside any
+   * OpenAPI document (Identity publishes none), so not contract-checked.
+   */
+  async sendSignInRequest(request: SignInRequest): Promise<SignInAnswer> {
+    const identityOrigin = new URL(this.baseUrl).origin;
+    let url = this.signInRequestUrl(request);
+    for (let hop = 0; hop <= MAX_SIGN_IN_HOPS; hop++) {
+      const response = await this.request.get(url, { maxRedirects: 0 });
+      const location = response.headers()['location'];
+      if (response.status() >= 300 && response.status() < 400 && location !== undefined) {
+        const next = new URL(location, response.url());
+        if (next.origin !== identityOrigin) return { status: response.status(), redirectedOffIdentity: next.toString() };
+        url = next.toString();
+        continue;
+      }
+      const answer = await readPageAnswer(response);
+      return { ...answer, ...readErrorPage(await response.text()) };
+    }
+    throw new Error(`GET ${AUTHORIZE_PATH} for ${request.clientId}: more than ${MAX_SIGN_IN_HOPS} redirects on Identity's origin`);
+  }
 
   /** Opens the login form, with `returnUrl` when given. Throws unless Identity serves the form. */
   async openLoginForm(returnUrl?: string): Promise<LoginForm> {
@@ -189,6 +292,23 @@ async function readPageAnswer(response: APIResponse): Promise<IdentityPageAnswer
   const html = await response.text();
   const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
   return { status: response.status(), ...(heading === undefined ? {} : { heading: textOf(heading) }) };
+}
+
+/**
+ * The error code and description Identity's error page shows inside its alert: the code as
+ * `<strong><em>: code</em></strong>`, the description in the `<div>` after it
+ * (`src/Identity.API/Views/Shared/Error.cshtml:19-30`). Neither is there on other pages, nor on the
+ * error page with no error behind it.
+ */
+function readErrorPage(html: string): Pick<SignInAnswer, 'error' | 'errorDescription'> {
+  const alert = /<div\b[^>]*class="[^"]*\balert-danger\b[^"]*"[^>]*>([\s\S]*?)<\/strong>\s*(?:<div\b[^>]*>([\s\S]*?)<\/div>)?/i.exec(html);
+  const code = alert?.[1] === undefined ? undefined : /<em\b[^>]*>([\s\S]*?)<\/em>/i.exec(alert[1])?.[1];
+  if (alert === null || code === undefined) return {};
+  const description = alert[2];
+  return {
+    error: textOf(code).replace(/^:\s*/, ''),
+    ...(description === undefined ? {} : { errorDescription: textOf(description) }),
+  };
 }
 
 /** Every `<input>` in the page. An input without a `type` is a text box, as in a browser. */
