@@ -139,7 +139,10 @@ export class IdentityApiService {
     };
   }
 
-  /** Opens Identity's logout address. Returns its answer without following a redirect, whatever its status. */
+  /**
+   * Opens Identity's logout address. Returns its answer without following a redirect, whatever its
+   * status. Outside any OpenAPI document (Identity publishes none), so not contract-checked.
+   */
   async openLogout(): Promise<IdentityPageAnswer> {
     const response = await this.request.get(`${this.baseUrl}${LOGOUT_PATH}`, { maxRedirects: 0 });
     return readPageAnswer(response);
@@ -149,6 +152,7 @@ export class IdentityApiService {
    * Posts Identity's logout form with no logout id, as its confirmation page would, sending
    * `antiforgeryToken` as the form's token when given (take it from a form opened in this context,
    * such as `openLoginForm()`). Returns the answer without following a redirect, whatever its status.
+   * Outside any OpenAPI document (Identity publishes none), so not contract-checked.
    */
   async submitLogout(antiforgeryToken?: string): Promise<IdentityPageAnswer> {
     const response = await this.request.post(`${this.baseUrl}${LOGOUT_PATH}`, {
