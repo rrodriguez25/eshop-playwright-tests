@@ -3,6 +3,7 @@
   "tags": [
     { "tag": "@suite", "kind": "area", "description": "Tests of the suite's own machinery and environment, not of eShop." },
     { "tag": "@smoke", "kind": "cross", "description": "The fast checks that prove the system is up." },
-    { "tag": "@api-contract", "kind": "cross", "description": "API responses against eShop's OpenAPI documents." }
+    { "tag": "@api-contract", "kind": "cross", "description": "API responses against eShop's OpenAPI documents." },
+    { "tag": "@critical", "kind": "cross", "description": "An end-to-end flow the business can't do without: a customer path or a business risk." }
   ]
 }

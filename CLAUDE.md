@@ -45,7 +45,7 @@ read it before changing anything.
   `USER_PASSWORD` and the database settings in `.env`; a spec logs in with
   `test.use({ user: 'alice' })`.
 - Every test's `test.describe` carries an area tag (its module, or `@suite`) plus any cross tags
-  (`@smoke`, `@api-contract`); a test that crosses modules adds each module it touches after its
+  (`@smoke`, `@api-contract`, `@critical`); a test that crosses modules adds each module it touches after its
   owner's: conventions §9.
 - Specs import `test` and `expect` from `fixtures/test`, never from `@playwright/test`.
 - `test-tooling/`: the scenario catalog. `modules.json` (the module list), `scenarios/` (one
