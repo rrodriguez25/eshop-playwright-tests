@@ -1,0 +1,1 @@
+{"id":"08166d95508d8774dee79012692af1ad.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/ordering.api.spec.ts › Ordering API, another buyer's order › Ordering - GET /api/orders/{orderId} refuses another buyer's order","name":"Ordering - GET /api/orders/{orderId} refuses another buyer's order","status":"passed","testResultsByEnv":{"default":"4957a21a58a8b4fee8519f8809f0672b"}}
