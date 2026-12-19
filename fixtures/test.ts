@@ -43,7 +43,7 @@ type PageFixtures = {
   loggedOutPage: LoggedOutPage;
   /** Identity's page, on Identity's origin: open it with `openIdentityPage` (helpers/ui/login.ts). */
   accessDeniedPage: AccessDeniedPage;
-  /** Identity's page, on Identity's origin: a refused sign-in request opens it (`openSignInRequest`, helpers/ui/login.ts). */
+  /** Identity's page, on Identity's origin: a refused sign-in request (`openSignInRequest`) or `openIdentityPage` opens it (helpers/ui/login.ts). */
   identityErrorPage: IdentityErrorPage;
 };
 

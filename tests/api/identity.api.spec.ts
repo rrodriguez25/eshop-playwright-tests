@@ -214,6 +214,52 @@ test.describe('Identity sign-in requests over HTTP', { tag: '@identity' }, () =>
   });
 });
 
+test.describe('Identity error page over HTTP', { tag: '@identity' }, () => {
+  /** The page's content with no error behind it: the heading, then the alert's sentence alone. */
+  const NO_ERROR_CONTENT = `${IdentityErrorPage.TEXTS.heading} ${IdentityErrorPage.TEXTS.sorry}`;
+
+  test('Identity - GET /home/error with no error id shows only Error and Sorry, there was an error', claims('IDN-UI-ERROR-PAGE-NO-ERROR', 'api'), async ({ identityApi }) => {
+    const answer = await identityApi.openErrorPage();
+
+    expect(answer, "Identity's error page").toEqual({ status: 200, content: NO_ERROR_CONTENT });
+  });
+
+  test('Identity - GET /home/error with an error id Identity never issued shows only Error and Sorry, there was an error', claims('IDN-UI-ERROR-PAGE-NO-ERROR', 'api'), async ({ identityApi }) => {
+    const answer = await identityApi.openErrorPage(uniqueName('not-an-error-id'));
+
+    expect(answer, "Identity's error page").toEqual({ status: 200, content: NO_ERROR_CONTENT });
+  });
+});
+
+// OAuth answers a refused token request with 400 and the error code in a JSON body.
+test.describe('Identity token requests over HTTP', { tag: '@identity' }, () => {
+  test("Identity - POST /connect/token from an app Identity doesn't know is refused with invalid_client and issues no token", claims('IDN-VAL-TOKEN-UNPROVEN-APP', 'api'), async ({ identityApi }) => {
+    const answer = await identityApi.requestToken({ clientId: UNKNOWN_APP, grantType: 'client_credentials' });
+
+    expect(answer, "Identity's answer to the token request").toEqual({ status: 400, error: 'invalid_client', tokenIssued: false });
+  });
+
+  // The suite never copies an app's real secret, so only the wrong-secret side is tested here.
+  test('Identity - POST /connect/token from the web app with a wrong secret is refused with invalid_client and issues no token', claims('IDN-VAL-TOKEN-UNPROVEN-APP', 'api'), async ({ identityApi }) => {
+    const { clientId } = identityApi.signInRequest('webApp');
+
+    const answer = await identityApi.requestToken({ clientId, clientSecret: uniqueName('wrong-secret'), grantType: 'client_credentials' });
+
+    expect(answer, "Identity's answer to the token request").toEqual({ status: 400, error: 'invalid_client', tokenIssued: false });
+  });
+
+  // The Swagger UI has no secret to prove itself with: Identity lets it get tokens only through
+  // the implicit flow, in the browser (eShop Config.cs:163), so a direct token request is refused
+  // for its grant type, not for who it is.
+  test("Identity - POST /connect/token from the Ordering API's Swagger UI is refused with unauthorized_client and issues no token", claims('IDN-VAL-TOKEN-BROWSER-ONLY-APP', 'api'), async ({ identityApi }) => {
+    const { clientId } = identityApi.signInRequest('orderingSwaggerUi');
+
+    const answer = await identityApi.requestToken({ clientId, grantType: 'client_credentials' });
+
+    expect(answer, "Identity's answer to the token request").toEqual({ status: 400, error: 'unauthorized_client', tokenIssued: false });
+  });
+});
+
 // Every test here locks or nearly locks an account, so each uses a user of its own.
 test.describe('Identity lockout', { tag: '@identity' }, () => {
   test('Identity - Right password is refused after 5 wrong passwords in a row', claims('IDN-AUTH-LOCKOUT', 'api'), async ({ identity, testData }) => {

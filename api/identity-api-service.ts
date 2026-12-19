@@ -104,6 +104,36 @@ export interface IdentityAppAddresses {
  */
 const MOBILE_APP_SIGN_IN: SignInRequest = { clientId: 'maui', responseType: 'code', scope: 'openid profile orders', redirectUri: 'maui://authcallback' };
 
+/** Identity's error page (`Quickstart/Home/HomeController.cs:39-57`), which anyone may open (`[AllowAnonymous]`, :7). */
+const ERROR_PATH = '/home/error';
+
+/** What Identity's error page showed. */
+export interface ErrorPageAnswer {
+  status: number;
+  /** The text of the page's `<main>`, tags dropped and whitespace collapsed: everything the page shows between header and footer. */
+  content: string;
+}
+
+/** Identity's OAuth token endpoint (Duende IdentityServer's default path), where an app trades a grant for a token. */
+const TOKEN_PATH = '/connect/token';
+
+/** A token request an app sends to Identity's token endpoint for itself, with no user behind it. */
+export interface TokenRequest {
+  clientId: string;
+  /** The app's secret, sent in the form; left out when absent. */
+  clientSecret?: string;
+  grantType: 'client_credentials';
+}
+
+/** What Identity answered a token request with. */
+export interface TokenAnswer {
+  status: number;
+  /** The OAuth error code in the JSON body, such as `invalid_client`; absent when the body names none. */
+  error?: string;
+  /** Whether the body carries an access token. */
+  tokenIssued: boolean;
+}
+
 /** What Identity answered a sign-in request with, after following its redirects on its own origin. */
 export interface SignInAnswer {
   /** Status of the last answer, on Identity's origin. */
@@ -196,6 +226,52 @@ export class IdentityApiService {
       return { ...answer, ...readErrorPage(await response.text()) };
     }
     throw new Error(`GET ${AUTHORIZE_PATH} for ${request.clientId}: more than ${MAX_SIGN_IN_HOPS} redirects on Identity's origin`);
+  }
+
+  /**
+   * Opens Identity's error page by its address, with `errorId` when given, as a user typing it
+   * would. Returns its answer whatever its status. Outside any OpenAPI document (Identity publishes
+   * none), so not contract-checked.
+   */
+  async openErrorPage(errorId?: string): Promise<ErrorPageAnswer> {
+    const response = await this.request.get(`${this.baseUrl}${ERROR_PATH}`, {
+      maxRedirects: 0,
+      params: errorId === undefined ? {} : { errorId },
+    });
+    const main = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(await response.text())?.[1];
+    if (main === undefined) throw new Error(`GET ${ERROR_PATH} -> ${response.status()}, expected a page with Identity's <main> content`);
+    return { status: response.status(), content: textOf(main) };
+  }
+
+  /**
+   * Posts `request` to Identity's token endpoint as a form, the way an app asks for a token for
+   * itself. Returns Identity's answer whatever its status. Outside any OpenAPI document (Identity
+   * publishes none), so not contract-checked; OAuth answers JSON, read only for its error code and
+   * whether it holds an access token.
+   */
+  async requestToken(request: TokenRequest): Promise<TokenAnswer> {
+    const response = await this.request.post(`${this.baseUrl}${TOKEN_PATH}`, {
+      maxRedirects: 0,
+      form: {
+        grant_type: request.grantType,
+        client_id: request.clientId,
+        ...(request.clientSecret === undefined ? {} : { client_secret: request.clientSecret }),
+      },
+    });
+    const text = await response.text();
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new Error(`POST ${TOKEN_PATH} -> ${response.status()}, expected a JSON body, got: ${text.slice(0, 200)}`);
+    }
+    const fields = new Map<string, unknown>(typeof body === 'object' && body !== null ? Object.entries(body) : []);
+    const error = fields.get('error');
+    return {
+      status: response.status(),
+      ...(typeof error === 'string' ? { error } : {}),
+      tokenIssued: fields.has('access_token'),
+    };
   }
 
   /** Opens the login form, with `returnUrl` when given. Throws unless Identity serves the form. */
