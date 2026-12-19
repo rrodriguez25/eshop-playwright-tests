@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 import { CatalogApiService } from '../api/catalog-api-service';
+import { IdentityApiService } from '../api/identity-api-service';
 import { OrderingApiService } from '../api/ordering-api-service';
 import { IdentityClient, type Credentials } from '../auth/identity-client';
 import { SessionStore } from '../auth/session-store';
@@ -48,6 +49,11 @@ type ApiFixtures = {
     as(user: Credentials | StaticUserKey): OrderingApiService;
     anonymous(): OrderingApiService;
   };
+  /**
+   * Identity's own pages over HTTP, for tests of what Identity answers. Each test gets a request
+   * context of its own, with no cookies at the start, that keeps Identity's cookies between calls.
+   */
+  identityApi: IdentityApiService;
 };
 
 type ApiWorkerFixtures = {
@@ -204,6 +210,13 @@ export const test = base.extend<
     };
     const as = (who?: Credentials | StaticUserKey) => _orderingApi.withToken(() => tokenFor(who));
     await use(Object.assign(as(), { as, anonymous: () => _orderingApi.withToken(undefined) }));
+  },
+  // Per test, not per worker: the context holds the sign-in a test's login sets. The storage is
+  // set empty so a static user's saved Identity cookie never carries over.
+  identityApi: async ({ playwright }, use) => {
+    const request = await playwright.request.newContext({ ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
+    await use(new IdentityApiService(request, env.identityUrl));
+    await request.dispose();
   },
 
   // Databases

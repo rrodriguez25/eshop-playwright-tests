@@ -3,6 +3,7 @@ import { enterWrongPasswords } from '../../helpers/api/identity';
 import { staticCredentials, staticUser } from '../../helpers/setup/static-users';
 import { uniqueName } from '../../helpers/setup/unique';
 import { dropIdentitySignIn, dropWebAppSession, openLoginAddress, openLoginForm, signIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
+import { watchAssetLoads } from '../../helpers/ui/page-assets';
 import { LoginPage } from '../../pages/login-page';
 
 /** A page on another site, asked for as the return address. `.invalid` never resolves, so no real site is reached. */
@@ -72,6 +73,50 @@ test.describe('Per-worker login', { tag: '@suite' }, () => {
 });
 
 test.describe('Identity login form', { tag: '@identity' }, () => {
+  test('Login - Login form asks for a username and a password, with Remember me and a Login button', claims('IDN-UI-LOGIN-FORM', 'ui'), async ({ page, homePage }) => {
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await expect(loginPage.usernameInput).toBeVisible();
+    await expect(loginPage.passwordInput).toBeVisible();
+    await expect(loginPage.rememberMeCheckbox).toBeVisible();
+    await expect(loginPage.logInButton).toBeVisible();
+  });
+
+  // The page stays open after it loads, so no later navigation can abort a request it made.
+  test('Login - Login form loads every stylesheet and script it asks for', claims('IDN-UI-LOGIN-ASSETS-LOAD', 'ui'), async ({ page, homePage }) => {
+    const assets = watchAssetLoads(page);
+
+    await openLoginForm(page, homePage.URL_PATH);
+
+    const loads = await assets.read();
+    expect(loads, "Stylesheets and scripts the login form asked for on Identity's origin").not.toHaveLength(0);
+    // Bug: Identity's layout asks for bootstrap and jquery files under /lib that answer 404.
+    await knownBug('issue-2026-11-25-33827', async () => {
+      expect(loads.filter(load => typeof load.outcome !== 'number' || load.outcome >= 400), 'Stylesheets and scripts that failed to load').toEqual([]);
+    });
+  });
+
+  // The password is a real account's (every user shares it), so only the empty username stops the login.
+  test('Login - Empty username is refused with The Username field is required.', claims('IDN-VAL-REQUIRED-FIELDS', 'ui'), async ({ page, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await loginPage.logIn({ username: '', password: user.password });
+
+    await loginPage.verifyErrors([LoginPage.TEXTS.usernameRequired]);
+  });
+
+  // The username is a real account's, so only the empty password stops the login. An empty field
+  // never reaches the password check, so it doesn't count toward the account's lockout.
+  test('Login - Empty password is refused with The Password field is required.', claims('IDN-VAL-REQUIRED-FIELDS', 'ui'), async ({ page, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await loginPage.logIn({ username: user.username, password: '' });
+
+    await loginPage.verifyErrors([LoginPage.TEXTS.passwordRequired]);
+  });
+
   // An unknown username never counts toward a real account's lockout.
   test('Login - Unknown username is refused with Invalid username or password', claims('IDN-AUTH-UNKNOWN-USER', 'ui'), async ({ page, homePage }) => {
     const loginPage = await openLoginForm(page, homePage.URL_PATH);

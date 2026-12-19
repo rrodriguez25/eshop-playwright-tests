@@ -1,6 +1,10 @@
 import { claims, expect, test } from '../../fixtures/test';
 import { CREDENTIALS_REFUSED, enterWrongPasswords, webAppAccountName } from '../../helpers/api/identity';
 import { uniqueName } from '../../helpers/setup/unique';
+import { LoginPage } from '../../pages/login-page';
+
+/** A page on another site, asked for as the return address. `.invalid` never resolves, so no real site is reached. */
+const OTHER_SITE_PAGE = 'https://other-site.invalid/phish';
 
 /** Identity locks an account after this many wrong passwords in a row (ASP.NET Identity's default, eShop `src/Identity.API/Program.cs:14`). */
 const LOCKOUT_LIMIT = 5;
@@ -39,6 +43,64 @@ test.describe('Identity login', { tag: '@identity' }, () => {
     const session = await identity.logIn({ username: user.username.toUpperCase(), password: user.password });
 
     expect(await webAppAccountName(playwright.request, baseURL, session), 'Account name the web app shows for the session').toBe(user.username);
+  });
+});
+
+// Each login posted here carries a real account's username or password, so a login refused for
+// any other reason than the one under test would sign them in. None counts toward a lockout: an
+// empty field or a missing token stops the login before the password is checked.
+test.describe('Identity login form over HTTP', { tag: '@identity' }, () => {
+  test('Identity - GET /Account/Login serves a form asking for a username and a password, with Remember me and a Login button', claims('IDN-UI-LOGIN-FORM', 'api'), async ({ identityApi }) => {
+    const form = await identityApi.openLoginForm();
+
+    expect(form.fields, 'Fields of the login form, by label').toEqual(expect.arrayContaining([
+      { label: LoginPage.TEXTS.username, type: 'text' },
+      { label: LoginPage.TEXTS.password, type: 'password' },
+      { label: LoginPage.TEXTS.rememberMe, type: 'checkbox' },
+    ]));
+    expect(form.buttons, 'Buttons of the login form').toContain(LoginPage.TEXTS.logIn);
+  });
+
+  test('Identity - Login with an empty username is refused with The Username field is required. and signs no one in', claims('IDN-VAL-REQUIRED-FIELDS', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    const form = await identityApi.openLoginForm();
+
+    const outcome = await identityApi.submitLogin(form, { username: '', password: user.password });
+
+    expect(outcome, "Identity's answer").toEqual({ status: 200, errors: [LoginPage.TEXTS.usernameRequired] });
+    expect(await identityApi.isSignedIn(), 'Signed in to Identity after the login').toBe(false);
+  });
+
+  test('Identity - Login with an empty password is refused with The Password field is required. and signs no one in', claims('IDN-VAL-REQUIRED-FIELDS', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    const form = await identityApi.openLoginForm();
+
+    const outcome = await identityApi.submitLogin(form, { username: user.username, password: '' });
+
+    expect(outcome, "Identity's answer").toEqual({ status: 200, errors: [LoginPage.TEXTS.passwordRequired] });
+    expect(await identityApi.isSignedIn(), 'Signed in to Identity after the login').toBe(false);
+  });
+
+  test("Identity - Login posted without the login form's token is refused with 400 and signs no one in", claims('IDN-AUTHZ-LOGIN-NEEDS-FORM-TOKEN', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    const form = await identityApi.openLoginForm();
+
+    const outcome = await identityApi.submitLogin(form, { ...user, withoutAntiforgeryToken: true });
+
+    expect(outcome.status, "Identity's status for a login without the form's token").toBe(400);
+    expect(await identityApi.isSignedIn(), 'Signed in to Identity after the login').toBe(false);
+  });
+
+  // With no sign-in request behind it, Identity throws on a return address that isn't its own
+  // (eShop AccountController.cs:114-127). No status is documented, so any refusal passes.
+  test('Identity - Login carrying a return address on another site is refused and does not redirect there', claims('IDN-VAL-IDENTITY-RETURN-EXTERNAL', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    const form = await identityApi.openLoginForm(OTHER_SITE_PAGE);
+
+    const outcome = await identityApi.submitLogin(form, user);
+
+    expect(outcome.location, 'Where Identity redirects after the login').toBeUndefined();
+    expect(outcome.status, "Identity's status for the login").toBeGreaterThanOrEqual(400);
   });
 });
 
