@@ -282,13 +282,14 @@ test.describe('Order status over time', { tag: '@ordering' }, () => {
   // eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
   // then each stock-confirmed, stock-rejected and paid step takes 10 s on Ordering's one event
   // queue (`src/Ordering.API/Application/Commands/Set…OrderStatusCommandHandler.cs:22`), shared by
-  // every order in the pipeline. Three describes let orders run: this one (6 steps), and "orders
-  // eShop moves on" (9 steps) and "the last unit" (4 steps) in `tests/api/ordering.api.spec.ts`,
-  // which `pnpm test` runs at the same time. All run three times at once (`--repeat-each=3`): 57
-  // steps, so the last can wait 90 s + 57 × 10 s = 660 s. Other tests' orders stay out of the
-  // queue: they are cancelled while still submitted, when their user is cleaned up.
-  test.describe.configure({ timeout: 780_000 });
-  const STATUS_CHANGE_TIMEOUT = 690_000;
+  // every order in the pipeline. Five describes let orders run: this one and "Order status over
+  // time, critical" (6 steps together), "Buying, critical" (2 steps), and "orders eShop moves on"
+  // (9 steps) and "the last unit" (4 steps) in `tests/api/ordering.api.spec.ts`, which `pnpm test`
+  // runs at the same time. A full run starts them all at once: 21 steps, so the last can wait
+  // 90 s + 21 × 10 s = 300 s. Other tests' orders stay out of the queue: they are
+  // cancelled while still submitted, when their user is cleaned up.
+  test.describe.configure({ timeout: 420_000 });
+  const STATUS_CHANGE_TIMEOUT = 330_000;
 
   test('Ordering - Order for items in stock becomes Paid by itself', claims('ORD-FX-STATUS-TO-PAID', 'ui'), async ({ ordersPage, testData }) => {
     const placed = await testData.orders.place();
@@ -311,17 +312,6 @@ test.describe('Order status over time', { tag: '@ordering' }, () => {
     await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.awaitingValidation, { timeout: STATUS_CHANGE_TIMEOUT });
   });
 
-  test('Ordering - Order for more units than in stock is cancelled', claims('ORD-FX-STOCK-REJECTED', 'ui'), async ({ ordersPage, testData }) => {
-    const item = await testData.catalogItems.create({ availableStock: 1 });
-    const placed = await testData.orders.place({ lines: [{ item, quantity: 2 }] });
-
-    // Reloaded each time, so the test doesn't depend on the page refreshing itself.
-    await expect(async () => {
-      await ordersPage.goto();
-      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.cancelled, { timeout: 1_000 });
-    }).toPass({ timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] });
-  });
-
   test('Ordering - Open orders page shows Cancelled without a reload when stock is short', claims('ORD-FX-STOCK-REJECTED-REFRESH', 'ui'), async ({ ordersPage, orderingApi, testData }) => {
     const item = await testData.catalogItems.create({ availableStock: 1 });
     const placed = await testData.orders.place({ lines: [{ item, quantity: 2 }] });
@@ -338,6 +328,24 @@ test.describe('Order status over time', { tag: '@ordering' }, () => {
       // The web app pushes a status change to an open page as it happens; 10 s leaves room for it.
       await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.cancelled, { timeout: 10_000 });
     });
+  });
+});
+
+test.describe('Order status over time, critical', { tag: ['@ordering', '@catalog', '@critical'] }, () => {
+  test.use({ user: 'new' });
+  // Same pipeline and budget as "Order status over time" above.
+  test.describe.configure({ timeout: 420_000 });
+  const STATUS_CHANGE_TIMEOUT = 330_000;
+
+  test('Ordering - Order for more units than in stock is cancelled', claims('ORD-FX-STOCK-REJECTED', 'ui'), async ({ ordersPage, testData }) => {
+    const item = await testData.catalogItems.create({ availableStock: 1 });
+    const placed = await testData.orders.place({ lines: [{ item, quantity: 2 }] });
+
+    // Reloaded each time, so the test doesn't depend on the page refreshing itself.
+    await expect(async () => {
+      await ordersPage.goto();
+      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.cancelled, { timeout: 1_000 });
+    }).toPass({ timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] });
   });
 });
 
@@ -358,4 +366,39 @@ test.describe('Checkout form, prefilled', { tag: '@ordering' }, () => {
       await expect(checkoutPage.input(field)).toHaveValue(shopper[PROFILE_FIELD[field]]);
     });
   }
+});
+
+test.describe('Buying, critical', { tag: ['@ordering', '@basket', '@catalog', '@critical'] }, () => {
+  // A user of its own, so the order placed is the user's only one.
+  test.use({ user: 'new' });
+  // Same pipeline and budget as "Order status over time" above; this test's one order takes 2 steps.
+  test.describe.configure({ timeout: 420_000 });
+  const STATUS_CHANGE_TIMEOUT = 330_000;
+
+  test('Ordering - A customer buys two products: the order is Paid and the stock drops', claims('ORD-FX-BUY-PICKED-PAID', 'ui'), async ({ itemPage, cartPage, checkoutPage, catalogApi, orderingApi, testData }) => {
+    const first = await testData.catalogItems.create({ availableStock: 10 });
+    const second = await testData.catalogItems.create({ availableStock: 10 });
+
+    await addItemToBag(itemPage, first, 1);
+    await addItemToBag(itemPage, second, 2);
+    await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
+    await cartPage.checkOutLink.click();
+    await checkoutPage.verifyPageIsOpen();
+    const ordersPage = await checkoutPage.placeOrder();
+    const orderNumber = await onlyOrderNumber(orderingApi);
+
+    const lines = (await orderingApi.getOrder(orderNumber)).orderItems ?? [];
+    expect(lines.map((line) => [line.productName, Number(line.units)]).sort(), 'one order with the two products bought')
+      .toEqual([[first.name, 1], [second.name, 2]].sort());
+    // Reloaded each time, so the test doesn't depend on the page refreshing itself.
+    await expect(async () => {
+      await ordersPage.goto();
+      await expect(ordersPage.orderStatus(orderNumber)).toHaveText(STATUS.paid, { timeout: 1_000 });
+    }).toPass({ timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] });
+    // Catalog lowers the stock when it handles the paid event, shortly after the status changes.
+    await expect.poll(async () => [(await catalogApi.getItem(first.id)).availableStock, (await catalogApi.getItem(second.id)).availableStock], {
+      message: '10 in stock each, 1 and 2 bought', timeout: 30_000,
+    }).toEqual([9, 8]);
+  });
 });

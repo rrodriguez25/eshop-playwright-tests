@@ -37,6 +37,7 @@ function input(overrides: Partial<SummaryPageInput> = {}): SummaryPageInput {
     trend: [],
     trendNote: null,
     coverage: null,
+    critical: null,
     links: {
       allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/', regressions: 'https://site/regressions/',
       evidenceBase: 'evidence/', siteUrl: 'https://site/runs/1/',
@@ -513,4 +514,18 @@ test('Coverage page - No history shows placeholders, not a broken card', () => {
 
 test('Metadata - Versions read unknown when the packages are not where expected', () => {
   assert.deepEqual(toolVersions(makeTempDir()), { playwright: 'unknown', chromium: 'unknown' });
+});
+
+test('Summary page - Critical line counts tests and names each failure and known bug', () => {
+  const html = renderSummaryPage(input({
+    critical: { total: 3, passed: 1, failed: ['Ordering - Buy <b>now</b>'], knownBugs: [{ title: 'Ordering - Last unit', bug: 'issue-2026-12-18-24858' }] },
+  }));
+
+  assert.ok(html.includes('Critical flows: 1 of 3 critical tests passed'));
+  assert.ok(html.includes('Ordering - Buy &lt;b&gt;now&lt;/b&gt;'));
+  assert.ok(html.includes('Ordering - Last unit (<code>issue-2026-12-18-24858</code>)'));
+});
+
+test('Summary page - No critical line when the run has no critical test', () => {
+  assert.ok(!renderSummaryPage(input()).includes('Critical flows'));
 });

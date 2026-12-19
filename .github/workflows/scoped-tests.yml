@@ -58,6 +58,11 @@ on:
         description: '@api-contract'
         type: boolean
         default: false
+      # An end-to-end flow the business can't do without: a customer path or a business risk.
+      critical:
+        description: '@critical'
+        type: boolean
+        default: false
       other:
         description: Optional. Another tag or a title pattern for --grep, such as a catalog row id
         type: string

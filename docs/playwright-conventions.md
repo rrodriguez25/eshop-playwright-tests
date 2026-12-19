@@ -367,8 +367,10 @@ export class CheckoutPage extends BasePage {
   test sits inside its feature's describe. Every test has an **area tag**: its module
   (`@<module id>` from `test-tooling/modules.json`) or `@suite` (tests of the suite's own machinery
   and environment, not of eShop). It may add any **cross tags** from `test-tooling/tags/tags.json`:
-  `@smoke` (the fast checks that prove the system is up) and `@api-contract` (API responses against
-  eShop's OpenAPI documents). A test that claims rows has their module as its first area tag.
+  `@smoke` (the fast checks that prove the system is up), `@api-contract` (API responses against
+  eShop's OpenAPI documents) and `@critical` (an end-to-end flow the business can't do without: a
+  customer path or a business risk; a short list chosen by business impact, which blocks nothing
+  more than any other test). A test that claims rows has their module as its first area tag.
   Example: `test.describe('Catalog API contract', { tag: ['@catalog', '@api-contract'] }, …)`.
   A new tag is registered in `tags.json` and gets its Scoped tests checkbox, or `pnpm check:tags`
   fails. Why: `--grep` and the coming report group by these tags, so a test with none, or a typo,
@@ -434,7 +436,7 @@ export class CheckoutPage extends BasePage {
 | Helper | `helpers/<layer>/<area>.ts` | `helpers/db/catalog.ts` |
 | Fixture | Registered in `fixtures/test.ts`, built with a factory from `fixtures/factory.ts` when one fits, named by its kind (below) | `homePage: pageFixture(HomePage)` |
 | Doc | `docs/<topic>.md` | `docs/playwright-conventions.md` |
-| Tag registry | `test-tooling/tags/tags.json` for `@suite` and the cross tags; module tags come from `test-tooling/modules.json` | `@suite`, `@smoke`, `@api-contract` |
+| Tag registry | `test-tooling/tags/tags.json` for `@suite` and the cross tags; module tags come from `test-tooling/modules.json` | `@suite`, `@smoke`, `@api-contract`, `@critical` |
 | Scenario catalog | `test-tooling/scenarios/<module>.scenarios.json`, `<module>` an id in `test-tooling/modules.json` | `test-tooling/scenarios/catalog.scenarios.json` |
 | Scenario row id | `<PREFIX>-<GROUP>-<SLUG>`, permanent | `CAT-READ-FILTER-NAME-PREFIX` |
 | Tooling code | `test-tooling/<area>/<name>.ts` by feature (`scenarios/`, `inventory/`); shared files at `test-tooling/` root | `test-tooling/scenarios/scan.ts` |
