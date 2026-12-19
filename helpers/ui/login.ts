@@ -36,7 +36,8 @@ export async function openLoginAddress(page: Page, returnUrl: string): Promise<v
  * Identity is on another origin than the web app, which page objects can't know, so it is read
  * from where the web app's login address sends a visitor: the sign-in request to Identity
  * (`LogIn.razor` challenges with OpenID Connect). That request goes through the browser's own
- * context with redirects off, so nothing is followed and no sign-in completes. Needs the browser
+ * context with redirects off, so nothing is followed and no sign-in completes. It only finds where
+ * to navigate: it calls no eShop API, only reads the redirect's Location. Needs the browser
  * not logged in to the web app, which would send it straight back instead.
  */
 export async function openIdentityPage(page: Page, identityPage: BasePage): Promise<void> {

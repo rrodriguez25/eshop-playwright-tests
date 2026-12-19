@@ -27,6 +27,8 @@ test.describe('Logging out', { tag: '@identity' }, () => {
 
   // The web app's own session is dropped first, so the browser is signed in to Identity alone:
   // the login form showing afterwards can only mean the logout address ended Identity's sign-in.
+  // The browser starts signed in to Identity because user: 'new' adds every cookie of the session
+  // IdentityClient.logIn made, Identity's sign-in included (the `context` fixture in fixtures/test.ts).
   test("Logout - Opening Identity's logout address signs the user out of Identity without asking to confirm", claims('IDN-AUTH-IDENTITY-LOGOUT-NO-PROMPT', 'ui'), async ({ page, context, loggedOutPage }) => {
     await dropWebAppSession(context);
 
