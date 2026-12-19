@@ -44,8 +44,9 @@ read it before changing anything.
   on: every static user logs in and every eShop database answers. UI and API tests therefore need
   `USER_PASSWORD` and the database settings in `.env`; a spec logs in with
   `test.use({ user: 'alice' })`.
-- Every test's `test.describe` carries exactly one area tag (its module, or `@suite`) plus any
-  cross tags (`@smoke`, `@api-contract`): conventions §9.
+- Every test's `test.describe` carries an area tag (its module, or `@suite`) plus any cross tags
+  (`@smoke`, `@api-contract`, `@critical`); a test that crosses modules adds each module it touches after its
+  owner's: conventions §9.
 - Specs import `test` and `expect` from `fixtures/test`, never from `@playwright/test`.
 - `test-tooling/`: the scenario catalog. `modules.json` (the module list), `scenarios/` (one
   `<module>.scenarios.json` of behaviour rows per module), `inventory/` (screens and endpoints

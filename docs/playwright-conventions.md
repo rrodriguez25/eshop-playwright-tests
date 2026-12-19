@@ -364,15 +364,24 @@ export class CheckoutPage extends BasePage {
   needs comes from fixtures, not hooks.
 - Comments only for logic that isn't obvious from the names.
 - Tags go only on the `test.describe`: never on a test, in `claims()` or in the title, and every
-  test sits inside its feature's describe. Every test has exactly one **area tag**: its module
+  test sits inside its feature's describe. Every test has an **area tag**: its module
   (`@<module id>` from `test-tooling/modules.json`) or `@suite` (tests of the suite's own machinery
   and environment, not of eShop). It may add any **cross tags** from `test-tooling/tags/tags.json`:
-  `@smoke` (the fast checks that prove the system is up) and `@api-contract` (API responses against
-  eShop's OpenAPI documents). A test that claims rows has their module as its area tag. Example:
-  `test.describe('Catalog API contract', { tag: ['@catalog', '@api-contract'] }, …)`. A new tag is
-  registered in `tags.json` and gets its Scoped tests checkbox, or `pnpm check:tags` fails. Why:
-  `--grep` and the coming report group by these tags, so a test with none, or a typo, silently
-  drops out of every scoped run.
+  `@smoke` (the fast checks that prove the system is up), `@api-contract` (API responses against
+  eShop's OpenAPI documents) and `@critical` (an end-to-end flow the business can't do without: a
+  customer path or a business risk; a short list chosen by business impact, which blocks nothing
+  more than any other test). A test that claims rows has their module as its first area tag.
+  Example: `test.describe('Catalog API contract', { tag: ['@catalog', '@api-contract'] }, …)`.
+  A new tag is registered in `tags.json` and gets its Scoped tests checkbox, or `pnpm check:tags`
+  fails. Why: `--grep` and the coming report group by these tags, so a test with none, or a typo,
+  silently drops out of every scoped run.
+- A test whose scenario sets up or observes other modules (a row that crosses services,
+  [`scenario-catalog.md`](scenario-catalog.md)) carries its claimed rows' module tag **first**, then
+  the tag of each other module it touches: `{ tag: ['@ordering', '@catalog'] }`. Tests with
+  different module sets get separate describes. A test that claims no rows has exactly one area tag, and
+  `@suite` never combines with a module tag. Reports file the test under its claimed row's module,
+  so it counts once; a Scoped tests run ticking any of its modules runs it. Why: a scoped run of
+  Catalog should run the tests that would break if Catalog broke, wherever their row lives.
 - A test in `tests/ui` or `tests/api` names the scenario-catalog rows it checks with `claims()` in
   its details argument: `test('Catalog - Item list filters by name prefix', claims('CAT-READ-FILTER-NAME-PREFIX', 'api'), ...)`.
   It is the one per-test tag. Claim only what the assertions check. A test written from
@@ -427,7 +436,7 @@ export class CheckoutPage extends BasePage {
 | Helper | `helpers/<layer>/<area>.ts` | `helpers/db/catalog.ts` |
 | Fixture | Registered in `fixtures/test.ts`, built with a factory from `fixtures/factory.ts` when one fits, named by its kind (below) | `homePage: pageFixture(HomePage)` |
 | Doc | `docs/<topic>.md` | `docs/playwright-conventions.md` |
-| Tag registry | `test-tooling/tags/tags.json` for `@suite` and the cross tags; module tags come from `test-tooling/modules.json` | `@suite`, `@smoke`, `@api-contract` |
+| Tag registry | `test-tooling/tags/tags.json` for `@suite` and the cross tags; module tags come from `test-tooling/modules.json` | `@suite`, `@smoke`, `@api-contract`, `@critical` |
 | Scenario catalog | `test-tooling/scenarios/<module>.scenarios.json`, `<module>` an id in `test-tooling/modules.json` | `test-tooling/scenarios/catalog.scenarios.json` |
 | Scenario row id | `<PREFIX>-<GROUP>-<SLUG>`, permanent | `CAT-READ-FILTER-NAME-PREFIX` |
 | Tooling code | `test-tooling/<area>/<name>.ts` by feature (`scenarios/`, `inventory/`); shared files at `test-tooling/` root | `test-tooling/scenarios/scan.ts` |

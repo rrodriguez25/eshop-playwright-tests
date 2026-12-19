@@ -239,8 +239,8 @@ Scenario catalog rows per module, and how many have tests.
 - [x] One shared setup workflow (Setup eShop tests) behind both, so eShop's start, the shards
   and the report are written once
 - [x] Daily scheduled Regression run on `main`
-- [x] Area tags (one per test: its module, or `@suite`) and cross tags (`@smoke`,
-  `@api-contract`), checked by `check:tags`, with a Scoped tests checkbox per tag
+- [x] Area tags (its module, or `@suite`; the owner first, then each module a test crosses into)
+  and cross tags (`@smoke`, `@api-contract`, `@critical` for the critical flows), checked by `check:tags`, with a Scoped tests checkbox per tag
 - [x] Preflight gates the browser and API tests: static users log in, eShop's databases answer
 - [ ] A layer choice (ui / api / db) in Scoped tests, or an `@api` tag
 - [x] Allure report: run history, trends and flaky tests (also the test history Loop B needs), with

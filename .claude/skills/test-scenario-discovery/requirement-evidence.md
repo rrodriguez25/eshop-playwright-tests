@@ -1,6 +1,7 @@
 # Requirement evidence in eShop
 
-There's no ticket tracker connected, so requirements come from eShop itself. Use the strongest
+No ticket tracker is connected, so requirements come from eShop itself, plus any user story or
+tester's scenario the person gives as input (`docs/scenario-catalog.md`, "A row"). Use the strongest
 source a behaviour has, cite it in `sourceNote`, and pick `source` to match. Paths are relative to
 `C:\GitHub\eShop`.
 
@@ -16,7 +17,11 @@ source a behaviour has, cite it in `sourceNote`, and pick `source` to match. Pat
 | Known bugs | `data/bugs.json` (this repo), `status: "fixed"` | Regression rows | `bug` |
 | Upstream history | `dotnet/eShop` issues and fix commits on GitHub | Regression rows and intent; only with the user's OK, since it fetches from GitHub | `bug` |
 
-Not available: a ticket tracker, and the clone's own history (it is one squashed commit).
+Not available: fetching from a ticket tracker (stories come only as input), and the clone's own
+history (it is one squashed commit).
+
+A user story's acceptance criterion given as input outranks every source in the table: it is what the
+developers built from, so a disagreement with it makes the code the suspect, not the story.
 
 When sources disagree, the one that states **intent** sets the row, and the disagreement goes in
 `sourceNote` ("OpenAPI documents 400; the handler returns 500").

@@ -208,5 +208,15 @@
     "expected": "After logging in with returnUrl=//other-site.invalid/phish, the user lands on the web app's home page, as an absolute return address does (LogIn.razor:14-15)",
     "actual": "The web app's /user/login answers 302 to https://other-site.invalid/phish: '//host/page' parses as a relative Uri, so the IsAbsoluteUri check lets it through and the browser leaves eShop",
     "source": "src/WebApp/Components/Pages/User/LogIn.razor:13-15"
+  },
+  "issue-2026-12-18-24858": {
+    "title": "Two orders for the last unit are both paid",
+    "priority": "high",
+    "status": "open",
+    "module": "ordering",
+    "found": "writing",
+    "expected": "One order is paid, the other cancelled for lack of stock",
+    "actual": "Both orders are paid; Catalog fails to remove the second unit",
+    "source": "src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToAwaitingValidationIntegrationEventHandler.cs:20"
   }
 }

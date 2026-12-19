@@ -235,6 +235,17 @@
       "lastUpdated": "2026-11-27"
     },
     {
+      "id": "BSK-WRITE-GUEST-LOGIN-TO-BUY",
+      "behaviour": "A logged-out visitor who chooses 'Log in to purchase' on an item, and logs in, comes back to that item and can add it to the bag.",
+      "screens": ["webapp:/item/:itemId", "webapp:/cart"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "Proposed by tester: critical flow, a visitor can become a buyer; src/WebApp/Components/Pages/Item/ItemPage.razor:149 sends the visitor to login with the item as the return address, src/WebApp/Components/Pages/User/LogIn.razor:13-15 goes back to it.",
+      "status": "active",
+      "lastUpdated": "2026-12-18"
+    },
+    {
       "id": "BSK-AUTHZ-ADD-LOGGED-OUT",
       "behaviour": "A logged-out user's item page offers 'Log in to purchase' instead of 'Add to shopping bag', and it leads to the login page.",
       "screens": ["webapp:/item/:itemId"],

@@ -9,6 +9,8 @@ import path from 'node:path';
 import { isRecord } from '../json';
 import { EVIDENCE_DIR } from '../paths';
 import { labelAllureResults, type LabelContext } from './allure-results';
+import { testArea } from './area';
+import { summarizeCritical } from './critical';
 import { renderBadge } from './badge';
 import { percent, type CoverageReport } from './coverage';
 import { renderCoveragePage } from './coverage-page';
@@ -119,7 +121,7 @@ function keptDays(value: string | undefined): number {
 }
 
 function areaOf(test: TestRecord, labels: LabelContext): string {
-  return test.tags.find((tag) => labels.areas.has(tag))?.slice(1) ?? 'suite';
+  return testArea(test.tags, test.claims, labels.areas, labels.moduleByPrefix) ?? 'suite';
 }
 
 export function buildSite(input: SiteInput): SiteOutcome {
@@ -216,7 +218,7 @@ export function buildSite(input: SiteInput): SiteOutcome {
   const onMain = input.isMain && input.isScoped !== true;
   write(`${input.runFolder}/summary/index.html`, renderSummaryPage({
     metadata, verdict, counts, durationMs: runResults.durationMs, workers: runResults.workers ?? null, tests: summaryTests,
-    trend, trendNote: plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile),
+    trend, trendNote: plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile), critical: summarizeCritical(tests),
     links: {
       allure: '../allure/', playwright: '../playwright/', coverage: onMain ? `${input.siteUrl}/coverage/` : null, regressions: onMain ? `${input.siteUrl}/regressions/` : null,
       evidenceBase: 'evidence/', siteUrl: `${runUrl}/summary/`,

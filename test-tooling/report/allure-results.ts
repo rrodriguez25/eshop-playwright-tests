@@ -1,7 +1,7 @@
 /**
  * Adds what the Allure report groups and links by to each allure-results file, before
- * `allure generate`: a `module` label from the test's area tag, a `knownBug` label for a present
- * known bug, and links from claimed rows to their catalog and from the bug to data/bugs.json.
+ * `allure generate`: a `module` label from the row the test claims (else its area tag), a
+ * `knownBug` label for a present known bug, and links from claimed rows to their catalog and from the bug to data/bugs.json.
  * Everything comes from data already in the results, so test code needs no Allure import:
  * `knownBug()`'s runtime annotation never reaches Allure, but its step does
  * (`Known bug <id>: <title>`), failed when the bug showed and the test passed as expected.
@@ -9,6 +9,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isRecord } from '../json';
+import { testArea } from './area';
 
 export const KNOWN_BUG_STEP = /^Known bug (issue-\d{4}-\d{2}-\d{2}-\d{5}):/;
 const ROW_ID = /^([A-Z]{2,4})-[A-Z0-9-]+$/;
@@ -23,6 +24,8 @@ export interface LabelContext {
   tags: ReadonlySet<string>;
   /** Row prefix (`CAT`) → repo path of its catalog JSON. */
   catalogFiles: ReadonlyMap<string, string>;
+  /** Row prefix (`CAT`) → module id (`catalog`): a test's module is its claimed row's. */
+  moduleByPrefix: ReadonlyMap<string, string>;
   /** `https://github.com/<owner>/<repo>/blob/<sha>/`. */
   blobBase: string;
 }
@@ -59,8 +62,8 @@ export function labelAllureResult(result: unknown, context: LabelContext): unkno
     if (!links.some((l) => l.name === link.name && l.url === link.url)) links.push(link);
   };
 
-  const area = tags.find((tag) => context.areas.has(`@${tag}`));
-  if (area !== undefined && !labels.some((l) => l.name === 'module')) addLabel({ name: 'module', value: area });
+  const area = testArea(tags.map((tag) => `@${tag}`), tags.filter((tag) => ROW_ID.test(tag)), context.areas, context.moduleByPrefix);
+  if (area !== null && !labels.some((l) => l.name === 'module')) addLabel({ name: 'module', value: area });
   for (const tag of tags) {
     const prefix = ROW_ID.exec(tag)?.[1];
     const file = prefix === undefined ? undefined : context.catalogFiles.get(prefix);

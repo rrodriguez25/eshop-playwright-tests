@@ -46,11 +46,21 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    `wwwroot/js`, and integration events. Rules live in services more often than in pages.
    Where each kind of file lives: [requirement-evidence.md](requirement-evidence.md), "Finding a
    service's parts". Before writing an effect that crosses into another module (checkout empties
-   the bag), read that module's catalog: if a row there already states it, don't repeat it.
+   the bag), read that module's catalog: if a row there already states it, don't repeat it. A
+   scenario that spans modules goes in the module that owns its outcome (`docs/scenario-catalog.md`,
+   "Which module owns a scenario that crosses services").
 
 3. **Collect requirement evidence for each behaviour,** best source first:
    [requirement-evidence.md](requirement-evidence.md). A row says what that evidence requires,
    not only what the code happens to do.
+   - **Stories and tester proposals given as input** are evidence too. A story's criterion is the
+     requirement itself: read eShop only to understand an unclear criterion and to find its
+     screens and endpoints, and when the code disagrees, write the row as the criterion says and
+     mark it a suspected bug (step 5). A tester's scenario is checked against eShop like the rest.
+     Match each outcome a criterion states to the row that states it, new or existing:
+     one criterion often maps to several rows. Add a row only for an outcome no row states, and add
+     the ticket to a matched row's `sourceNote` only when you change that row anyway. `sourceNote`
+     wording: `docs/scenario-catalog.md`, "A row".
 
 4. **Write candidates by kind.** For each behaviour, ask in turn:
    - **happy:** the normal path a user or caller takes. For a create or an update, the row
@@ -70,8 +80,9 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    requirement, write the row as the **correct** behaviour, and start its `sourceNote` with
    "Suspected eShop bug." followed by the evidence and what was seen. Never run `pnpm bugs:add`
    or edit `data/bugs.json`; the test writer logs it once a test fails.
-   - The requirement must rest on behaviour eShop enforces somewhere: the same check on a
-     sibling call, a validator, a policy, a role. A code comment, a name or a status the API
+   - A story's criterion is a requirement on its own. Any other requirement must rest on
+     behaviour eShop enforces somewhere: the same check on a sibling call, a validator, a policy,
+     a role. A code comment, a name or a status the API
      document lists on every endpoint states intent, not a requirement; when that is all there is,
      leave the row out and list it in the report as a question. Why: a row with no requirement
      behind it turns working code into a logged bug.

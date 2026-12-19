@@ -7,6 +7,7 @@ import type { CoverageReport } from './coverage';
 import type { SummaryHistoryEntry } from './history';
 import { escapeHtml, formatDuration, renderLayout } from './html';
 import type { RunMetadata } from './metadata';
+import type { CriticalSummary } from './critical';
 import type { TestRecord } from './types';
 import { CATEGORY_LABELS, formatRate, healthRate, type Category, type RunCounts, type Verdict } from './verdict';
 
@@ -29,6 +30,8 @@ export interface SummaryPageInput {
   trend: SummaryHistoryEntry[];
   trendNote: string | null;
   coverage: CoverageReport | null;
+  /** How the @critical tests did; null when the run had none. */
+  critical: CriticalSummary | null;
   /** `coverage` and `regressions` are main's pages: null on a run off main (a branch Regression, Scoped tests), which gets no tab for them. */
   links: { allure: string; playwright: string; coverage: string | null; regressions: string | null; evidenceBase: string; siteUrl: string };
 }
@@ -73,6 +76,17 @@ function header(input: SummaryPageInput): string {
   return `<section class="card header"><div><h1>${e(m.title)}</h1><p class="muted small">${run}</p>
 <div class="meta">${meta.map(([k, v]) => `<span>${k}: <b>${v}</b></span>`).join('')}</div></div>
 <div class="banner ${verdict.kind.toLowerCase()}"><div class="verdict">${e(headline)}</div><div>${e(meaning)}</div>${reasons}${review}</div></section>`;
+}
+
+/** One card under the banner: how the critical flows did, naming each failure and known bug. */
+function criticalFlows(input: SummaryPageInput): string {
+  const c = input.critical;
+  if (c === null) return '';
+  const failed = c.failed.length === 0 ? ''
+    : `<div class="small">Failed: ${c.failed.map((t) => e(t)).join('; ')}</div>`;
+  const bugs = c.knownBugs.length === 0 ? ''
+    : `<div class="small">Known bugs: ${c.knownBugs.map((k) => `${e(k.title)} (<code>${e(k.bug)}</code>)`).join('; ')}</div>`;
+  return `<section class="card"><h2>Critical flows: ${c.passed} of ${c.total} critical tests passed</h2>${failed}${bugs}</section>`;
 }
 
 function kpis(input: SummaryPageInput): string {
@@ -246,7 +260,7 @@ export function renderSummaryPage(input: SummaryPageInput): string {
       { label: 'Full Allure report ↗', href: input.links.allure, external: true },
       { label: 'Playwright report ↗', href: input.links.playwright, external: true },
     ],
-    body: [header(input), kpis(input), cards(input), analysis(input), testsTable(input)].join('\n'),
+    body: [header(input), criticalFlows(input), kpis(input), cards(input), analysis(input), testsTable(input)].join('\n'),
     script: FILTER_SCRIPT,
   });
 }

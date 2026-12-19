@@ -85,9 +85,10 @@ the base has since changed, say so in the finding; it is still a finding.
    off (events, background steps), and is what teardown deletes safe for what eShop still does
    with it afterwards?
 
-8. **Run it.** `pnpm typecheck`, `pnpm check:scenarios`, `pnpm check:tags` (each describe's area
-   tag fits the rows its tests claim, conventions §9), and each spec the change added or
-   changed with `--repeat-each=2` headless. That is all: never `pnpm test`
+8. **Run it.** `pnpm typecheck`, `pnpm check:scenarios`, `pnpm check:tags` (each describe's
+   first area tag is the module of the rows its tests claim, and a test that crosses modules
+   tags each one it touches, conventions §9), and each spec the change added or changed with
+   `--repeat-each=2` headless. That is all: never `pnpm test`
    or a whole project, even when a shared fixture, helper or page object changed. CI's Scoped tests
    workflow runs on the pull request, with every spec the change affects (the whole suite when
    shared code changed), and passes before it merges.
