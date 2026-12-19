@@ -429,7 +429,7 @@ test.describe('Ordering API, orders eShop moves on', { tag: '@ordering' }, () =>
   });
 });
 
-test.describe('Ordering API, the last unit', { tag: ['@ordering', '@catalog'] }, () => {
+test.describe('Ordering API, the last unit', { tag: ['@ordering', '@catalog', '@critical'] }, () => {
   // Same pipeline and budget as "orders eShop moves on" above. This test's two orders take up to 4
   // steps: both confirmed and paid when eShop oversells, else one paid (2) and one rejected (1).
   test.describe.configure({ timeout: 780_000 });

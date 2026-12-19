@@ -311,17 +311,6 @@ test.describe('Order status over time', { tag: '@ordering' }, () => {
     await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.awaitingValidation, { timeout: STATUS_CHANGE_TIMEOUT });
   });
 
-  test('Ordering - Order for more units than in stock is cancelled', claims('ORD-FX-STOCK-REJECTED', 'ui'), async ({ ordersPage, testData }) => {
-    const item = await testData.catalogItems.create({ availableStock: 1 });
-    const placed = await testData.orders.place({ lines: [{ item, quantity: 2 }] });
-
-    // Reloaded each time, so the test doesn't depend on the page refreshing itself.
-    await expect(async () => {
-      await ordersPage.goto();
-      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.cancelled, { timeout: 1_000 });
-    }).toPass({ timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] });
-  });
-
   test('Ordering - Open orders page shows Cancelled without a reload when stock is short', claims('ORD-FX-STOCK-REJECTED-REFRESH', 'ui'), async ({ ordersPage, orderingApi, testData }) => {
     const item = await testData.catalogItems.create({ availableStock: 1 });
     const placed = await testData.orders.place({ lines: [{ item, quantity: 2 }] });
@@ -338,6 +327,24 @@ test.describe('Order status over time', { tag: '@ordering' }, () => {
       // The web app pushes a status change to an open page as it happens; 10 s leaves room for it.
       await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.cancelled, { timeout: 10_000 });
     });
+  });
+});
+
+test.describe('Order status over time, critical', { tag: ['@ordering', '@catalog', '@critical'] }, () => {
+  test.use({ user: 'new' });
+  // Same pipeline and budget as "Order status over time" above.
+  test.describe.configure({ timeout: 780_000 });
+  const STATUS_CHANGE_TIMEOUT = 690_000;
+
+  test('Ordering - Order for more units than in stock is cancelled', claims('ORD-FX-STOCK-REJECTED', 'ui'), async ({ ordersPage, testData }) => {
+    const item = await testData.catalogItems.create({ availableStock: 1 });
+    const placed = await testData.orders.place({ lines: [{ item, quantity: 2 }] });
+
+    // Reloaded each time, so the test doesn't depend on the page refreshing itself.
+    await expect(async () => {
+      await ordersPage.goto();
+      await expect(ordersPage.orderStatus(placed.orderNumber)).toHaveText(STATUS.cancelled, { timeout: 1_000 });
+    }).toPass({ timeout: STATUS_CHANGE_TIMEOUT, intervals: [5_000] });
   });
 });
 
