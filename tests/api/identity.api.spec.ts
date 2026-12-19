@@ -128,8 +128,9 @@ test.describe('Identity login form over HTTP', { tag: '@identity' }, () => {
 
 // A user of its own: 'Remember me' changes how long their sign-in lasts.
 test.describe('Identity Remember me over HTTP', { tag: '@identity' }, () => {
-  // The cookie's expiry is the one ASP.NET Identity also seals inside it, so it is the sign-in's
-  // lifetime; waiting the 14 days out to see the sign-in end isn't possible.
+  // ASP.NET Core's cookie handler writes a persistent cookie's Expires from the sign-in ticket's
+  // ExpiresUtc, so the cookie's expiry is the sign-in's lifetime; only that Expires is checked, as
+  // waiting the 14 days out to see the sign-in end isn't possible.
   test('Identity - Login with Remember me ticked keeps the user signed in to Identity for 14 days', claims('IDN-AUTH-REMEMBER-ME-LIFETIME', 'api'), async ({ identityApi, testData }) => {
     const user = await testData.users.create();
     const form = await identityApi.openLoginForm();

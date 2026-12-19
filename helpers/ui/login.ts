@@ -18,16 +18,16 @@ const WEB_APP_LOGIN_PATH = '/user/login';
 const WEB_APP_SESSION_COOKIE = /^\.AspNetCore\.Cookies(C\d+)?$/;
 
 /**
- * Identity's sign-in: ASP.NET Identity's cookie and IdentityServer's session id.
- * eShop: `src/Identity.API/Program.cs:14-18`.
- */
-const IDENTITY_SIGN_IN_COOKIE = /^(\.AspNetCore\.Identity\.Application|idsrv\.session)$/;
-
-/**
  * ASP.NET Identity's cookie, the part of Identity's sign-in that 'Remember me' makes persistent
  * (`PasswordSignInAsync`'s `isPersistent`, `src/Identity.API/Quickstart/Account/AccountController.cs:95`).
  */
 const IDENTITY_APPLICATION_COOKIE = '.AspNetCore.Identity.Application';
+
+/**
+ * Identity's sign-in: ASP.NET Identity's cookie and IdentityServer's session id.
+ * eShop: `src/Identity.API/Program.cs:14-18`.
+ */
+const IDENTITY_SIGN_IN_COOKIE = new RegExp(`^(${IDENTITY_APPLICATION_COOKIE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|idsrv\\.session)$`);
 
 /** Opens the web app's login address with the page it names to return to. */
 export async function openLoginAddress(page: Page, returnUrl: string): Promise<void> {

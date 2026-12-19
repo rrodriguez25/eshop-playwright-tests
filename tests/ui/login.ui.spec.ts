@@ -269,8 +269,9 @@ test.describe('Remember me', { tag: '@identity' }, () => {
     await loginPage.verifyPageIsOpen();
   });
 
-  // The cookie's expiry is the one ASP.NET Identity also seals inside it, so it is the sign-in's
-  // lifetime; waiting the 14 days out to see the sign-in end isn't possible.
+  // ASP.NET Core's cookie handler writes a persistent cookie's Expires from the sign-in ticket's
+  // ExpiresUtc, so the cookie's expiry is the sign-in's lifetime; only that Expires is checked, as
+  // waiting the 14 days out to see the sign-in end isn't possible.
   test('Login - Remember me keeps the user signed in to Identity for 14 days', claims('IDN-AUTH-REMEMBER-ME-LIFETIME', 'ui'), async ({ page, context, homePage, testData }) => {
     const user = await testData.users.create();
     const loginPage = await openLoginForm(page, homePage.URL_PATH);
