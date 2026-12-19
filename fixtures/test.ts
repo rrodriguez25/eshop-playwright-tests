@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type APIRequestContext } from '@playwright/test';
 import { CatalogApiService } from '../api/catalog-api-service';
 import { IdentityApiService } from '../api/identity-api-service';
 import { OrderingApiService } from '../api/ordering-api-service';
@@ -22,6 +22,7 @@ import { ItemPage } from '../pages/item-page';
 import { AccessDeniedPage } from '../pages/access-denied-page';
 import { LoggedOutPage } from '../pages/logged-out-page';
 import { IdentityErrorPage } from '../pages/identity-error-page';
+import { GrantsPage } from '../pages/grants-page';
 import { apiServiceFixture, pageFixture } from './factory';
 
 /**
@@ -45,6 +46,8 @@ type PageFixtures = {
   accessDeniedPage: AccessDeniedPage;
   /** Identity's page, on Identity's origin: a refused sign-in request (`openSignInRequest`) or `openIdentityPage` opens it (helpers/ui/login.ts). */
   identityErrorPage: IdentityErrorPage;
+  /** Identity's page, on Identity's origin: open it with `openIdentityPageAt` (helpers/ui/login.ts) and `identityApi.pageUrl()`. */
+  grantsPage: GrantsPage;
 };
 
 /** eShop's APIs. */
@@ -61,9 +64,10 @@ type ApiFixtures = {
   /**
    * Identity's own pages over HTTP, for tests of what Identity answers, and the sign-in requests
    * the apps it registers send. Each test gets a request context of its own, with no cookies at
-   * the start, that keeps Identity's cookies between calls.
+   * the start, that keeps Identity's cookies between calls. `identityApi.newSession()` gives
+   * another one, as a second browser or device would be: a second user, or someone not signed in.
    */
-  identityApi: IdentityApiService;
+  identityApi: IdentityApiService & { newSession(): Promise<IdentityApiService> };
 };
 
 type ApiWorkerFixtures = {
@@ -205,6 +209,7 @@ export const test = base.extend<
   loggedOutPage: pageFixture(LoggedOutPage),
   accessDeniedPage: pageFixture(AccessDeniedPage),
   identityErrorPage: pageFixture(IdentityErrorPage),
+  grantsPage: pageFixture(GrantsPage),
 
   // APIs
   catalogApi: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],
@@ -227,9 +232,14 @@ export const test = base.extend<
   // Per test, not per worker: the context holds the sign-in a test's login sets. The storage is
   // set empty so a static user's saved Identity cookie never carries over.
   identityApi: async ({ playwright }, use) => {
-    const request = await playwright.request.newContext({ ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
-    await use(new IdentityApiService(request, env.identityUrl, { webAppUrl: env.baseUrl, orderingSwaggerUi: TOKEN_CLIENTS.ordering }));
-    await request.dispose();
+    const requests: APIRequestContext[] = [];
+    const newSession = async (): Promise<IdentityApiService> => {
+      const request = await playwright.request.newContext({ ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
+      requests.push(request);
+      return new IdentityApiService(request, env.identityUrl, { webAppUrl: env.baseUrl, orderingSwaggerUi: TOKEN_CLIENTS.ordering });
+    };
+    await use(Object.assign(await newSession(), { newSession }));
+    await Promise.all(requests.map(request => request.dispose()));
   },
 
   // Databases

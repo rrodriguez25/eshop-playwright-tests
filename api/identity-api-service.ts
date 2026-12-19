@@ -79,6 +79,41 @@ const IDENTITY_SIGN_IN_COOKIE = '.AspNetCore.Identity.Application';
 
 /** Identity's grants page, which only a user signed in to Identity can open (`GrantsController.cs:10`, `[Authorize]`). */
 const GRANTS_PATH = '/grants';
+/**
+ * Where each app's 'Revoke Access' form on the grants page posts (`Views/Grants/Index.cshtml:35-38`,
+ * `GrantsController.Revoke`, :41-49): the app's client id and the form's anti-forgery token.
+ */
+const REVOKE_PATH = '/Grants/Revoke';
+const REVOKE_FIELD = { clientId: 'clientId', antiforgeryToken: LOGIN_FIELD.antiforgeryToken } as const;
+
+/** One app the grants page lists (`Views/Grants/Index.cshtml:21-84`, built in `GrantsController.cs:51-84`). */
+export interface ListedGrant {
+  /** The client id its 'Revoke Access' form posts. */
+  clientId: string;
+  /** The app's name as the card's title shows it. */
+  appName: string;
+  /** The items under 'Identity Grants': display names of the identity resources it may use. */
+  identityGrants: string[];
+  /** The items under 'API Grants': display names of the API scopes it may use. */
+  apiGrants: string[];
+}
+
+/** Identity's grants page as a signed-in user gets it. */
+export interface GrantsPage {
+  /** The apps listed, in page order; empty when the page says no app has access. */
+  grants: ListedGrant[];
+  /** The anti-forgery token the page's revoke forms carry; absent when no app is listed, so no form is rendered. */
+  antiforgeryToken?: string;
+}
+
+/** What Identity answered a posted revoke with. */
+export interface RevokeOutcome {
+  status: number;
+  /** Where a redirect sends the browser, resolved; absent when the answer isn't a redirect. */
+  location?: string;
+  /** The Identity page a redirect sends the browser to, when it is the grants page or the login form. */
+  landsOn?: 'grants page' | 'login form';
+}
 
 /** Identity's OAuth authorize endpoint (Duende IdentityServer's default path), where an app's sign-in request starts. */
 const AUTHORIZE_PATH = '/connect/authorize';
@@ -92,6 +127,8 @@ export interface SignInRequest {
   /** Space-separated scopes, such as `openid profile`. */
   scope: string;
   redirectUri: string;
+  /** A PKCE code challenge, sent with the S256 method; left out when absent. */
+  codeChallenge?: string;
 }
 
 /** An app eShop's Identity registers, by the name the tests use (`src/Identity.API/Configuration/Config.cs:40-189`). */
@@ -208,6 +245,7 @@ export class IdentityApiService {
       redirect_uri: request.redirectUri,
       state: crypto.randomUUID(),
       nonce: crypto.randomUUID(),
+      ...(request.codeChallenge === undefined ? {} : { code_challenge: request.codeChallenge, code_challenge_method: 'S256' }),
     }).toString();
     return url.toString();
   }
@@ -366,6 +404,54 @@ export class IdentityApiService {
   }
 
   /**
+   * The address of one of Identity's pages, such as a page object's `URL_PATH`, for a browser to
+   * open. Identity is on another origin than the web app, which page objects can't know.
+   */
+  pageUrl(path: string): string {
+    return new URL(path, this.baseUrl).toString();
+  }
+
+  /**
+   * Opens Identity's grants page as this context's signed-in user and reads the apps it lists.
+   * Throws unless Identity serves the page (200): a context not signed in is sent to the login
+   * form instead. Outside any OpenAPI document (Identity publishes none), so not contract-checked.
+   */
+  async openGrants(): Promise<GrantsPage> {
+    const response = await this.request.get(`${this.baseUrl}${GRANTS_PATH}`, { maxRedirects: 0 });
+    if (response.status() !== 200) {
+      throw new Error(`GET ${GRANTS_PATH} -> ${response.status()}${response.headers()['location'] ? ` to ${response.headers()['location']}` : ''}, expected 200 with the grants page; is the context signed in to Identity?`);
+    }
+    const html = await response.text();
+    const cards = html.split(/<div\b[^>]*class="card"[^>]*>/i).slice(1);
+    const grants = cards.map(card => readGrant(card));
+    const antiforgeryToken = readInputs(html).find(input => input.name === REVOKE_FIELD.antiforgeryToken)?.value;
+    return { grants, ...(antiforgeryToken === undefined ? {} : { antiforgeryToken }) };
+  }
+
+  /**
+   * Posts a grants page's 'Revoke Access' form for `clientId`, sending `antiforgeryToken` as the
+   * form's token when given (from `openGrants()` or another form opened in this context). Returns
+   * Identity's answer without following a redirect, whatever its status. Outside any OpenAPI
+   * document (Identity publishes none), so not contract-checked.
+   */
+  async revokeAccess(clientId: string, antiforgeryToken?: string): Promise<RevokeOutcome> {
+    const response = await this.request.post(`${this.baseUrl}${REVOKE_PATH}`, {
+      maxRedirects: 0,
+      form: {
+        [REVOKE_FIELD.clientId]: clientId,
+        ...(antiforgeryToken === undefined ? {} : { [REVOKE_FIELD.antiforgeryToken]: antiforgeryToken }),
+      },
+    });
+    const location = response.headers()['location'];
+    const landsOn = isRedirectTo(response, GRANTS_PATH) ? 'grants page' : isRedirectTo(response, LOGIN_PATH) ? 'login form' : undefined;
+    return {
+      status: response.status(),
+      ...(location === undefined ? {} : { location: new URL(location, response.url()).toString() }),
+      ...(landsOn === undefined ? {} : { landsOn }),
+    };
+  }
+
+  /**
    * Whether this context is signed in to Identity, asked of Identity itself: the grants page opens
    * (200) for a signed-in user and sends anyone else to the login form (302).
    */
@@ -406,6 +492,24 @@ function readErrorPage(html: string): Pick<SignInAnswer, 'error' | 'errorDescrip
     error: textOf(code).replace(/^:\s*/, ''),
     ...(description === undefined ? {} : { errorDescription: textOf(description) }),
   };
+}
+
+/**
+ * One app's card on the grants page: its name in the title's `<strong>`, its client id in the
+ * revoke form's hidden field, and the lists under the 'Identity Grants' and 'API Grants' labels
+ * (`Views/Grants/Index.cshtml:23-84`). Throws when the card has no name or client id: the markup changed.
+ */
+function readGrant(card: string): ListedGrant {
+  const appName = /<strong\b[^>]*>([\s\S]*?)<\/strong>/i.exec(card)?.[1];
+  const clientId = readInputs(card).find(input => input.name === REVOKE_FIELD.clientId)?.value;
+  if (appName === undefined || clientId === undefined) {
+    throw new Error(`GET ${GRANTS_PATH}: an app's card has no name or no client id where expected (Views/Grants/Index.cshtml may have changed)`);
+  }
+  const listUnder = (label: string): string[] => {
+    const list = new RegExp(`<label\\b[^>]*>\\s*${label}\\s*</label>\\s*<ul\\b[^>]*>([\\s\\S]*?)</ul>`, 'i').exec(card)?.[1];
+    return list === undefined ? [] : [...list.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map(([, text = '']) => textOf(text));
+  };
+  return { clientId, appName: textOf(appName), identityGrants: listUnder('Identity Grants'), apiGrants: listUnder('API Grants') };
 }
 
 /** Every `<input>` in the page. An input without a `type` is a text box, as in a browser. */

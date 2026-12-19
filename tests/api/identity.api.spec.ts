@@ -1,7 +1,8 @@
 import { claims, expect, test } from '../../fixtures/test';
-import { CREDENTIALS_REFUSED, enterWrongPasswords, signInToIdentity, webAppAccountName } from '../../helpers/api/identity';
+import { CREDENTIALS_REFUSED, enterWrongPasswords, signInToIdentity, signInToMobileApp, webAppAccountName } from '../../helpers/api/identity';
 import { uniqueName } from '../../helpers/setup/unique';
-import type { SignInAnswer } from '../../api/identity-api-service';
+import type { ListedGrant, SignInAnswer } from '../../api/identity-api-service';
+import { GrantsPage } from '../../pages/grants-page';
 import { IdentityErrorPage } from '../../pages/identity-error-page';
 import { LoggedOutPage } from '../../pages/logged-out-page';
 import { LoginPage } from '../../pages/login-page';
@@ -334,5 +335,82 @@ test.describe('Identity lockout', { tag: '@identity' }, () => {
     }).toBe('logged in');
 
     expect(Date.now() - lockedAt, 'Time from locking to the first login that worked').toBeGreaterThanOrEqual(lockoutMs - 15_000);
+  });
+});
+
+// Revoking changes a user's grants, so each test signs in users of its own. The mobile app's grant
+// is the sign-in code Identity keeps for it (signInToMobileApp), listed for 5 minutes.
+test.describe('Identity grants over HTTP', { tag: '@identity' }, () => {
+  const { mobileApp } = GrantsPage.TEXTS;
+  const MOBILE_APP_ID = 'maui';
+  const MOBILE_APP_GRANT: ListedGrant = { clientId: MOBILE_APP_ID, appName: mobileApp.name, identityGrants: [...mobileApp.identityGrants], apiGrants: [...mobileApp.apiGrants] };
+
+  test('Identity - GET /grants after a sign-in to the mobile app lists eShop MAUI OpenId Client with its identity and API grants', claims('IDN-READ-GRANTS-LISTS-APP', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    await signInToMobileApp(identityApi, user);
+
+    const grantsPage = await identityApi.openGrants();
+
+    expect(grantsPage.grants, 'Apps the grants page lists').toEqual([MOBILE_APP_GRANT]);
+  });
+
+  test('Identity - POST /Grants/Revoke for the mobile app returns to the grants page, which no longer lists it', claims('IDN-WRITE-GRANTS-REVOKE', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    await signInToMobileApp(identityApi, user);
+    const { antiforgeryToken } = await identityApi.openGrants();
+
+    const outcome = await identityApi.revokeAccess(MOBILE_APP_ID, antiforgeryToken);
+
+    expect(outcome, "Identity's answer to the revoke").toMatchObject({ status: 302, landsOn: 'grants page' });
+    expect((await identityApi.openGrants()).grants, 'Apps the grants page lists after the revoke').toEqual([]);
+  });
+
+  test("Identity - POST /Grants/Revoke for the mobile app removes only the signed-in user's grant, not another user's", claims('IDN-WRITE-GRANTS-REVOKE-OWN-ONLY', 'api'), async ({ identityApi, testData }) => {
+    const [user, otherUser] = await Promise.all([testData.users.create(), testData.users.create()]);
+    const otherUserSession = await identityApi.newSession();
+    await signInToMobileApp(identityApi, user);
+    await signInToMobileApp(otherUserSession, otherUser);
+    const { antiforgeryToken } = await identityApi.openGrants();
+
+    await identityApi.revokeAccess(MOBILE_APP_ID, antiforgeryToken);
+
+    expect((await identityApi.openGrants()).grants, "Apps the revoking user's grants page lists").toEqual([]);
+    expect((await otherUserSession.openGrants()).grants, "Apps the other user's grants page lists").toEqual([MOBILE_APP_GRANT]);
+  });
+
+  // The stale tab's form was read while the app was listed, then the app was revoked from a fresh read of the page.
+  test('Identity - POST /Grants/Revoke for an app already revoked returns to the grants page without an error', claims('IDN-WRITE-GRANTS-REVOKE-ALREADY-GONE', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    await signInToMobileApp(identityApi, user);
+    const staleTab = await identityApi.openGrants();
+    await identityApi.revokeAccess(MOBILE_APP_ID, (await identityApi.openGrants()).antiforgeryToken);
+
+    const outcome = await identityApi.revokeAccess(MOBILE_APP_ID, staleTab.antiforgeryToken);
+
+    expect(outcome, "Identity's answer to the second revoke").toMatchObject({ status: 302, landsOn: 'grants page' });
+    expect((await identityApi.openGrants()).grants, 'Apps the grants page lists after the second revoke').toEqual([]);
+  });
+
+  test("Identity - POST /Grants/Revoke without the grants page's form token is refused with 400 and the mobile app stays listed", claims('IDN-AUTHZ-GRANTS-REVOKE-NEEDS-FORM-TOKEN', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    await signInToMobileApp(identityApi, user);
+
+    const outcome = await identityApi.revokeAccess(MOBILE_APP_ID);
+
+    expect(outcome.status, "Identity's answer to the revoke").toBe(400);
+    expect((await identityApi.openGrants()).grants, 'Apps the grants page lists after the refused revoke').toEqual([MOBILE_APP_GRANT]);
+  });
+
+  // The anonymous post carries a valid form token from Identity's login form, so only the missing sign-in can refuse it.
+  test('Identity - POST /Grants/Revoke from someone not signed in to Identity is sent to the login form and revokes nothing', claims('IDN-AUTHZ-GRANTS-REVOKE-NEEDS-LOGIN', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    await signInToMobileApp(identityApi, user);
+    const anonymous = await identityApi.newSession();
+    const { antiforgeryToken } = await anonymous.openLoginForm();
+
+    const outcome = await anonymous.revokeAccess(MOBILE_APP_ID, antiforgeryToken);
+
+    expect(outcome, "Identity's answer to the revoke").toMatchObject({ status: 302, landsOn: 'login form' });
+    expect((await identityApi.openGrants()).grants, "Apps the user's grants page lists after the refused revoke").toEqual([MOBILE_APP_GRANT]);
   });
 });

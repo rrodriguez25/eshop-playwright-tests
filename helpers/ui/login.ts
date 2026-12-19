@@ -59,6 +59,17 @@ export async function openIdentityPage(page: Page, identityPage: BasePage): Prom
 }
 
 /**
+ * Opens one of Identity's pages at `url`, from `identityApi.pageUrl(<page>.URL_PATH)`, as a user
+ * typing its address would; the caller verifies what it shows. For a browser logged in to the web
+ * app, where `openIdentityPage` can't read Identity's origin from the web app's login address.
+ */
+export async function openIdentityPageAt(page: Page, url: string): Promise<void> {
+  await test.step(`Open Identity's ${new URL(url).pathname} by its address`, async () => {
+    await page.goto(url);
+  });
+}
+
+/**
  * Opens an app's sign-in request in the browser, as the app would send the user there: the address
  * of Identity's authorize endpoint, from `identityApi.signInRequestUrl()`. The caller verifies
  * where Identity takes the browser.
