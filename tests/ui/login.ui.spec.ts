@@ -104,6 +104,10 @@ test.describe('Identity login form', { tag: '@identity' }, () => {
     await loginPage.logIn({ username: '', password: user.password });
 
     await loginPage.verifyErrors([LoginPage.TEXTS.usernameRequired]);
+    // No one is logged in: the web app still offers Sign in, and signing in asks for the username
+    // and password again, which a browser signed in to Identity skips (IDN-AUTH-SSO-SKIPS-FORM).
+    await homePage.goto();
+    await signIn(page);
   });
 
   // The username is a real account's, so only the empty password stops the login. An empty field
@@ -115,6 +119,10 @@ test.describe('Identity login form', { tag: '@identity' }, () => {
     await loginPage.logIn({ username: user.username, password: '' });
 
     await loginPage.verifyErrors([LoginPage.TEXTS.passwordRequired]);
+    // No one is logged in: the web app still offers Sign in, and signing in asks for the username
+    // and password again, which a browser signed in to Identity skips (IDN-AUTH-SSO-SKIPS-FORM).
+    await homePage.goto();
+    await signIn(page);
   });
 
   // An unknown username never counts toward a real account's lockout.

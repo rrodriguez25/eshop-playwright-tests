@@ -61,6 +61,11 @@ const GRANTS_PATH = '/grants';
  * Identity's own pages over HTTP, the way a browser posts them, for tests of what Identity answers.
  * Logging a user in for other tests is the `identity` fixture's job, not this service's.
  *
+ * The login form's field names and HTML reading repeat those in `auth/identity-client.ts`. The
+ * layers allow no module both could share: `api/` may import only `APIRequestContext`, `auth/`
+ * only `@playwright/test` and Node built-ins, and `IdentityClient` keeps its form handling
+ * private. Change both when Identity's login form changes.
+ *
  * Every endpoint here is outside any OpenAPI document: Identity publishes none (eShop
  * `src/Identity.API` adds no OpenAPI), so nothing is contract-checked. Each method checks the
  * status it relies on and reads the HTML it needs (docs/api-contract-testing.md, Exceptions).

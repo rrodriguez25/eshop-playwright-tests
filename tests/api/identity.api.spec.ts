@@ -91,8 +91,10 @@ test.describe('Identity login form over HTTP', { tag: '@identity' }, () => {
     expect(await identityApi.isSignedIn(), 'Signed in to Identity after the login').toBe(false);
   });
 
-  // With no sign-in request behind it, Identity throws on a return address that isn't its own
-  // (eShop AccountController.cs:114-127). No status is documented, so any refusal passes.
+  // With no sign-in request behind it, Identity throws 'invalid return URL' on a return address
+  // that isn't its own, after the password check (eShop AccountController.cs:114-127), which
+  // answers 500. Expecting exactly 500 rules out an earlier refusal, such as the 400 of a missing
+  // form token, that never reached the return-address check.
   test('Identity - Login carrying a return address on another site is refused and does not redirect there', claims('IDN-VAL-IDENTITY-RETURN-EXTERNAL', 'api'), async ({ identityApi, testData }) => {
     const user = await testData.users.create();
     const form = await identityApi.openLoginForm(OTHER_SITE_PAGE);
@@ -100,7 +102,7 @@ test.describe('Identity login form over HTTP', { tag: '@identity' }, () => {
     const outcome = await identityApi.submitLogin(form, user);
 
     expect(outcome.location, 'Where Identity redirects after the login').toBeUndefined();
-    expect(outcome.status, "Identity's status for the login").toBeGreaterThanOrEqual(400);
+    expect(outcome.status, "Identity's status for the login").toBe(500);
   });
 });
 
