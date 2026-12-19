@@ -1,0 +1,1 @@
+{"id":"836e0c88225bde9ba0e2976d2b3afcf8.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/catalog.api.spec.ts › Catalog API › GET /api/catalog/items/:id/pic › Catalog - Picture of an item that doesn't exist returns 404","name":"Catalog - Picture of an item that doesn't exist returns 404","status":"passed","testResultsByEnv":{"default":"a700a51db438ecdf23fcb9da4d456151"}}
