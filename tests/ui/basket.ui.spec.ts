@@ -348,3 +348,22 @@ test.describe('Shopping bag, logged out', { tag: '@basket' }, () => {
     await loginPage.verifyPageIsOpen();
   });
 });
+
+test.describe('Shopping bag, a guest who logs in to buy', { tag: ['@basket', '@identity', '@catalog', '@critical'] }, () => {
+  test('Basket - A guest logs in to buy, comes back to the item and adds it to the bag', claims('BSK-WRITE-GUEST-LOGIN-TO-BUY', 'ui'), async ({ itemPage, loginPage, cartPage, testData }) => {
+    const user = await testData.users.create();
+    const item = await testData.catalogItems.create();
+    await itemPage.goto({ itemId: item.id });
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
+
+    await itemPage.logInToPurchaseButton.click();
+    await loginPage.verifyPageIsOpen();
+    await loginPage.logIn(user);
+    await itemPage.verifyPageIsOpen({ itemId: item.id });
+    await itemPage.addToBag();
+    await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
+
+    await expect(cartPage.item(item.name)).toBeVisible();
+  });
+});
