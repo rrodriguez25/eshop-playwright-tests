@@ -1,5 +1,6 @@
 import { test, type BrowserContext, type Page } from '@playwright/test';
 import { HeaderBar } from '../../pages/components/header-bar';
+import { HomePage } from '../../pages/home-page';
 import { LoginPage } from '../../pages/login-page';
 
 /**
@@ -63,6 +64,18 @@ export async function signIn(page: Page): Promise<LoginPage> {
     const loginPage = new LoginPage(page);
     await loginPage.verifyPageIsOpen();
     return loginPage;
+  });
+}
+
+/**
+ * Checks no one is signed in, to the web app or to Identity: the web app's home page offers Sign
+ * in, and signing in asks for the username and password, which a browser signed in to Identity
+ * skips (IDN-AUTH-SSO-SKIPS-FORM). Leaves Identity's login form open.
+ */
+export async function verifyNoOneSignedIn(page: Page): Promise<void> {
+  await test.step('Verify no one is signed in to the web app or Identity', async () => {
+    await new HomePage(page).goto();
+    await signIn(page);
   });
 }
 

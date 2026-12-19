@@ -103,6 +103,7 @@ test.describe('Identity login form over HTTP', { tag: '@identity' }, () => {
 
     expect(outcome.location, 'Where Identity redirects after the login').toBeUndefined();
     expect(outcome.status, "Identity's status for the login").toBe(500);
+    expect(await identityApi.isSignedIn(), 'Signed in to Identity after the login').toBe(false);
   });
 });
 

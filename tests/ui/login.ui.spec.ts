@@ -2,7 +2,7 @@ import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { enterWrongPasswords } from '../../helpers/api/identity';
 import { staticCredentials, staticUser } from '../../helpers/setup/static-users';
 import { uniqueName } from '../../helpers/setup/unique';
-import { dropIdentitySignIn, dropWebAppSession, openLoginAddress, openLoginForm, signIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
+import { dropIdentitySignIn, dropWebAppSession, openLoginAddress, openLoginForm, signIn, verifyNoOneSignedIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
 import { watchAssetLoads } from '../../helpers/ui/page-assets';
 import { LoginPage } from '../../pages/login-page';
 
@@ -97,32 +97,26 @@ test.describe('Identity login form', { tag: '@identity' }, () => {
   });
 
   // The password is a real account's (every user shares it), so only the empty username stops the login.
-  test('Login - Empty username is refused with The Username field is required.', claims('IDN-VAL-REQUIRED-FIELDS', 'ui'), async ({ page, homePage, testData }) => {
+  test('Login - Empty username is refused as a required field and signs no one in', claims('IDN-VAL-REQUIRED-FIELDS', 'ui'), async ({ page, homePage, testData }) => {
     const user = await testData.users.create();
     const loginPage = await openLoginForm(page, homePage.URL_PATH);
 
     await loginPage.logIn({ username: '', password: user.password });
 
     await loginPage.verifyErrors([LoginPage.TEXTS.usernameRequired]);
-    // No one is logged in: the web app still offers Sign in, and signing in asks for the username
-    // and password again, which a browser signed in to Identity skips (IDN-AUTH-SSO-SKIPS-FORM).
-    await homePage.goto();
-    await signIn(page);
+    await verifyNoOneSignedIn(page);
   });
 
   // The username is a real account's, so only the empty password stops the login. An empty field
   // never reaches the password check, so it doesn't count toward the account's lockout.
-  test('Login - Empty password is refused with The Password field is required.', claims('IDN-VAL-REQUIRED-FIELDS', 'ui'), async ({ page, homePage, testData }) => {
+  test('Login - Empty password is refused as a required field and signs no one in', claims('IDN-VAL-REQUIRED-FIELDS', 'ui'), async ({ page, homePage, testData }) => {
     const user = await testData.users.create();
     const loginPage = await openLoginForm(page, homePage.URL_PATH);
 
     await loginPage.logIn({ username: user.username, password: '' });
 
     await loginPage.verifyErrors([LoginPage.TEXTS.passwordRequired]);
-    // No one is logged in: the web app still offers Sign in, and signing in asks for the username
-    // and password again, which a browser signed in to Identity skips (IDN-AUTH-SSO-SKIPS-FORM).
-    await homePage.goto();
-    await signIn(page);
+    await verifyNoOneSignedIn(page);
   });
 
   // An unknown username never counts toward a real account's lockout.
