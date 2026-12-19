@@ -285,11 +285,11 @@ test.describe('Order status over time', { tag: '@ordering' }, () => {
   // every order in the pipeline. Five describes let orders run: this one and "Order status over
   // time, critical" (6 steps together), "Buying, critical" (2 steps), and "orders eShop moves on"
   // (9 steps) and "the last unit" (4 steps) in `tests/api/ordering.api.spec.ts`, which `pnpm test`
-  // runs at the same time. All run three times at once (`--repeat-each=3`): 63 steps, so the last
-  // can wait 90 s + 63 × 10 s = 720 s. Other tests' orders stay out of the queue: they are
+  // runs at the same time. A full run starts them all at once: 21 steps, so the last can wait
+  // 90 s + 21 × 10 s = 300 s. Other tests' orders stay out of the queue: they are
   // cancelled while still submitted, when their user is cleaned up.
-  test.describe.configure({ timeout: 840_000 });
-  const STATUS_CHANGE_TIMEOUT = 750_000;
+  test.describe.configure({ timeout: 420_000 });
+  const STATUS_CHANGE_TIMEOUT = 330_000;
 
   test('Ordering - Order for items in stock becomes Paid by itself', claims('ORD-FX-STATUS-TO-PAID', 'ui'), async ({ ordersPage, testData }) => {
     const placed = await testData.orders.place();
@@ -334,8 +334,8 @@ test.describe('Order status over time', { tag: '@ordering' }, () => {
 test.describe('Order status over time, critical', { tag: ['@ordering', '@catalog', '@critical'] }, () => {
   test.use({ user: 'new' });
   // Same pipeline and budget as "Order status over time" above.
-  test.describe.configure({ timeout: 840_000 });
-  const STATUS_CHANGE_TIMEOUT = 750_000;
+  test.describe.configure({ timeout: 420_000 });
+  const STATUS_CHANGE_TIMEOUT = 330_000;
 
   test('Ordering - Order for more units than in stock is cancelled', claims('ORD-FX-STOCK-REJECTED', 'ui'), async ({ ordersPage, testData }) => {
     const item = await testData.catalogItems.create({ availableStock: 1 });
@@ -372,8 +372,8 @@ test.describe('Buying, critical', { tag: ['@ordering', '@basket', '@catalog', '@
   // A user of its own, so the order placed is the user's only one.
   test.use({ user: 'new' });
   // Same pipeline and budget as "Order status over time" above; this test's one order takes 2 steps.
-  test.describe.configure({ timeout: 840_000 });
-  const STATUS_CHANGE_TIMEOUT = 750_000;
+  test.describe.configure({ timeout: 420_000 });
+  const STATUS_CHANGE_TIMEOUT = 330_000;
 
   test('Ordering - A customer buys two products: the order is Paid and the stock drops', claims('ORD-FX-BUY-PICKED-PAID', 'ui'), async ({ itemPage, cartPage, checkoutPage, catalogApi, orderingApi, testData }) => {
     const first = await testData.catalogItems.create({ availableStock: 10 });
