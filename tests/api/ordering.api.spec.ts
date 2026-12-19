@@ -340,13 +340,14 @@ test.describe("Ordering API, another buyer's order", { tag: '@ordering' }, () =>
 test.describe('Ordering API, orders eShop moves on', { tag: '@ordering' }, () => {
   // eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
   // then 10 s per stock and payment step on Ordering's one event queue, shared by every order in
-  // the pipeline. Three describes let orders run: this one (9 steps: four paid at 2 each, one
-  // rejected at 1), "the last unit" below (4 steps) and "Order status over time" in
-  // `tests/ui/ordering.ui.spec.ts` (6 steps), which `pnpm test` runs at the same time. All run
-  // three times at once (`--repeat-each=3`): 57 steps, so the last can wait 90 s + 57 × 10 s =
-  // 660 s. Other tests' orders are cancelled while still submitted, when their user is cleaned up.
-  test.describe.configure({ timeout: 780_000 });
-  const STATUS_CHANGE_TIMEOUT = 690_000;
+  // the pipeline. Five describes let orders run: this one (9 steps: four paid at 2 each, one
+  // rejected at 1), "the last unit" below (4 steps), and in `tests/ui/ordering.ui.spec.ts` "Order
+  // status over time" with its critical sibling (6 steps) and "Buying, critical" (2 steps), which
+  // `pnpm test` runs at the same time. All run three times at once (`--repeat-each=3`): 63 steps,
+  // so the last can wait 90 s + 63 × 10 s = 720 s. Other tests' orders are cancelled while still
+  // submitted, when their user is cleaned up.
+  test.describe.configure({ timeout: 840_000 });
+  const STATUS_CHANGE_TIMEOUT = 750_000;
 
   test('Ordering - PUT /api/orders/ship ships a Paid order', claims('ORD-WRITE-SHIP', 'api'), async ({ orderingApi, testData }) => {
     const buyer = await testData.users.create();
@@ -432,8 +433,8 @@ test.describe('Ordering API, orders eShop moves on', { tag: '@ordering' }, () =>
 test.describe('Ordering API, the last unit', { tag: ['@ordering', '@catalog', '@critical'] }, () => {
   // Same pipeline and budget as "orders eShop moves on" above. This test's two orders take up to 4
   // steps: both confirmed and paid when eShop oversells, else one paid (2) and one rejected (1).
-  test.describe.configure({ timeout: 780_000 });
-  const STATUS_CHANGE_TIMEOUT = 690_000;
+  test.describe.configure({ timeout: 840_000 });
+  const STATUS_CHANGE_TIMEOUT = 750_000;
   const SETTLED = expect.stringMatching(new RegExp(`^(${ORDER_STATUS.paid}|${ORDER_STATUS.cancelled})$`));
 
   test('Ordering - Two orders for the last unit: one is paid, the other cancelled', claims('ORD-FX-STOCK-LAST-UNIT', 'api'), async ({ orderingApi, testData }) => {

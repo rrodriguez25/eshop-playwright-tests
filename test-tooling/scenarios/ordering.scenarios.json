@@ -620,6 +620,17 @@
       "lastUpdated": "2026-11-27"
     },
     {
+      "id": "ORD-FX-BUY-PICKED-PAID",
+      "behaviour": "A customer who puts products in the bag and checks out gets one order with those products, which is paid, and each product's stock drops by the units bought.",
+      "screens": ["webapp:/cart", "webapp:/checkout", "webapp:/user/orders"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "Proposed by tester: critical flow, a customer can buy; src/WebApp/Components/Pages/Checkout/Checkout.razor places the order, src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToPaidIntegrationEventHandler.cs:17 removes the stock once it is paid.",
+      "status": "active",
+      "lastUpdated": "2026-12-18"
+    },
+    {
       "id": "ORD-FX-STOCK-LAST-UNIT",
       "behaviour": "When two customers order the last unit of a product at about the same time, one order is paid and the other is cancelled for lack of stock.",
       "screens": [],
