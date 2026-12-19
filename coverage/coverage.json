@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-18T15:47:58.014Z",
-  "commit": "6c0f740",
+  "measuredAt": "2026-12-19T15:05:11.138Z",
+  "commit": "4e26957",
   "totals": {
     "screens": {
       "covered": 8,
@@ -11,20 +11,20 @@
       "total": 44
     },
     "scenarios": {
-      "covered": 175,
-      "total": 291
+      "covered": 193,
+      "total": 294
     },
     "ui": {
-      "covered": 101,
-      "total": 139
+      "covered": 112,
+      "total": 141
     },
     "api": {
-      "covered": 74,
-      "total": 152
+      "covered": 81,
+      "total": 153
     },
     "rows": {
-      "covered": 166,
-      "total": 264
+      "covered": 180,
+      "total": 267
     },
     "status": "moderate"
   },
@@ -154,6 +154,7 @@
           "rows": [
             "BSK-WRITE-ADD",
             "BSK-WRITE-IN-BAG-NOTICE",
+            "BSK-WRITE-GUEST-LOGIN-TO-BUY",
             "BSK-AUTHZ-ADD-LOGGED-OUT",
             "CAT-UI-ITEM-OPENS",
             "CAT-UI-ITEM-PRICE-CHANGED",
@@ -167,6 +168,7 @@
             "tests/ui/basket.ui.spec.ts:17 Shopping bag › Basket - Adding a product puts it in the bag with quantity 1",
             "tests/ui/basket.ui.spec.ts:31 Shopping bag › Basket - Item page shows how many of the product are in the bag",
             "tests/ui/basket.ui.spec.ts:340 Shopping bag, logged out › Basket - Logged-out visitor gets Log in to purchase, which opens the login page",
+            "tests/ui/basket.ui.spec.ts:353 Shopping bag, a guest who logs in to buy › Basket - A guest logs in to buy, comes back to the item and adds it to the bag",
             "tests/ui/item.ui.spec.ts:9 Item page › Catalog - Item page shows the item name as its heading",
             "tests/ui/item.ui.spec.ts:18 Item page › Catalog - Item page shows the item brand",
             "tests/ui/item.ui.spec.ts:30 Item page › Catalog - Item page shows the item description",
@@ -381,7 +383,7 @@
             "tests/api/catalog-contract.api.spec.ts:77 Catalog API contract › error responses › Catalog - GET /items/{id} with an invalid id returns the documented 400",
             "tests/api/catalog-contract.api.spec.ts:81 Catalog API contract › error responses › Catalog - GET /items/{id} for a missing item returns the documented 404",
             "tests/api/catalog.api.spec.ts:375 Catalog API › GET /api/catalog/items/:id › Catalog - Item by id returns that item",
-            "tests/api/ordering.api.spec.ts:387 Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product's available stock by the units ordered"
+            "tests/api/ordering.api.spec.ts:388 Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product's available stock by the units ordered"
           ]
         },
         {
@@ -458,20 +460,20 @@
         "total": 0
       },
       "scenarios": {
-        "covered": 26,
-        "total": 27
+        "covered": 27,
+        "total": 28
       },
       "ui": {
-        "covered": 26,
-        "total": 27
+        "covered": 27,
+        "total": 28
       },
       "api": {
         "covered": 0,
         "total": 0
       },
       "rows": {
-        "covered": 26,
-        "total": 27
+        "covered": 27,
+        "total": 28
       },
       "status": "high",
       "screenItems": [
@@ -498,11 +500,13 @@
             "BSK-UI-HEADER-COUNT",
             "BSK-UI-HEADER-OVER-99",
             "BSK-AUTHZ-CART-LOGIN",
+            "BSK-WRITE-GUEST-LOGIN-TO-BUY",
             "BSK-AUTHZ-OWN-BAG",
             "BSK-ROUTE-START-SHOPPING",
             "BSK-ROUTE-CHECKOUT",
             "BSK-ROUTE-CONTINUE",
-            "BSK-FX-EMPTY-AFTER-ORDER"
+            "BSK-FX-EMPTY-AFTER-ORDER",
+            "ORD-FX-BUY-PICKED-PAID"
           ],
           "tests": [
             "tests/ui/basket.ui.spec.ts:10 Shopping bag › Basket - Empty bag shows the empty-bag message",
@@ -530,7 +534,9 @@
             "tests/ui/basket.ui.spec.ts:278 Shopping bag › Basket - Bag keeps its items after logging out and back in",
             "tests/ui/basket.ui.spec.ts:290 Shopping bag › Basket - Line shows the product's current price after a price change",
             "tests/ui/basket.ui.spec.ts:318 Shopping bag › Basket - Placing an order empties the bag",
-            "tests/ui/basket.ui.spec.ts:334 Shopping bag, logged out › Basket - Cart sends a logged-out visitor to the login page"
+            "tests/ui/basket.ui.spec.ts:334 Shopping bag, logged out › Basket - Cart sends a logged-out visitor to the login page",
+            "tests/ui/basket.ui.spec.ts:353 Shopping bag, a guest who logs in to buy › Basket - A guest logs in to buy, comes back to the item and adds it to the bag",
+            "tests/ui/ordering.ui.spec.ts:378 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
           ]
         }
       ],
@@ -548,20 +554,20 @@
         "total": 7
       },
       "scenarios": {
-        "covered": 48,
-        "total": 59
+        "covered": 49,
+        "total": 61
       },
       "ui": {
-        "covered": 21,
-        "total": 23
+        "covered": 22,
+        "total": 24
       },
       "api": {
         "covered": 27,
-        "total": 36
+        "total": 37
       },
       "rows": {
-        "covered": 45,
-        "total": 56
+        "covered": 46,
+        "total": 58
       },
       "status": "high",
       "screenItems": [
@@ -577,7 +583,8 @@
             "ORD-VAL-CHECKOUT-WHITESPACE",
             "ORD-UI-CHECKOUT-PREFILLED",
             "ORD-ROUTE-CHECKOUT-BACK",
-            "ORD-AUTHZ-CHECKOUT-LOGIN"
+            "ORD-AUTHZ-CHECKOUT-LOGIN",
+            "ORD-FX-BUY-PICKED-PAID"
           ],
           "tests": [
             "tests/ui/ordering.ui.spec.ts:55 Ordering pages, logged out › Ordering - Checkout page sends a logged-out visitor to the login page",
@@ -588,7 +595,8 @@
             "tests/ui/ordering.ui.spec.ts:126 Placing an order › Ordering - Placing an order opens the orders page, which lists it",
             "tests/ui/ordering.ui.spec.ts:137 Placing an order › Ordering - New order's total is the bag's total at checkout",
             "tests/ui/ordering.ui.spec.ts:162 Placing an order › Ordering - Order ships to the address entered at checkout, not the profile one",
-            "tests/ui/ordering.ui.spec.ts:351 Checkout form, prefilled › Ordering - Checkout ${label} starts filled from the user's profile"
+            "tests/ui/ordering.ui.spec.ts:359 Checkout form, prefilled › Ordering - Checkout ${label} starts filled from the user's profile",
+            "tests/ui/ordering.ui.spec.ts:378 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
           ]
         },
         {
@@ -608,7 +616,8 @@
             "ORD-AUTHZ-ORDERS-LOGIN",
             "ORD-FX-STATUS-TO-PAID",
             "ORD-FX-ORDERS-PAGE-REFRESH",
-            "ORD-FX-STOCK-REJECTED"
+            "ORD-FX-STOCK-REJECTED",
+            "ORD-FX-BUY-PICKED-PAID"
           ],
           "tests": [
             "tests/api/ordering.api.spec.ts:147 Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted",
@@ -628,9 +637,10 @@
             "tests/ui/ordering.ui.spec.ts:244 Orders page with orders › Ordering - Order's total is units times unit price over its lines, shown with two decimals",
             "tests/ui/ordering.ui.spec.ts:255 Orders page with orders › Ordering - Orders page leaves out another user's orders",
             "tests/ui/ordering.ui.spec.ts:267 Orders page with orders › Ordering - Order cancelled through the API shows Cancelled",
-            "tests/ui/ordering.ui.spec.ts:293 Order status over time › Ordering - Order for items in stock becomes Paid by itself",
-            "tests/ui/ordering.ui.spec.ts:303 Order status over time › Ordering - Open orders page shows an order's new status without a reload",
-            "tests/ui/ordering.ui.spec.ts:314 Order status over time › Ordering - Order for more units than in stock is cancelled"
+            "tests/ui/ordering.ui.spec.ts:294 Order status over time › Ordering - Order for items in stock becomes Paid by itself",
+            "tests/ui/ordering.ui.spec.ts:304 Order status over time › Ordering - Open orders page shows an order's new status without a reload",
+            "tests/ui/ordering.ui.spec.ts:340 Order status over time, critical › Ordering - Order for more units than in stock is cancelled",
+            "tests/ui/ordering.ui.spec.ts:378 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
           ]
         }
       ],
@@ -699,7 +709,7 @@
             "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
             "tests/api/ordering.api.spec.ts:82 Ordering API, reads › Ordering - GET /api/orders/{orderId} returns 404 for an order that does not exist",
             "tests/api/ordering.api.spec.ts:178 Ordering API, one order › Ordering - GET /api/orders/{orderId} shows the order's status, address, lines and total",
-            "tests/api/ordering.api.spec.ts:417 Ordering API, orders eShop moves on › Ordering - Order cancelled for lack of stock names the products without stock"
+            "tests/api/ordering.api.spec.ts:418 Ordering API, orders eShop moves on › Ordering - Order cancelled for lack of stock names the products without stock"
           ]
         },
         {
@@ -725,7 +735,7 @@
             "tests/api/ordering.api.spec.ts:147 Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted",
             "tests/api/ordering.api.spec.ts:222 Ordering API, one order › Ordering - POST /api/orders merges a product posted twice into one line",
             "tests/api/ordering.api.spec.ts:232 Ordering API, one order › Ordering - POST /api/orders twice with one request id creates one order",
-            "tests/api/ordering.api.spec.ts:548 Ordering API, invalid orders › Ordering - POST /api/orders with a ${digits}-digit card number creates the order",
+            "tests/api/ordering.api.spec.ts:574 Ordering API, invalid orders › Ordering - POST /api/orders with a ${digits}-digit card number creates the order",
             "tests/ui/ordering.ui.spec.ts:150 Placing an order › Ordering - New order starts as Submitted"
           ]
         },
@@ -773,8 +783,8 @@
             "tests/api/ordering.api.spec.ts:119 Ordering API, a buyer of its own › Ordering - PUT /api/orders/cancel with an empty request id returns 400 and leaves the order Submitted",
             "tests/api/ordering.api.spec.ts:246 Ordering API, one order › Ordering - PUT /api/orders/cancel cancels a Submitted order",
             "tests/api/ordering.api.spec.ts:256 Ordering API, one order › Ordering - PUT /api/orders/cancel on a Cancelled order leaves it Cancelled",
-            "tests/api/ordering.api.spec.ts:362 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid",
-            "tests/api/ordering.api.spec.ts:374 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped"
+            "tests/api/ordering.api.spec.ts:363 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid",
+            "tests/api/ordering.api.spec.ts:375 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped"
           ]
         },
         {
@@ -800,7 +810,7 @@
             "tests/api/ordering.api.spec.ts:131 Ordering API, a buyer of its own › Ordering - PUT /api/orders/ship with an empty request id returns 400 and leaves the order Submitted",
             "tests/api/ordering.api.spec.ts:268 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Submitted order, which stays Submitted",
             "tests/api/ordering.api.spec.ts:279 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Cancelled order, which stays Cancelled",
-            "tests/api/ordering.api.spec.ts:351 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/ship ships a Paid order"
+            "tests/api/ordering.api.spec.ts:352 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/ship ships a Paid order"
           ]
         }
       ]
@@ -817,19 +827,19 @@
         "total": 17
       },
       "scenarios": {
-        "covered": 3,
+        "covered": 19,
         "total": 66
       },
       "ui": {
-        "covered": 2,
+        "covered": 11,
         "total": 33
       },
       "api": {
-        "covered": 1,
+        "covered": 8,
         "total": 33
       },
       "rows": {
-        "covered": 3,
+        "covered": 15,
         "total": 48
       },
       "status": "low",
@@ -850,10 +860,22 @@
           "id": "identity:/account/login",
           "covered": true,
           "rows": [
-            "IDN-AUTH-UNKNOWN-USER"
+            "IDN-AUTH-UNKNOWN-USER",
+            "IDN-AUTH-LOGIN-SUCCESS",
+            "IDN-AUTH-WRONG-PASSWORD",
+            "IDN-VAL-KEEPS-USERNAME",
+            "IDN-AUTH-LOCKOUT"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:6 Identity login › Identity - Login rejects an unknown user at the credentials step"
+            "tests/api/identity.api.spec.ts:10 Identity login › Identity - Login rejects an unknown user at the credentials step",
+            "tests/api/identity.api.spec.ts:20 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
+            "tests/api/identity.api.spec.ts:27 Identity login › Identity - Login with the right password signs the user in to the web app as them",
+            "tests/api/identity.api.spec.ts:47 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
+            "tests/ui/login.ui.spec.ts:76 Identity login form › Login - Unknown username is refused with Invalid username or password",
+            "tests/ui/login.ui.spec.ts:85 Identity login form › Login - Wrong password for an existing account is refused with Invalid username or password",
+            "tests/ui/login.ui.spec.ts:94 Identity login form › Login - Right username and password take the user back to the web app logged in as them",
+            "tests/ui/login.ui.spec.ts:107 Identity login form › Login - Locked account is refused with Invalid username or password even with the right password",
+            "tests/ui/login.ui.spec.ts:117 Identity login form › Login - Refused login shows the typed username again with the password box empty"
           ]
         },
         {
@@ -885,13 +907,21 @@
           "covered": true,
           "rows": [
             "IDN-UI-HEADER-USER-NAME",
-            "IDN-UI-HEADER-SIGN-IN"
+            "IDN-UI-HEADER-SIGN-IN",
+            "IDN-ROUTE-RETURN-TO-PAGE",
+            "IDN-ROUTE-RETURN-EXTERNAL-HOME",
+            "IDN-ROUTE-LOGGED-IN-SKIPS-FORM",
+            "IDN-AUTH-SSO-SKIPS-FORM"
           ],
           "tests": [
-            "tests/ui/login.ui.spec.ts:7 Logged-in header as alice › Login - Account menu shows alice when logged in as alice",
-            "tests/ui/login.ui.spec.ts:18 Logged-in header as bob › Login - Account menu shows bob when logged in as bob",
-            "tests/ui/login.ui.spec.ts:29 Logged-in header as a new user › Login - Account menu shows a new user when logged in as them",
-            "tests/ui/login.ui.spec.ts:62 Header without a user › Login - Header shows Sign in when no one is logged in"
+            "tests/ui/login.ui.spec.ts:20 Logged-in header as alice › Login - Account menu shows alice when logged in as alice",
+            "tests/ui/login.ui.spec.ts:31 Logged-in header as bob › Login - Account menu shows bob when logged in as bob",
+            "tests/ui/login.ui.spec.ts:42 Logged-in header as a new user › Login - Account menu shows a new user when logged in as them",
+            "tests/ui/login.ui.spec.ts:129 Identity login form › Login - Signing in from an item page lands back on that item page",
+            "tests/ui/login.ui.spec.ts:140 Identity login form › Login - Return address on another site lands on the home page instead",
+            "tests/ui/login.ui.spec.ts:168 Opening the login address as alice › Login - Logged-in user opening the login address goes straight to the page it names",
+            "tests/ui/login.ui.spec.ts:178 Opening the login address as alice › Login - Signing in again while still signed in to Identity skips the login form",
+            "tests/ui/login.ui.spec.ts:190 Header without a user › Login - Header shows Sign in when no one is logged in"
           ]
         },
         {
@@ -978,10 +1008,28 @@
           "id": "POST /Account/Login",
           "covered": true,
           "rows": [
-            "IDN-AUTH-UNKNOWN-USER"
+            "IDN-AUTH-UNKNOWN-USER",
+            "IDN-AUTH-LOGIN-SUCCESS",
+            "IDN-AUTH-WRONG-PASSWORD",
+            "IDN-AUTH-USERNAME-CASE",
+            "IDN-AUTH-LOCKOUT",
+            "IDN-AUTH-LOCKOUT-BELOW-LIMIT",
+            "IDN-AUTH-LOCKOUT-RESET",
+            "IDN-AUTH-LOCKOUT-EXPIRES"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:6 Identity login › Identity - Login rejects an unknown user at the credentials step"
+            "tests/api/identity.api.spec.ts:10 Identity login › Identity - Login rejects an unknown user at the credentials step",
+            "tests/api/identity.api.spec.ts:20 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
+            "tests/api/identity.api.spec.ts:27 Identity login › Identity - Login with the right password signs the user in to the web app as them",
+            "tests/api/identity.api.spec.ts:36 Identity login › Identity - Login with the username in capitals signs in to the same account",
+            "tests/api/identity.api.spec.ts:47 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
+            "tests/api/identity.api.spec.ts:56 Identity lockout › Identity - Right password still logs in after 4 wrong passwords in a row",
+            "tests/api/identity.api.spec.ts:65 Identity lockout › Identity - Successful login clears earlier wrong passwords, so 4 before and 4 after it do not lock the account",
+            "tests/api/identity.api.spec.ts:76 Identity lockout › Identity - Locked account logs in again with the right password once the 5-minute lockout has passed",
+            "tests/ui/login.ui.spec.ts:76 Identity login form › Login - Unknown username is refused with Invalid username or password",
+            "tests/ui/login.ui.spec.ts:85 Identity login form › Login - Wrong password for an existing account is refused with Invalid username or password",
+            "tests/ui/login.ui.spec.ts:94 Identity login form › Login - Right username and password take the user back to the web app logged in as them",
+            "tests/ui/login.ui.spec.ts:107 Identity login form › Login - Locked account is refused with Invalid username or password even with the right password"
           ]
         },
         {
