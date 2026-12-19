@@ -1,4 +1,5 @@
 import { test, type APIRequest, type APIRequestContext } from '@playwright/test';
+import type { IdentityApiService } from '../../api/identity-api-service';
 
 type Credentials = { username: string; password: string };
 
@@ -42,6 +43,25 @@ export async function enterWrongPasswords(identity: LogsIn, user: Credentials, c
       if (!(outcome instanceof Error) || !outcome.message.includes(CREDENTIALS_REFUSED)) {
         throw new Error(`enterWrongPasswords: wrong password ${attempt} of ${count} for ${user.username} was not refused as a wrong password`, { cause: outcome });
       }
+    }
+  });
+}
+
+/**
+ * Signs `identityApi`'s context in to Identity with the login form, as a user opening Identity
+ * directly would: no sign-in request behind it, so Identity sends the browser to its own home
+ * (`AccountController.cs:119-121`). Throws unless the login is accepted and Identity then counts
+ * the context as signed in. Use for a user the test owns: their sign-in is what the test changes.
+ */
+export async function signInToIdentity(identityApi: IdentityApiService, user: Credentials): Promise<void> {
+  await test.step(`Sign ${user.username} in to Identity over HTTP`, async () => {
+    const form = await identityApi.openLoginForm();
+    const outcome = await identityApi.submitLogin(form, user);
+    if (outcome.status !== 302) {
+      throw new Error(`signInToIdentity: POST /Account/Login as ${user.username} -> ${outcome.status}, expected 302 (errors: ${outcome.errors.join('; ') || 'none'})`);
+    }
+    if (!(await identityApi.isSignedIn())) {
+      throw new Error(`signInToIdentity: Identity accepted ${user.username}'s login but doesn't count the context as signed in`);
     }
   });
 }

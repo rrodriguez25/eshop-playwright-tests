@@ -54,6 +54,21 @@ const LOGIN_FIELD = {
 /** The Login button's value; any other value is read as Cancel (`AccountController.cs:67`). */
 const LOGIN_BUTTON_VALUE = 'login';
 
+/** What Identity answered with one of its pages, read as far as the tests need. */
+export interface IdentityPageAnswer {
+  status: number;
+  /** The text of the page's first `<h1>`, tags dropped and whitespace collapsed; absent when it has none. */
+  heading?: string;
+}
+
+/**
+ * Identity's logout address (`AccountController.cs:146-194`). GET signs out at once, since eShop
+ * shows no logout prompt (`AccountOptions.cs:12`); POST is the prompt's form, which needs a form's
+ * anti-forgery token (`[ValidateAntiForgeryToken]`, :166). Both answer with the logged-out page.
+ */
+const LOGOUT_PATH = '/Account/Logout';
+const LOGOUT_FIELD = { logoutId: 'logoutId', antiforgeryToken: LOGIN_FIELD.antiforgeryToken } as const;
+
 /** Identity's grants page, which only a user signed in to Identity can open (`GrantsController.cs:10`, `[Authorize]`). */
 const GRANTS_PATH = '/grants';
 
@@ -124,6 +139,28 @@ export class IdentityApiService {
     };
   }
 
+  /** Opens Identity's logout address. Returns its answer without following a redirect, whatever its status. */
+  async openLogout(): Promise<IdentityPageAnswer> {
+    const response = await this.request.get(`${this.baseUrl}${LOGOUT_PATH}`, { maxRedirects: 0 });
+    return readPageAnswer(response);
+  }
+
+  /**
+   * Posts Identity's logout form with no logout id, as its confirmation page would, sending
+   * `antiforgeryToken` as the form's token when given (take it from a form opened in this context,
+   * such as `openLoginForm()`). Returns the answer without following a redirect, whatever its status.
+   */
+  async submitLogout(antiforgeryToken?: string): Promise<IdentityPageAnswer> {
+    const response = await this.request.post(`${this.baseUrl}${LOGOUT_PATH}`, {
+      maxRedirects: 0,
+      form: {
+        [LOGOUT_FIELD.logoutId]: '',
+        ...(antiforgeryToken === undefined ? {} : { [LOGOUT_FIELD.antiforgeryToken]: antiforgeryToken }),
+      },
+    });
+    return readPageAnswer(response);
+  }
+
   /**
    * Whether this context is signed in to Identity, asked of Identity itself: the grants page opens
    * (200) for a signed-in user and sends anyone else to the login form (302).
@@ -142,6 +179,12 @@ function isRedirectTo(response: APIResponse, path: string): boolean {
   const location = response.headers()['location'];
   return response.status() >= 300 && response.status() < 400 && location !== undefined
     && new URL(location, response.url()).pathname.toLowerCase() === path.toLowerCase();
+}
+
+async function readPageAnswer(response: APIResponse): Promise<IdentityPageAnswer> {
+  const html = await response.text();
+  const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
+  return { status: response.status(), ...(heading === undefined ? {} : { heading: textOf(heading) }) };
 }
 
 /** Every `<input>` in the page. An input without a `type` is a text box, as in a browser. */

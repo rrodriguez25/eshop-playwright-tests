@@ -1,6 +1,7 @@
 import { claims, expect, test } from '../../fixtures/test';
-import { CREDENTIALS_REFUSED, enterWrongPasswords, webAppAccountName } from '../../helpers/api/identity';
+import { CREDENTIALS_REFUSED, enterWrongPasswords, signInToIdentity, webAppAccountName } from '../../helpers/api/identity';
 import { uniqueName } from '../../helpers/setup/unique';
+import { LoggedOutPage } from '../../pages/logged-out-page';
 import { LoginPage } from '../../pages/login-page';
 
 /** A page on another site, asked for as the return address. `.invalid` never resolves, so no real site is reached. */
@@ -104,6 +105,52 @@ test.describe('Identity login form over HTTP', { tag: '@identity' }, () => {
     expect(outcome.location, 'Where Identity redirects after the login').toBeUndefined();
     expect(outcome.status, "Identity's status for the login").toBe(500);
     expect(await identityApi.isSignedIn(), 'Signed in to Identity after the login').toBe(false);
+  });
+});
+
+// Each test signs a user of its own in to Identity in its own request context, so a logout ends
+// no one else's sign-in.
+test.describe('Identity logout over HTTP', { tag: '@identity' }, () => {
+  /** The logged-out page's heading: 'Logout' with 'You are now logged out' under it. */
+  const LOGGED_OUT_HEADING = `${LoggedOutPage.TEXTS.heading} ${LoggedOutPage.TEXTS.loggedOut}`;
+
+  // The confirmation page eShop would show instead has the heading 'Logout' alone, and signs no one out.
+  test('Identity - GET /Account/Logout signs a signed-in user out at once and answers You are now logged out', claims('IDN-AUTH-IDENTITY-LOGOUT-NO-PROMPT', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    await signInToIdentity(identityApi, user);
+
+    const answer = await identityApi.openLogout();
+
+    expect(answer, "Identity's answer to the logout address").toEqual({ status: 200, heading: LOGGED_OUT_HEADING });
+    expect(await identityApi.isSignedIn(), 'Signed in to Identity after the logout').toBe(false);
+  });
+
+  test('Identity - GET /Account/Logout with no one signed in answers You are now logged out', claims('IDN-UI-LOGGED-OUT-ANONYMOUS', 'api'), async ({ identityApi }) => {
+    const answer = await identityApi.openLogout();
+
+    expect(answer, "Identity's answer to the logout address").toEqual({ status: 200, heading: LOGGED_OUT_HEADING });
+  });
+
+  // The form's token is bound to the signed-in user, so it is taken from a form opened after signing in.
+  test('Identity - POST /Account/Logout with the form token signs the user out and answers You are now logged out', claims('IDN-AUTH-IDENTITY-LOGOUT-POST', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    await signInToIdentity(identityApi, user);
+    const form = await identityApi.openLoginForm();
+
+    const answer = await identityApi.submitLogout(form.antiforgeryToken);
+
+    expect(answer, "Identity's answer to the posted logout").toEqual({ status: 200, heading: LOGGED_OUT_HEADING });
+    expect(await identityApi.isSignedIn(), 'Signed in to Identity after the logout').toBe(false);
+  });
+
+  test('Identity - POST /Account/Logout without the form token is refused with 400 and the user stays signed in', claims('IDN-AUTHZ-LOGOUT-NEEDS-FORM-TOKEN', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    await signInToIdentity(identityApi, user);
+
+    const answer = await identityApi.submitLogout();
+
+    expect(answer.status, "Identity's status for a logout without a form token").toBe(400);
+    expect(await identityApi.isSignedIn(), 'Signed in to Identity after the refused logout').toBe(true);
   });
 });
 
