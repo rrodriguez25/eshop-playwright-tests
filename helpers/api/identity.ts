@@ -1,4 +1,6 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { test, type APIRequest, type APIRequestContext } from '@playwright/test';
+import type { IdentityApiService } from '../../api/identity-api-service';
 
 type Credentials = { username: string; password: string };
 
@@ -42,6 +44,56 @@ export async function enterWrongPasswords(identity: LogsIn, user: Credentials, c
       if (!(outcome instanceof Error) || !outcome.message.includes(CREDENTIALS_REFUSED)) {
         throw new Error(`enterWrongPasswords: wrong password ${attempt} of ${count} for ${user.username} was not refused as a wrong password`, { cause: outcome });
       }
+    }
+  });
+}
+
+/**
+ * Signs `identityApi`'s context in to Identity with the login form, as a user opening Identity
+ * directly would: no sign-in request behind it, so Identity sends the browser to its own home
+ * (`AccountController.cs:119-121`). Throws unless the login is accepted and Identity then counts
+ * the context as signed in. Use for a user the test owns: their sign-in is what the test changes.
+ */
+export async function signInToIdentity(identityApi: IdentityApiService, user: Credentials): Promise<void> {
+  await test.step(`Sign ${user.username} in to Identity over HTTP`, async () => {
+    const form = await identityApi.openLoginForm();
+    const outcome = await identityApi.submitLogin(form, user);
+    if (outcome.status !== 302) {
+      throw new Error(`signInToIdentity: POST /Account/Login as ${user.username} -> ${outcome.status}, expected 302 (errors: ${outcome.errors.join('; ') || 'none'})`);
+    }
+    if (!(await identityApi.isSignedIn())) {
+      throw new Error(`signInToIdentity: Identity accepted ${user.username}'s login but doesn't count the context as signed in`);
+    }
+  });
+}
+
+/**
+ * The scopes the mobile app asks for in these tests: its sign-in, profile, a refresh token and the
+ * Ordering API (`src/Identity.API/Configuration/Config.cs:60-69`). The real app also asks for the
+ * basket (`src/ClientApp/Services/Identity/IdentityService.cs:140`).
+ */
+const MOBILE_APP_SCOPES = 'openid profile offline_access orders';
+
+/**
+ * Signs `user` in to eShop's mobile app as the app does: Identity's login form, then the app's
+ * sign-in request with a PKCE code challenge (the `maui` client requires one, `Config.cs:56`).
+ * Identity answers with a sign-in code sent to the app's return address, and keeps that code as the
+ * user's grant for the app, which its grants page lists until the code is used or expires
+ * (5 minutes, IdentityServer's default). The real app would trade the code for tokens with the
+ * client's secret, which the suite never copies, so the code stays unused. Identity keeps grants
+ * in memory (`src/Identity.API/Program.cs:18-37` adds no store), so nothing reaches the database.
+ * Throws unless Identity sends the code back to the app.
+ */
+export async function signInToMobileApp(identityApi: IdentityApiService, user: Credentials): Promise<void> {
+  await test.step(`Sign ${user.username} in to the mobile app`, async () => {
+    await signInToIdentity(identityApi, user);
+    const verifier = randomBytes(32).toString('base64url');
+    const codeChallenge = createHash('sha256').update(verifier).digest('base64url');
+    const request = { ...identityApi.signInRequest('mobileApp'), scope: MOBILE_APP_SCOPES, codeChallenge };
+    const answer = await identityApi.sendSignInRequest(request);
+    const returned = answer.redirectedOffIdentity === undefined ? undefined : new URL(answer.redirectedOffIdentity);
+    if (returned === undefined || !returned.toString().startsWith(request.redirectUri) || !returned.searchParams.get('code')) {
+      throw new Error(`signInToMobileApp: Identity answered ${user.username}'s mobile app sign-in with ${JSON.stringify(answer)}, expected a redirect to ${request.redirectUri} with a code`);
     }
   });
 }
