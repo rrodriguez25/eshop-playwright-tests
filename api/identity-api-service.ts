@@ -120,7 +120,7 @@ const AUTHORIZE_PATH = '/connect/authorize';
 /** Redirects followed on Identity's own origin before giving up: an error or the login form is one hop away. */
 const MAX_SIGN_IN_HOPS = 5;
 
-/** A sign-in request an app sends to Identity's authorize endpoint, without a PKCE code challenge. */
+/** A sign-in request an app sends to Identity's authorize endpoint, with an optional PKCE code challenge. */
 export interface SignInRequest {
   clientId: string;
   responseType: 'code' | 'token';

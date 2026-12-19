@@ -81,7 +81,7 @@ const MOBILE_APP_SCOPES = 'openid profile offline_access orders';
  * user's grant for the app, which its grants page lists until the code is used or expires
  * (5 minutes, IdentityServer's default). The real app would trade the code for tokens with the
  * client's secret, which the suite never copies, so the code stays unused. Identity keeps grants
- * in memory (`src/Identity.API/Program.cs:29-34` adds no store), so nothing reaches the database.
+ * in memory (`src/Identity.API/Program.cs:18-37` adds no store), so nothing reaches the database.
  * Throws unless Identity sends the code back to the app.
  */
 export async function signInToMobileApp(identityApi: IdentityApiService, user: Credentials): Promise<void> {
