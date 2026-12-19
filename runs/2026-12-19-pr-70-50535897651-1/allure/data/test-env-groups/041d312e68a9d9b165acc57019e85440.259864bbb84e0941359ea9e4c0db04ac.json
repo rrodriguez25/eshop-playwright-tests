@@ -1,0 +1,1 @@
+{"id":"041d312e68a9d9b165acc57019e85440.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/ordering.api.spec.ts › Ordering API, reads › Ordering - PUT /api/orders/ship refuses an order that does not exist","name":"Ordering - PUT /api/orders/ship refuses an order that does not exist","status":"passed","testResultsByEnv":{"default":"24982ad7a327e845f1efbb6f12613975"}}
