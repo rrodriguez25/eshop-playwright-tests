@@ -1,0 +1,1 @@
+{"id":"c4befa85586138205d0fb46a4a26c656.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/catalog.api.spec.ts › Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Creating an item returns a positive integer id","name":"Catalog - Creating an item returns a positive integer id","status":"passed","testResultsByEnv":{"default":"c582d0b0727c68dfc470a2e15aaa4c10"}}
