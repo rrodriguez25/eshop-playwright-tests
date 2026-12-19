@@ -21,7 +21,7 @@ import { OrdersPage } from '../pages/orders-page';
 import { ItemPage } from '../pages/item-page';
 import { AccessDeniedPage } from '../pages/access-denied-page';
 import { LoggedOutPage } from '../pages/logged-out-page';
-import { apiServiceFixture, identityPageFixture, pageFixture } from './factory';
+import { apiServiceFixture, pageFixture } from './factory';
 
 /**
  * The web app's login cookie lasts 60 minutes (`SessionCookieLifetimeMinutes` in eShop's
@@ -38,9 +38,9 @@ type PageFixtures = {
   checkoutPage: CheckoutPage;
   loginPage: LoginPage;
   ordersPage: OrdersPage;
-  /** Identity's page; `goto()` opens it on Identity's origin. */
+  /** Identity's page, on Identity's origin: open it with `openIdentityPage` (helpers/ui/login.ts). */
   loggedOutPage: LoggedOutPage;
-  /** Identity's page; `goto()` opens it on Identity's origin. */
+  /** Identity's page, on Identity's origin: open it with `openIdentityPage` (helpers/ui/login.ts). */
   accessDeniedPage: AccessDeniedPage;
 };
 
@@ -198,8 +198,8 @@ export const test = base.extend<
   checkoutPage: pageFixture(CheckoutPage),
   loginPage: pageFixture(LoginPage),
   ordersPage: pageFixture(OrdersPage),
-  loggedOutPage: identityPageFixture(LoggedOutPage, env.identityUrl),
-  accessDeniedPage: identityPageFixture(AccessDeniedPage, env.identityUrl),
+  loggedOutPage: pageFixture(LoggedOutPage),
+  accessDeniedPage: pageFixture(AccessDeniedPage),
 
   // APIs
   catalogApi: [apiServiceFixture(CatalogApiService, env.catalogApiUrl), { scope: 'worker' }],

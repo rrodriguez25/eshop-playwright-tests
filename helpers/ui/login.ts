@@ -1,4 +1,5 @@
 import { test, type BrowserContext, type Page } from '@playwright/test';
+import type { BasePage } from '../../pages/base-page';
 import { HeaderBar } from '../../pages/components/header-bar';
 import { HomePage } from '../../pages/home-page';
 import { LoginPage } from '../../pages/login-page';
@@ -26,6 +27,27 @@ const IDENTITY_SIGN_IN_COOKIE = /^(\.AspNetCore\.Identity\.Application|idsrv\.se
 export async function openLoginAddress(page: Page, returnUrl: string): Promise<void> {
   await test.step(`Open the web app's login address returning to ${returnUrl}`, async () => {
     await page.goto(`${WEB_APP_LOGIN_PATH}?${new URLSearchParams({ returnUrl }).toString()}`);
+  });
+}
+
+/**
+ * Opens one of Identity's own pages by its address, as a user typing it would; the caller verifies
+ * what it shows.
+ * Identity is on another origin than the web app, which page objects can't know, so it is read
+ * from where the web app's login address sends a visitor: the sign-in request to Identity
+ * (`LogIn.razor` challenges with OpenID Connect). That request goes through the browser's own
+ * context with redirects off, so nothing is followed and no sign-in completes. Needs the browser
+ * not logged in to the web app, which would send it straight back instead.
+ */
+export async function openIdentityPage(page: Page, identityPage: BasePage): Promise<void> {
+  await test.step(`Open Identity's ${identityPage.URL_PATH} by its address`, async () => {
+    const response = await page.request.get(`${WEB_APP_LOGIN_PATH}?${new URLSearchParams({ returnUrl: '/' }).toString()}`, { maxRedirects: 0 });
+    const location = response.headers()['location'];
+    const identity = location === undefined ? undefined : new URL(location, response.url());
+    if (identity === undefined || identity.origin === new URL(response.url()).origin) {
+      throw new Error(`openIdentityPage: GET ${WEB_APP_LOGIN_PATH} -> ${response.status()} ${location ?? '(no Location)'}, expected a redirect to Identity; is the browser still logged in to the web app?`);
+    }
+    await page.goto(new URL(identityPage.URL_PATH, identity.origin).toString());
   });
 }
 

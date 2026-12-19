@@ -1,5 +1,5 @@
 import { claims, expect, test } from '../../fixtures/test';
-import { dropWebAppSession, verifyNoOneSignedIn } from '../../helpers/ui/login';
+import { dropWebAppSession, openIdentityPage, verifyNoOneSignedIn } from '../../helpers/ui/login';
 
 // Logging out ends the user's sign-in, so each test logs in a user of its own.
 test.describe('Logging out', { tag: '@identity' }, () => {
@@ -30,7 +30,7 @@ test.describe('Logging out', { tag: '@identity' }, () => {
   test("Logout - Opening Identity's logout address signs the user out of Identity without asking to confirm", claims('IDN-AUTH-IDENTITY-LOGOUT-NO-PROMPT', 'ui'), async ({ page, context, loggedOutPage }) => {
     await dropWebAppSession(context);
 
-    await loggedOutPage.goto();
+    await openIdentityPage(page, loggedOutPage);
 
     await loggedOutPage.verifyLoggedOut();
     await verifyNoOneSignedIn(page);
@@ -38,8 +38,8 @@ test.describe('Logging out', { tag: '@identity' }, () => {
 });
 
 test.describe("Identity's logout address without a user", { tag: '@identity' }, () => {
-  test("Logout - Opening Identity's logout address with no one signed in shows You are now logged out", claims('IDN-UI-LOGGED-OUT-ANONYMOUS', 'ui'), async ({ loggedOutPage }) => {
-    await loggedOutPage.goto();
+  test("Logout - Opening Identity's logout address with no one signed in shows You are now logged out", claims('IDN-UI-LOGGED-OUT-ANONYMOUS', 'ui'), async ({ page, loggedOutPage }) => {
+    await openIdentityPage(page, loggedOutPage);
 
     await loggedOutPage.verifyLoggedOut();
   });

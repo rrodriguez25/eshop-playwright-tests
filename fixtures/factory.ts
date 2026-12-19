@@ -1,7 +1,6 @@
 import type { APIRequestContext, Page, PlaywrightWorkerArgs } from '@playwright/test';
 
 type PageObjectClass<T> = new (page: Page) => T;
-type IdentityPageObjectClass<T> = new (page: Page, identityUrl: string) => T;
 type ApiServiceClass<T> = new (request: APIRequestContext, baseUrl: string) => T;
 
 /**
@@ -14,20 +13,6 @@ type ApiServiceClass<T> = new (request: APIRequestContext, baseUrl: string) => T
 export function pageFixture<T>(PageObject: PageObjectClass<T>) {
   return async ({ page }: { page: Page }, use: (pageObject: T) => Promise<void>): Promise<void> => {
     await use(new PageObject(page));
-  };
-}
-
-/**
- * Fixture that gives each test a new instance of a page object on Identity's own origin, which
- * `goto()` needs because the page isn't on the web app's (`baseURL`).
- *
- * ```ts
- * loggedOutPage: identityPageFixture(LoggedOutPage, env.identityUrl),
- * ```
- */
-export function identityPageFixture<T>(PageObject: IdentityPageObjectClass<T>, identityUrl: string) {
-  return async ({ page }: { page: Page }, use: (pageObject: T) => Promise<void>): Promise<void> => {
-    await use(new PageObject(page, identityUrl));
   };
 }
 

@@ -1,10 +1,11 @@
-import { test, type Locator, type Page, type Response } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { BasePage } from './base-page';
 
 /**
  * Identity's access-denied page at `/Account/AccessDenied`, on Identity's own origin. Anyone may
  * open it, and no eShop flow sends a user there, so it is reached by its address. Mapped in full:
- * a heading and one paragraph.
+ * a heading and one paragraph. `goto()` doesn't apply (the page lives on another origin); open it
+ * with `openIdentityPage` (helpers/ui/login.ts).
  * Source: eShop `src/Identity.API/Views/Account/AccessDenied.cshtml`, served by
  * `Quickstart/Account/AccountController.cs:196-200`.
  */
@@ -20,8 +21,7 @@ export class AccessDeniedPage extends BasePage {
   readonly heading: Locator;
   readonly message: Locator;
 
-  /** `identityUrl` is Identity's origin, which `goto()` opens the page on: the page isn't on the web app's. */
-  constructor(page: Page, private readonly identityUrl: string) {
+  constructor(page: Page) {
     super(page);
     const main = page.getByRole('main');
     this.heading = main.getByRole('heading', { level: 1, name: AccessDeniedPage.TEXTS.heading, exact: true });
@@ -29,14 +29,13 @@ export class AccessDeniedPage extends BasePage {
     this.readyIndicator = this.heading;
   }
 
-  /** Opens the page by its address on Identity. */
-  override async goto(): Promise<Response | null> {
-    return test.step(`Open AccessDeniedPage at ${this.URL_PATH} on Identity`, () =>
-      this.page.goto(new URL(this.URL_PATH, this.identityUrl).toString()));
+  /** Not available: `goto()` opens paths on the web app's origin, and this page is on Identity's. */
+  override async goto(): Promise<never> {
+    throw new Error("AccessDeniedPage.goto(): the page is on Identity's origin; open it with openIdentityPage (helpers/ui/login.ts)");
   }
 
-  /** Not available: the page reads no query. */
+  /** Not available, for the same reason as `goto()`. */
   override async gotoWithQuery(): Promise<never> {
-    throw new Error('AccessDeniedPage.gotoWithQuery(): the page reads no query; use goto()');
+    throw new Error("AccessDeniedPage.gotoWithQuery(): the page is on Identity's origin; open it with openIdentityPage (helpers/ui/login.ts)");
   }
 }

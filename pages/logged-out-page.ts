@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BasePage } from './base-page';
 
 /**
@@ -6,6 +6,8 @@ import { BasePage } from './base-page';
  * origin. With no logout prompt (eShop `AccountOptions.ShowLogoutPrompt` is false), opening the
  * address signs the user out of Identity and shows this page straight away. Mapped only as far as
  * the tests use it so far: the heading, which reads 'Logout' with 'You are now logged out' under it.
+ * `goto()` doesn't apply (the page lives on another origin); open it with `openIdentityPage`
+ * (helpers/ui/login.ts).
  * Source: eShop `src/Identity.API/Views/Account/LoggedOut.cshtml`, served by
  * `Quickstart/Account/AccountController.cs:146-194`.
  */
@@ -21,22 +23,20 @@ export class LoggedOutPage extends BasePage {
   /** The page's one heading: 'Logout', with 'You are now logged out' in a `<small>` inside it. */
   readonly heading: Locator;
 
-  /** `identityUrl` is Identity's origin, which `goto()` opens the page on: the page isn't on the web app's. */
-  constructor(page: Page, private readonly identityUrl: string) {
+  constructor(page: Page) {
     super(page);
     this.heading = page.getByRole('main').getByRole('heading', { level: 1, name: LoggedOutPage.TEXTS.heading });
     this.readyIndicator = this.heading;
   }
 
-  /** Opens Identity's logout address, as a user typing it would. */
-  override async goto(): Promise<Response | null> {
-    return test.step(`Open LoggedOutPage at ${this.URL_PATH} on Identity`, () =>
-      this.page.goto(new URL(this.URL_PATH, this.identityUrl).toString()));
+  /** Not available: `goto()` opens paths on the web app's origin, and this page is on Identity's. */
+  override async goto(): Promise<never> {
+    throw new Error("LoggedOutPage.goto(): the page is on Identity's origin; open it with openIdentityPage (helpers/ui/login.ts)");
   }
 
-  /** Not available: no test opens Identity's logout address with a query yet. */
+  /** Not available, for the same reason as `goto()`. */
   override async gotoWithQuery(): Promise<never> {
-    throw new Error('LoggedOutPage.gotoWithQuery(): not mapped; open the logout address with goto()');
+    throw new Error("LoggedOutPage.gotoWithQuery(): the page is on Identity's origin; open it with openIdentityPage (helpers/ui/login.ts)");
   }
 
   /** Checks the page says the user is now logged out. */
