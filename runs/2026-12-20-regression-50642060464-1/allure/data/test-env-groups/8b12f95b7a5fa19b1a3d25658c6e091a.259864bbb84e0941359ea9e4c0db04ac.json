@@ -1,0 +1,1 @@
+{"id":"8b12f95b7a5fa19b1a3d25658c6e091a.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/ordering.api.spec.ts › Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token","name":"Ordering - POST /api/orders/draft returns 401 without a token","status":"passed","testResultsByEnv":{"default":"fe13613e65faf0905b3721892417b8c5"}}
