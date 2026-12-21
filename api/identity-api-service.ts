@@ -35,9 +35,14 @@ export interface LoginOutcome {
   status: number;
   /** Where a redirect sends the browser, resolved; absent when the answer isn't a redirect. */
   location?: string;
+  /** The Identity page a redirect sends the browser to, when it is the grants page or the login form. */
+  landsOn?: IdentityLanding;
   /** The messages the form's error summary lists, in order; empty when it shows none. */
   errors: string[];
 }
+
+/** The Identity pages a redirect is told apart by. */
+export type IdentityLanding = 'grants page' | 'login form';
 
 /**
  * Identity's login form. eShop `src/Identity.API/Views/Account/Login.cshtml`, posted to
@@ -104,15 +109,19 @@ export interface GrantsPage {
   grants: ListedGrant[];
   /** The anti-forgery token the page's revoke forms carry; absent when no app is listed, so no form is rendered. */
   antiforgeryToken?: string;
+  /** The message shown when no app is listed (`Views/Grants/Index.cshtml:9-18`); absent when apps are listed. */
+  noAppsMessage?: string;
 }
 
-/** What Identity answered a posted revoke with. */
-export interface RevokeOutcome {
+/** What Identity answered a request with, read for where it sends the browser: a posted revoke, or the grants page asked for. */
+export interface RedirectOutcome {
   status: number;
   /** Where a redirect sends the browser, resolved; absent when the answer isn't a redirect. */
   location?: string;
   /** The Identity page a redirect sends the browser to, when it is the grants page or the login form. */
-  landsOn?: 'grants page' | 'login form';
+  landsOn?: IdentityLanding;
+  /** The return address a redirect to the login form carries, for `openLoginForm()`; absent on any other answer. */
+  returnUrl?: string;
 }
 
 /** Identity's OAuth authorize endpoint (Duende IdentityServer's default path), where an app's sign-in request starts. */
@@ -357,10 +366,11 @@ export class IdentityApiService {
         ...(fields.withoutAntiforgeryToken ? {} : { [LOGIN_FIELD.antiforgeryToken]: form.antiforgeryToken }),
       },
     });
-    const location = response.headers()['location'];
+    const { status, location, landsOn } = readRedirect(response);
     return {
-      status: response.status(),
-      ...(location === undefined ? {} : { location: new URL(location, response.url()).toString() }),
+      status,
+      ...(location === undefined ? {} : { location }),
+      ...(landsOn === undefined ? {} : { landsOn }),
       errors: response.status() === 200 ? readErrorSummary(await response.text()) : [],
     };
   }
@@ -425,7 +435,22 @@ export class IdentityApiService {
     const cards = html.split(/<div\b[^>]*class="card"[^>]*>/i).slice(1);
     const grants = cards.map(card => readGrant(card));
     const antiforgeryToken = readInputs(html).find(input => input.name === REVOKE_FIELD.antiforgeryToken)?.value;
-    return { grants, ...(antiforgeryToken === undefined ? {} : { antiforgeryToken }) };
+    const noAppsMessage = /<div\b[^>]*class="[^"]*\balert-info\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(html)?.[1];
+    return {
+      grants,
+      ...(antiforgeryToken === undefined ? {} : { antiforgeryToken }),
+      ...(noAppsMessage === undefined ? {} : { noAppsMessage: textOf(noAppsMessage) }),
+    };
+  }
+
+  /**
+   * Asks for Identity's grants page and returns the answer without following a redirect, whatever
+   * its status: for a context not signed in, where Identity sends it instead. Outside any OpenAPI
+   * document (Identity publishes none), so not contract-checked.
+   */
+  async requestGrants(): Promise<RedirectOutcome> {
+    const response = await this.request.get(`${this.baseUrl}${GRANTS_PATH}`, { maxRedirects: 0 });
+    return readRedirect(response);
   }
 
   /**
@@ -434,7 +459,7 @@ export class IdentityApiService {
    * Identity's answer without following a redirect, whatever its status. Outside any OpenAPI
    * document (Identity publishes none), so not contract-checked.
    */
-  async revokeAccess(clientId: string, antiforgeryToken?: string): Promise<RevokeOutcome> {
+  async revokeAccess(clientId: string, antiforgeryToken?: string): Promise<RedirectOutcome> {
     const response = await this.request.post(`${this.baseUrl}${REVOKE_PATH}`, {
       maxRedirects: 0,
       form: {
@@ -442,13 +467,7 @@ export class IdentityApiService {
         ...(antiforgeryToken === undefined ? {} : { [REVOKE_FIELD.antiforgeryToken]: antiforgeryToken }),
       },
     });
-    const location = response.headers()['location'];
-    const landsOn = isRedirectTo(response, GRANTS_PATH) ? 'grants page' : isRedirectTo(response, LOGIN_PATH) ? 'login form' : undefined;
-    return {
-      status: response.status(),
-      ...(location === undefined ? {} : { location: new URL(location, response.url()).toString() }),
-      ...(landsOn === undefined ? {} : { landsOn }),
-    };
+    return readRedirect(response);
   }
 
   /**
@@ -469,6 +488,20 @@ function isRedirectTo(response: APIResponse, path: string): boolean {
   const location = response.headers()['location'];
   return response.status() >= 300 && response.status() < 400 && location !== undefined
     && new URL(location, response.url()).pathname.toLowerCase() === path.toLowerCase();
+}
+
+/** Reads where an answer sends the browser: its status, `Location`, the Identity page it lands on and, for the login form, the return address it carries. */
+function readRedirect(response: APIResponse): RedirectOutcome {
+  const location = response.headers()['location'];
+  const resolved = location === undefined ? undefined : new URL(location, response.url());
+  const landsOn = isRedirectTo(response, GRANTS_PATH) ? 'grants page' : isRedirectTo(response, LOGIN_PATH) ? 'login form' : undefined;
+  const returnUrl = landsOn === 'login form' ? resolved?.searchParams.get(LOGIN_FIELD.returnUrl) ?? undefined : undefined;
+  return {
+    status: response.status(),
+    ...(resolved === undefined ? {} : { location: resolved.toString() }),
+    ...(landsOn === undefined ? {} : { landsOn }),
+    ...(returnUrl === undefined ? {} : { returnUrl }),
+  };
 }
 
 async function readPageAnswer(response: APIResponse): Promise<IdentityPageAnswer> {

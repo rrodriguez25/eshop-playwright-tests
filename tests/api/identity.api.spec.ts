@@ -338,6 +338,26 @@ test.describe('Identity lockout', { tag: '@identity' }, () => {
   });
 });
 
+test.describe('Identity grants page sign-in over HTTP', { tag: '@identity' }, () => {
+  test('Identity - GET /grants with no sign-in to Identity redirects to the login form', claims('IDN-AUTHZ-GRANTS-NEEDS-LOGIN', 'api'), async ({ identityApi }) => {
+    const outcome = await identityApi.requestGrants();
+
+    expect(outcome, "Identity's answer to the grants page").toMatchObject({ status: 302, landsOn: 'login form' });
+  });
+
+  // The login form is opened with the return address Identity's redirect from the grants page carried.
+  test('Identity - Login from the form the grants page redirected to lands on the grants page', claims('IDN-AUTHZ-GRANTS-NEEDS-LOGIN', 'api'), async ({ identityApi, testData }) => {
+    const user = await testData.users.create();
+    const { returnUrl } = await identityApi.requestGrants();
+    const form = await identityApi.openLoginForm(returnUrl);
+
+    const outcome = await identityApi.submitLogin(form, user);
+
+    expect(outcome, "Identity's answer to the login").toMatchObject({ status: 302, landsOn: 'grants page' });
+    await expect(identityApi.openGrants(), 'The grants page after the login').resolves.toMatchObject({ grants: [] });
+  });
+});
+
 // Revoking changes a user's grants, so each test signs in users of its own. The mobile app's grant
 // is the sign-in code Identity keeps for it (signInToMobileApp), listed for 5 minutes.
 test.describe('Identity grants over HTTP', { tag: '@identity' }, () => {
@@ -345,6 +365,18 @@ test.describe('Identity grants over HTTP', { tag: '@identity' }, () => {
   /** The mobile app as the grants page lists it, under the client id it signs in with (`identityApi.signInRequest('mobileApp').clientId`). */
   const mobileAppGrant = (clientId: string): ListedGrant =>
     ({ clientId, appName: mobileApp.name, identityGrants: [...mobileApp.identityGrants], apiGrants: [...mobileApp.apiGrants] });
+
+  // identity.logIn() logs in to the web app as its browser does, through Identity; the session it
+  // returns holds Identity's sign-in too, so the grants page opens with it.
+  test('Identity - GET /grants for a user who only logged in to the web app lists no app and says You have not given access to any applications', claims('IDN-READ-GRANTS-EMPTY', 'api'), async ({ identity, identityApi, testData }) => {
+    const user = await testData.users.create();
+    const webAppBrowser = await identityApi.newSession(await identity.logIn(user));
+
+    const grantsPage = await webAppBrowser.openGrants();
+
+    expect(grantsPage.grants, 'Apps the grants page lists').toEqual([]);
+    expect(grantsPage.noAppsMessage, 'Message the grants page shows').toBe(GrantsPage.TEXTS.noApps);
+  });
 
   test('Identity - GET /grants after a sign-in to the mobile app lists eShop MAUI OpenId Client with its identity and API grants', claims('IDN-READ-GRANTS-LISTS-APP', 'api'), async ({ identityApi, testData }) => {
     const mobileAppId = identityApi.signInRequest('mobileApp').clientId;

@@ -2,7 +2,7 @@ import { test as base, expect, type APIRequestContext } from '@playwright/test';
 import { CatalogApiService } from '../api/catalog-api-service';
 import { IdentityApiService } from '../api/identity-api-service';
 import { OrderingApiService } from '../api/ordering-api-service';
-import { IdentityClient, type Credentials } from '../auth/identity-client';
+import { IdentityClient, type Credentials, type SessionState } from '../auth/identity-client';
 import { SessionStore } from '../auth/session-store';
 import { env } from '../config/env';
 import { SESSION_DIR } from '../config/paths';
@@ -66,8 +66,10 @@ type ApiFixtures = {
    * the apps it registers send. Each test gets a request context of its own, with no cookies at
    * the start, that keeps Identity's cookies between calls. `identityApi.newSession()` gives
    * another one, as a second browser or device would be: a second user, or someone not signed in.
+   * `identityApi.newSession(session)` starts from a session `identity.logIn()` returned, as the
+   * browser of a user who logged in to the web app.
    */
-  identityApi: IdentityApiService & { newSession(): Promise<IdentityApiService> };
+  identityApi: IdentityApiService & { newSession(session?: SessionState): Promise<IdentityApiService> };
 };
 
 type ApiWorkerFixtures = {
@@ -233,8 +235,8 @@ export const test = base.extend<
   // set empty so a static user's saved Identity cookie never carries over.
   identityApi: async ({ playwright }, use) => {
     const requests: APIRequestContext[] = [];
-    const newSession = async (): Promise<IdentityApiService> => {
-      const request = await playwright.request.newContext({ ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
+    const newSession = async (session?: SessionState): Promise<IdentityApiService> => {
+      const request = await playwright.request.newContext({ ignoreHTTPSErrors: true, storageState: session ?? { cookies: [], origins: [] } });
       requests.push(request);
       return new IdentityApiService(request, env.identityUrl, { webAppUrl: env.baseUrl, orderingSwaggerUi: TOKEN_CLIENTS.ordering });
     };
