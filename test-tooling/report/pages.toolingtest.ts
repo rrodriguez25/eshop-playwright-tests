@@ -347,6 +347,14 @@ test('Metadata - A seeded-faults run is titled so', () => {
     'Regression with seeded faults on feat/x');
 });
 
+test('Metadata - A seeded-faults run names the seeded eShop commit it tested', () => {
+  const versions = { playwright: '1', chromium: '1' };
+  const env = { ESHOP_REF: 'clean-sha', ESHOP_SEEDED_REF: 'seeded-sha' };
+
+  assert.equal(collectMetadata({ ...env, SEEDED_FAULTS: 'true' }, '2026-12-14T04:00:00Z', versions).eshopRef, 'seeded-sha');
+  assert.equal(collectMetadata({ ...env, SEEDED_FAULTS: 'false' }, '2026-12-14T04:00:00Z', versions).eshopRef, 'clean-sha');
+});
+
 test('Metadata - The tested eShop repository comes from ESHOP_REPOSITORY, dotnet/eShop when unset', () => {
   const versions = { playwright: '1', chromium: '1' };
 

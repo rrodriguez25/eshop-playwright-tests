@@ -77,7 +77,8 @@ export function collectMetadata(env: NodeJS.ProcessEnv, startedAt: string, versi
     startedAt,
     branch,
     eshopRepository: env.ESHOP_REPOSITORY || 'dotnet/eShop',
-    eshopRef: env.ESHOP_REF ?? 'unknown',
+    // A seeded-faults run tests the seeded branch's commit, not ESHOP_REF (docs/seeded-faults.md).
+    eshopRef: (env.SEEDED_FAULTS === 'true' ? env.ESHOP_SEEDED_REF : env.ESHOP_REF) ?? 'unknown',
     environment: env.TEST_ENVIRONMENT || 'Local',
     suiteCommit: env.GITHUB_SHA ?? 'local',
     runnerOs: [env.RUNNER_OS, env.ImageOS].filter(Boolean).join(' ') || process.platform,

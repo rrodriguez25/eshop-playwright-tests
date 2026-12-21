@@ -147,16 +147,21 @@ jobs:
       # The seeded environment fault (data/seeded-faults.json): with OrderProcessor gone no order
       # leaves Submitted, while preflight (logins, databases) still passes. Fails loudly when there
       # is nothing to stop or it comes back, so the fault can't silently go missing.
+      # Matches the built service only (eshop/artifacts/bin/OrderProcessor/<config>/OrderProcessor), not
+      # the msbuild call Aspire runs before launching it: wait-for-eshop.sh doesn't wait for
+      # OrderProcessor, so it may still be starting, and killing that msbuild would only delay it.
       - name: Stop OrderProcessor (seeded faults)
         if: ${{ inputs.seed_faults }}
         run: |
-          pgrep -af OrderProcessor || { echo "::error::OrderProcessor is not running, so there is nothing to stop"; exit 1; }
-          pkill -f OrderProcessor
-          for _ in $(seq 30); do pgrep -f OrderProcessor > /dev/null || break; sleep 1; done
-          if pgrep -f OrderProcessor > /dev/null; then echo "::error::OrderProcessor did not stop"; exit 1; fi
+          service='/artifacts/bin/OrderProcessor/[^/ ]+/OrderProcessor( |$)'
+          for _ in $(seq 180); do pgrep -f "$service" > /dev/null && break; sleep 1; done
+          pgrep -af "$service" || { echo "::error::OrderProcessor did not start within 180 s, so there is nothing to stop"; exit 1; }
+          pkill -f "$service"
+          for _ in $(seq 30); do pgrep -f "$service" > /dev/null || break; sleep 1; done
+          if pgrep -f "$service" > /dev/null; then echo "::error::OrderProcessor did not stop"; exit 1; fi
           # Aspire could start a project again; make sure it stays down.
-          sleep 20
-          if pgrep -af OrderProcessor; then echo "::error::OrderProcessor was started again"; exit 1; fi
+          sleep 30
+          if pgrep -af "$service"; then echo "::error::OrderProcessor was started again"; exit 1; fi
           echo "OrderProcessor stopped"
 
       - name: Write .env
