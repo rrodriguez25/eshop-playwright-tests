@@ -1,0 +1,1 @@
+{"id":"6a9d89f05cfd293473421afff81547bb.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/catalog.api.spec.ts › Catalog API › GET /api/catalog/items/:id/pic › Catalog - Picture of an item with no picture name returns 404","name":"Catalog - Picture of an item with no picture name returns 404","status":"passed","testResultsByEnv":{"default":"6fb1a75893861f605037fdb125b3d8c6"}}
