@@ -68,7 +68,7 @@ Agents work from two sources and need both:
 
 | Source | Shows | Misses |
 | --- | --- | --- |
-| eShop's source (`C:\GitHub\eShop`, read-only) | Everything a page or endpoint can do: every branch, state and rule | How it actually renders and behaves at runtime |
+| eShop's source (`C:\GitHub\eShop`, our fork; read-only to every agent here) | Everything a page or endpoint can do: every branch, state and rule | How it actually renders and behaves at runtime |
 | The running app (Playwright MCP, the APIs, the database) | The real rendered page, accessible names, live data | Anything the current user, data or moment doesn't trigger |
 
 ### Mapping a page object from both

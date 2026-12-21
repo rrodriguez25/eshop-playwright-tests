@@ -4,7 +4,8 @@
 
 A Playwright and TypeScript test suite for [eShop](https://github.com/dotnet/eShop), Microsoft's
 .NET reference application. It covers the web UI and the HTTP APIs, and is built to run in parallel
-and in CI.
+and in CI. It tests [our fork of eShop](https://github.com/rrodriguez25/eShop), where the bugs the
+suite finds are fixed through pull requests.
 
 ## Stack
 
@@ -49,8 +50,9 @@ and in CI.
 ### Run eShop
 
 ```powershell
-git clone https://github.com/dotnet/eShop.git
+git clone https://github.com/rrodriguez25/eShop.git
 cd eShop
+git remote add upstream https://github.com/dotnet/eShop.git
 dotnet run --project src/eShop.AppHost/eShop.AppHost.csproj
 ```
 
@@ -249,7 +251,8 @@ Scenario catalog rows per module, and how many have tests.
 ## Credits
 
 eShop is © Microsoft and the .NET Foundation, released under the MIT license. This repository
-contains only tests; it does not include or modify eShop's source.
+contains only tests; it does not include eShop's source. Fixes to eShop live in the fork,
+[rrodriguez25/eShop](https://github.com/rrodriguez25/eShop).
 
 ## License
 

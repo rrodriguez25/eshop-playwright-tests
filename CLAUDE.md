@@ -8,8 +8,10 @@ read it before changing anything.
 
 - Everything here is written from scratch. Never copy code, skills, prompts or internal
   documentation from an employer's repository, and never cite one as a source.
-- This repo contains only tests. Never copy or modify eShop's source; eShop lives in its own
-  clone (`C:\GitHub\eShop` on the author's machine).
+- This repo contains only tests. Never copy eShop's source here or change it from here. The suite
+  tests our fork, `rrodriguez25/eShop`, where logged bugs are fixed only through pull requests in
+  the fork; it lives in its own clone (`C:\GitHub\eShop` on the author's machine, `origin` the
+  fork, `upstream` Microsoft's `dotnet/eShop`).
 - No secrets in the repo. `.env` is gitignored; `.env.example` holds only local URLs.
 
 ## Toolchain
