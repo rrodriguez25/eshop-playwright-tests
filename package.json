@@ -26,6 +26,7 @@
     "test:loop": "node --test \"loop/**/*.test.mjs\"",
     "check:scenarios": "tsx scripts/check-scenarios.ts",
     "check:tags": "tsx scripts/check-tags.ts",
+    "check:seeded": "tsx scripts/check-seeded.ts",
     "scenarios:report": "tsx scripts/scenarios-report.ts",
     "inventory:generate": "tsx scripts/generate-inventory.ts"
   },

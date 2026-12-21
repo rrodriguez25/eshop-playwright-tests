@@ -1,0 +1,47 @@
+[
+  {
+    "id": "seeded-line-total",
+    "kind": "eshop-bug",
+    "description": "The cart's line total shows the unit price, ignoring the quantity",
+    "cause": {
+      "commit": "seed: cart line total ignores quantity",
+      "file": "src/WebApp/Components/Pages/Cart/CartPage.razor"
+    },
+    "tests": [
+      "Basket - Line total is unit price times quantity"
+    ]
+  },
+  {
+    "id": "seeded-continue-shopping",
+    "kind": "test-issue",
+    "description": "The cart's Continue shopping link is renamed Keep shopping on purpose; the test still expects the old name",
+    "cause": {
+      "commit": "seed: rename Continue shopping to Keep shopping",
+      "file": "src/WebApp/Components/Pages/Cart/CartPage.razor"
+    },
+    "tests": [
+      "Basket - Continue shopping opens the catalog"
+    ]
+  },
+  {
+    "id": "seeded-order-processor-down",
+    "kind": "environment",
+    "description": "OrderProcessor is stopped after eShop starts, so no order leaves Submitted",
+    "cause": {
+      "step": "Stop OrderProcessor (seeded faults)"
+    },
+    "tests": [
+      "Ordering - Order for items in stock becomes Paid by itself",
+      "Ordering - Open orders page shows an order's new status without a reload",
+      "Ordering - Open orders page shows Cancelled without a reload when stock is short",
+      "Ordering - Order for more units than in stock is cancelled",
+      "Ordering - A customer buys two products: the order is Paid and the stock drops",
+      "Ordering - PUT /api/orders/ship ships a Paid order",
+      "Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid",
+      "Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped",
+      "Ordering - Paying an order lowers each product's available stock by the units ordered",
+      "Ordering - Order cancelled for lack of stock names the products without stock",
+      "Ordering - Two orders for the last unit: one is paid, the other cancelled"
+    ]
+  }
+]
