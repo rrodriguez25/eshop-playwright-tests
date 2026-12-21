@@ -53,15 +53,20 @@ export function suggestBugUpdates(records: KnownBugRecord[], bugs: Record<string
   return suggestions;
 }
 
-/** A copy of `bugs` with the status changes applied: `mark-fixed` and `reopen` only. Key order is kept. */
-export function applyBugUpdates(bugs: Record<string, BugEntry>, suggestions: BugSuggestion[]): Record<string, BugEntry> {
+/**
+ * A copy of `bugs` with the status changes applied: `mark-fixed` and `reopen` only. Key order is kept.
+ * Marking fixed records `today` (`YYYY-MM-DD`) as `fixedOn`; reopening drops `fixedOn` and `fix`,
+ * since that fix didn't hold.
+ */
+export function applyBugUpdates(bugs: Record<string, BugEntry>, suggestions: BugSuggestion[], today: string): Record<string, BugEntry> {
   const updated: Record<string, BugEntry> = {};
   for (const [bugId, entry] of Object.entries(bugs)) {
     const suggestion = suggestions.find(candidate => candidate.bugId === bugId);
     if (suggestion?.action === 'mark-fixed') {
-      updated[bugId] = { ...entry, status: 'fixed' };
+      updated[bugId] = { ...entry, status: 'fixed', fixedOn: today };
     } else if (suggestion?.action === 'reopen') {
-      updated[bugId] = { ...entry, status: 'open' };
+      const { fixedOn: _fixedOn, fix: _fix, ...rest } = entry;
+      updated[bugId] = { ...rest, status: 'open' };
     } else {
       updated[bugId] = { ...entry };
     }

@@ -50,13 +50,32 @@ test('Bugs sync - Applying suggestions changes only statuses', () => {
   const before = structuredClone(bugs);
   const suggestions = suggestBugUpdates([record('o1', 'looks-fixed'), record('f1', 'regressed'), record('f2', 'stale')], bugs);
 
-  const after = applyBugUpdates(bugs, suggestions);
+  const after = applyBugUpdates(bugs, suggestions, TODAY);
 
   assert.equal(after.o1?.status, 'fixed');
   assert.equal(after.f1?.status, 'open');
   assert.deepEqual(after.f2, bugs.f2);
   assert.deepEqual(Object.keys(after), Object.keys(bugs));
   assert.deepEqual(bugs, before, 'the input is not mutated');
+});
+
+const TODAY = '2026-12-21';
+const FIX_URL = 'https://github.com/rrodriguez25/eShop/pull/1';
+
+test('Bugs sync - Marking a bug fixed records today as fixedOn and keeps its fix link', () => {
+  const linked: Record<string, BugEntry> = { o1: { title: 'Open one', priority: 'low', status: 'open', fix: FIX_URL } };
+
+  const after = applyBugUpdates(linked, suggestBugUpdates([record('o1', 'looks-fixed')], linked), TODAY);
+
+  assert.deepEqual(after.o1, { title: 'Open one', priority: 'low', status: 'fixed', fix: FIX_URL, fixedOn: TODAY });
+});
+
+test('Bugs sync - Reopening a bug drops its fixedOn and fix', () => {
+  const fixed: Record<string, BugEntry> = { f1: { title: 'Fixed one', priority: 'low', status: 'fixed', fixedOn: '2026-12-01', fix: FIX_URL } };
+
+  const after = applyBugUpdates(fixed, suggestBugUpdates([record('f1', 'regressed')], fixed), TODAY);
+
+  assert.deepEqual(after.f1, { title: 'Fixed one', priority: 'low', status: 'open' });
 });
 
 test('Bugs sync - Report parser reads a known-bugs report', () => {
