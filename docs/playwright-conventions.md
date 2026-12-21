@@ -503,6 +503,7 @@ export class CheckoutPage extends BasePage {
 pnpm typecheck
 pnpm check:scenarios              # catalogs and claims
 pnpm check:tags                   # every test's tags and the Scoped tests checkboxes
+pnpm check:seeded                 # the seeded faults' answer key, when a test is renamed or removed
 pnpm test:tooling                 # when test-tooling/ changed
 pnpm exec playwright test <spec> --repeat-each=2   # each new or changed spec, headless
 ```

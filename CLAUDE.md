@@ -20,6 +20,9 @@ read it before changing anything.
 - `pnpm test`, `pnpm test:ui`, `pnpm test:api`, `pnpm typecheck`, `pnpm report`.
 - Tags: `pnpm check:tags` (every test's tags and the Scoped tests checkboxes against
   `test-tooling/tags/tags.json` and the modules).
+- Seeded faults: `pnpm check:seeded` (the answer key `data/seeded-faults.json` against the
+  suite's test titles). Regression's Seed faults box tests the fork's `seeded-faults` branch;
+  rules in `docs/seeded-faults.md`. Loop B must never read the key.
 - Scenario catalog: `pnpm check:scenarios`, `pnpm scenarios:report [module] [--unclaimed]`,
   `pnpm inventory:generate` (needs `ESHOP_SOURCE_DIR` in `.env`), `pnpm test:tooling`. Scripts in
   `scripts/*.ts` run with `tsx`.

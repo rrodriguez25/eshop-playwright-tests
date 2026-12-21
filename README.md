@@ -134,6 +134,7 @@ reads your eShop clone from `ESHOP_SOURCE_DIR`:
 ```powershell
 pnpm check:scenarios           # check the catalogs and every claims() in the specs
 pnpm check:tags                # check every test's tags and the Scoped tests checkboxes
+pnpm check:seeded              # check the seeded faults' answer key (docs/seeded-faults.md)
 pnpm scenarios:report catalog  # rows, claiming tests, covered/blocked/missing per layer
 pnpm scenarios:report catalog --unclaimed  # also the tests that claim no row
 pnpm inventory:generate        # rebuild the screen and endpoint lists from eShop's source
@@ -144,7 +145,7 @@ pnpm test:loop                 # the loop scripts' own tests
 ### CI
 
 - **CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request: typecheck,
-  the tooling and loop tests, `check:scenarios` and `check:tags`. It needs no eShop.
+  the tooling and loop tests, `check:scenarios`, `check:tags` and `check:seeded`. It needs no eShop.
 - **Regression** (`.github/workflows/regression.yml`), daily at 09:05 UTC (4:05 am EST) on `main`, and by hand
   from the Actions tab (Run workflow: pick the branch): always the whole suite, in 2 shards. Its history and reports are
   full runs only. Each run publishes an Allure report and a run summary saying whether it is
@@ -155,7 +156,9 @@ pnpm test:loop                 # the loop scripts' own tests
   [coverage](https://rrodriguez25.github.io/eshop-playwright-tests/coverage/), as does a run by hand on
   `main` with "measure coverage" ticked. A run on another
   branch publishes its own report and changes none of these. Rules:
-  [`docs/reporting.md`](docs/reporting.md).
+  [`docs/reporting.md`](docs/reporting.md). On a branch, **Seed faults** runs it against our
+  fork's `seeded-faults` branch, with faults planted on purpose, so the report shows real failures
+  to triage, checked against an answer key: [`docs/seeded-faults.md`](docs/seeded-faults.md).
 - **Scoped tests** (`.github/workflows/scoped-tests.yml`): part of the suite.
   - By hand from the Actions tab: tick the tags to run, one checkbox per registered tag: each
     module (`catalog`, `basket`, `ordering`, `identity`, `webhooks`, `assistant-bot`), `suite`,
