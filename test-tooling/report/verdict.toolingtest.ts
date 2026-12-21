@@ -132,6 +132,11 @@ test('Publish plan - A branch run appends nothing', () => {
     { appendHistory: false, updateLatest: false, updateBadge: false, measureCoverage: false });
 });
 
+test('Publish plan - A seeded-faults run shares nothing, even on main', () => {
+  assert.deepEqual(publishPlan({ isMain: true, isScheduled: true, isSeeded: true, coverageRequested: true, verdict: READY }),
+    { appendHistory: false, updateLatest: false, updateBadge: false, measureCoverage: false });
+});
+
 test('Publish plan - A manual main run measures coverage when asked to, a branch run never does', () => {
   assert.equal(publishPlan({ isMain: true, isScheduled: false, coverageRequested: true, verdict: READY }).measureCoverage, true);
   assert.equal(publishPlan({ isMain: false, isScheduled: false, coverageRequested: true, verdict: READY }).measureCoverage, false);

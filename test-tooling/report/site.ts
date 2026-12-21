@@ -40,6 +40,8 @@ export interface SiteInput {
   isScheduled: boolean;
   /** A Scoped tests run: it tests a selection, so it changes no shared folder. */
   isScoped?: boolean;
+  /** A seeded-faults run (docs/seeded-faults.md): changes no shared folder and reads no Allure history. */
+  isSeeded?: boolean;
   /** Measure coverage although not scheduled: a Regression started by hand on main with the box ticked. */
   coverageRequested?: boolean;
   /** `KEEP_DAYS`: how many days the publish keeps run folders (default 14). */
@@ -61,6 +63,7 @@ export interface SiteOutcome {
 }
 
 const TREND_NOTE = "main's trend; this run is not in it";
+const SEEDED_TREND_NOTE = 'Seeded faults run: no history, so nothing is marked flaky';
 const TESTS_DIR_PREFIX = /^tests\//;
 
 /** How Allure names a test: its file relative to Playwright's testDir, then its title path. */
@@ -137,19 +140,20 @@ export function buildSite(input: SiteInput): SiteOutcome {
 
   // 1. Verdict and plan.
   const verdict = decideVerdict({ tests, expectedTests: input.expectedTests, shards: input.shards, shardsReported: input.shardsReported });
-  const plan = publishPlan({ isMain: input.isMain, isScheduled: input.isScheduled, isScoped: input.isScoped, coverageRequested: input.coverageRequested, verdict });
+  const plan = publishPlan({ isMain: input.isMain, isScheduled: input.isScheduled, isScoped: input.isScoped, isSeeded: input.isSeeded, coverageRequested: input.coverageRequested, verdict });
   const metadata = collectMetadata(input.env, runResults.startTime);
 
   // 2. Label the Allure results.
   labelAllureResults(input.allureResultDirs, labels);
 
   // 3. Allure's history: main's own file only when this run counts; otherwise a copy, so the report
-  //    shows main's trend and main's history is left as it was.
+  //    shows main's trend and main's history is left as it was. A seeded-faults run gets an empty
+  //    one: main's history would mark some of its failures Flaky, and they are all to be triaged.
   const mainHistory = path.join(siteDir, 'history', 'history.jsonl');
   let allureHistory = mainHistory;
   if (!plan.appendHistory) {
     allureHistory = path.join(mkdtempSync(path.join(os.tmpdir(), 'allure-history-')), 'history.jsonl');
-    if (existsSync(mainHistory)) copyFileSync(mainHistory, allureHistory);
+    if (existsSync(mainHistory) && input.isSeeded !== true) copyFileSync(mainHistory, allureHistory);
   }
 
   // 4. Generate Allure, then read which tests its history marks flaky.
@@ -215,10 +219,10 @@ export function buildSite(input: SiteInput): SiteOutcome {
   }));
   const runUrl = `${input.siteUrl}/${input.runFolder}`;
   // Coverage Metrics and Regression runs are main's pages: only a Regression on main links them.
-  const onMain = input.isMain && input.isScoped !== true;
+  const onMain = input.isMain && input.isScoped !== true && input.isSeeded !== true;
   write(`${input.runFolder}/summary/index.html`, renderSummaryPage({
     metadata, verdict, counts, durationMs: runResults.durationMs, workers: runResults.workers ?? null, tests: summaryTests,
-    trend, trendNote: plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile), critical: summarizeCritical(tests),
+    trend, trendNote: input.isSeeded === true ? SEEDED_TREND_NOTE : plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile), critical: summarizeCritical(tests),
     links: {
       allure: '../allure/', playwright: '../playwright/', coverage: onMain ? `${input.siteUrl}/coverage/` : null, regressions: onMain ? `${input.siteUrl}/regressions/` : null,
       evidenceBase: 'evidence/', siteUrl: `${runUrl}/summary/`,

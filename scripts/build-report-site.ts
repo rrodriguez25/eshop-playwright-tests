@@ -101,6 +101,7 @@ const outcome = buildSite({
   isMain: process.env.GITHUB_REF === 'refs/heads/main',
   isScheduled: process.env.GITHUB_EVENT_NAME === 'schedule',
   isScoped: process.env.SCOPED === 'true',
+  isSeeded: process.env.SEEDED_FAULTS === 'true',
   coverageRequested: process.env.MEASURE_COVERAGE === 'true',
   env: process.env,
   generateAllure,
