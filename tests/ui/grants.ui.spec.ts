@@ -7,15 +7,11 @@ const { mobileApp } = GrantsPage.TEXTS;
 
 // No one is logged in: the browser starts signed in to neither the web app nor Identity.
 test.describe("Identity's grants page when not signed in", { tag: '@identity' }, () => {
-  test("Grants - Opening Identity's grants page when not signed in to Identity shows the login form", claims('IDN-AUTHZ-GRANTS-NEEDS-LOGIN', 'ui'), async ({ page, grantsPage, loginPage }) => {
-    await openIdentityPage(page, grantsPage);
-
-    await loginPage.verifyPageIsOpen();
-  });
-
-  test("Grants - Logging in from the login form the grants page sent the browser to lands on Identity's grants page", claims('IDN-AUTHZ-GRANTS-NEEDS-LOGIN', 'ui'), async ({ page, grantsPage, loginPage, testData }) => {
+  // One flow, as the row states it: the login form first, then back to the grants page.
+  test('Grants - Grants page with no sign-in shows the login form, and logging in there lands on the grants page', claims('IDN-AUTHZ-GRANTS-NEEDS-LOGIN', 'ui'), async ({ page, grantsPage, loginPage, testData }) => {
     const user = await testData.users.create();
     await openIdentityPage(page, grantsPage);
+    await loginPage.verifyPageIsOpen();
 
     await loginPage.logIn(user);
 

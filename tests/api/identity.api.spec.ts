@@ -339,17 +339,13 @@ test.describe('Identity lockout', { tag: '@identity' }, () => {
 });
 
 test.describe('Identity grants page sign-in over HTTP', { tag: '@identity' }, () => {
-  test('Identity - GET /grants with no sign-in to Identity redirects to the login form', claims('IDN-AUTHZ-GRANTS-NEEDS-LOGIN', 'api'), async ({ identityApi }) => {
-    const outcome = await identityApi.requestGrants();
-
-    expect(outcome, "Identity's answer to the grants page").toMatchObject({ status: 302, landsOn: 'login form' });
-  });
-
-  // The login form is opened with the return address Identity's redirect from the grants page carried.
-  test('Identity - Login from the form the grants page redirected to lands on the grants page', claims('IDN-AUTHZ-GRANTS-NEEDS-LOGIN', 'api'), async ({ identityApi, testData }) => {
+  // One flow, as the row states it: the redirect to the login form, then the login, opened with the
+  // return address that redirect carried, lands on the grants page.
+  test('Identity - GET /grants with no sign-in redirects to the login form, and logging in there lands on the grants page', claims('IDN-AUTHZ-GRANTS-NEEDS-LOGIN', 'api'), async ({ identityApi, testData }) => {
     const user = await testData.users.create();
-    const { returnUrl } = await identityApi.requestGrants();
-    const form = await identityApi.openLoginForm(returnUrl);
+    const redirect = await identityApi.requestGrants();
+    expect(redirect, "Identity's answer to the grants page").toMatchObject({ status: 302, landsOn: 'login form' });
+    const form = await identityApi.openLoginForm(redirect.returnUrl);
 
     const outcome = await identityApi.submitLogin(form, user);
 
