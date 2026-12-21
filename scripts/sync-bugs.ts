@@ -1,8 +1,9 @@
 // Compares the last run's known-bug outcomes with data/bugs.json and prints the
-// suggested changes. Usage: pnpm bugs:sync [--apply]. With --apply, writes the status changes;
+// suggested changes. Usage: pnpm bugs:sync [--apply]. With --apply, writes the status changes
+// (a bug marked fixed gets today's date as fixedOn);
 // review the diff like any other change. Needs neither eShop nor .env.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { parseBugs } from '../test-tooling/bugs/bug-list';
+import { localDate, parseBugs } from '../test-tooling/bugs/bug-list';
 import { applyBugUpdates, parseKnownBugsReport, suggestBugUpdates } from '../test-tooling/bugs/sync';
 import { BUGS_FILE, KNOWN_BUGS_REPORT, repoRelative } from '../test-tooling/paths';
 
@@ -36,6 +37,6 @@ for (const suggestion of suggestions) {
 
 if (process.argv.includes('--apply')) {
   const changes = suggestions.filter(s => s.action === 'mark-fixed' || s.action === 'reopen').length;
-  writeFileSync(BUGS_FILE, `${JSON.stringify(applyBugUpdates(bugs, suggestions), null, 2)}\n`);
+  writeFileSync(BUGS_FILE, `${JSON.stringify(applyBugUpdates(bugs, suggestions, localDate(new Date())), null, 2)}\n`);
   console.log(`Updated ${repoRelative(BUGS_FILE)}: ${changes} status changes`);
 }

@@ -105,8 +105,8 @@ Use the first option that works:
 3. `getByTestId`
 4. CSS, scoped tightly, with a comment saying why nothing above works
 
-- `getByTestId` is rarely available. Why: eShop's markup has few test IDs, and this repo never
-  modifies eShop's source, so don't plan on adding them.
+- `getByTestId` is rarely available. Why: eShop's markup has few test IDs, and the fork changes
+  eShop only to fix logged bugs, never to suit the tests, so don't plan on adding them.
 - No XPath and no layout-based selectors (`div > div:nth-child(3)`).
 - Use `exact: true` when one name is a prefix of another (`'Orders'` vs `'Orders history'`).
 - Narrow with `filter({ hasText })` or a parent locator rather than `.first()` or `.nth()`.
@@ -416,6 +416,11 @@ export class CheckoutPage extends BasePage {
   - A run started with `--reporter=…` replaces the configured reporters and writes no summary.
   - After a run, `pnpm bugs:sync` suggests status changes and `pnpm bugs:sync --apply` writes
     them. Review the diff of `data/bugs.json` like any other change. Tests never write to it.
+  - A bug stays in `data/bugs.json` once fixed, so the file is the history of what was fixed.
+    The suite tests our fork of eShop (`rrodriguez25/eShop`), where bugs are fixed through pull
+    requests: the bug's `fix` holds the link to its pull request, set when the fix is opened.
+    `bugs:sync --apply` sets `fixedOn` to the day it marks the bug fixed, and drops `fixedOn` and
+    `fix` if it reopens it. `fixedOn` is allowed only on a fixed bug.
 
 ## 10. File organization and naming
 

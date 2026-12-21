@@ -14,6 +14,10 @@ export interface BugEntry {
   expected?: string;
   actual?: string;
   source?: string;
+  /** The date the bug was marked fixed, `YYYY-MM-DD`. Only on a fixed bug. */
+  fixedOn?: string;
+  /** The fork's pull request that fixes it. On an open bug, a fix no run has confirmed yet. */
+  fix?: string;
 }
 
 /** What a run found for a known bug. */
@@ -28,6 +32,7 @@ const PRIORITIES = ['high', 'medium', 'low'] as const;
 const STATUSES = ['open', 'fixed'] as const;
 const FOUND = ['mining', 'writing'] as const;
 const OPTIONAL_TEXT = ['module', 'expected', 'actual', 'source'] as const;
+const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 /** Validates the contents of `bugs.json`. Throws on the first invalid field, naming the bug and the field. */
 export function parseBugs(raw: unknown): Record<string, BugEntry> {
@@ -62,12 +67,27 @@ export function parseBugs(raw: unknown): Record<string, BugEntry> {
       }
       entry[field] = text;
     }
+    if (value.fixedOn !== undefined) {
+      if (typeof value.fixedOn !== 'string' || !DATE.test(value.fixedOn)) {
+        throw new Error(`bugs.json: "${id}".fixedOn must be a date written YYYY-MM-DD`);
+      }
+      if (entry.status !== 'fixed') {
+        throw new Error(`bugs.json: "${id}".fixedOn is allowed only on a fixed bug`);
+      }
+      entry.fixedOn = value.fixedOn;
+    }
+    if (value.fix !== undefined) {
+      if (typeof value.fix !== 'string' || !value.fix.startsWith('https://')) {
+        throw new Error(`bugs.json: "${id}".fix must be a link starting https://`);
+      }
+      entry.fix = value.fix;
+    }
     bugs[id] = inFileOrder(id, entry, Object.keys(value));
   }
   return bugs;
 }
 
-const KNOWN_FIELDS: readonly (keyof BugEntry)[] = ['title', 'priority', 'status', 'found', ...OPTIONAL_TEXT];
+const KNOWN_FIELDS: readonly (keyof BugEntry)[] = ['title', 'priority', 'status', 'found', ...OPTIONAL_TEXT, 'fixedOn', 'fix'];
 
 /**
  * The entry with its fields in the order the file has them, so writing it back (`bugs:sync --apply`)
@@ -99,12 +119,17 @@ export type NewBug = Omit<BugEntry, 'status'>;
  * in `taken`. `random` returns 0 to 99999 and is only replaced in tests.
  */
 export function newBugId(day: Date, taken: readonly string[], random: () => number = () => randomInt(0, 100_000)): string {
-  const date = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+  const date = localDate(day);
   for (let attempt = 0; attempt < 100; attempt++) {
     const id = `issue-${date}-${String(random()).padStart(5, '0')}`;
     if (!taken.includes(id)) return id;
   }
   throw new Error(`Could not find a free bug id for ${date} after 100 draws`);
+}
+
+/** `day` as `YYYY-MM-DD` in local time: the form of bug ids and `fixedOn`. */
+export function localDate(day: Date): string {
+  return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(part => String(part).padStart(2, '0')).join('-');
 }
 
 /**

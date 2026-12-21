@@ -68,3 +68,34 @@ test('Bug list - addBug rejects an entry bugs.json would reject', () => {
   assert.throws(() => addBug(existing, 'issue-2026-11-27-04821', { title: '', priority: 'low' }),
     { message: 'bugs.json: "issue-2026-11-27-04821".title must be a non-empty string' });
 });
+
+const FIX_URL = 'https://github.com/rrodriguez25/eShop/pull/1';
+
+test('Bug list - parseBugs keeps fixedOn and fix on a fixed bug, in file order', () => {
+  const parsed = parseBugs({ [ID]: { title: 't', priority: 'low', status: 'fixed', fixedOn: '2026-12-21', fix: FIX_URL } });
+
+  assert.equal(parsed[ID]?.fixedOn, '2026-12-21');
+  assert.equal(parsed[ID]?.fix, FIX_URL);
+  assert.deepEqual(Object.keys(parsed[ID] ?? {}), ['title', 'priority', 'status', 'fixedOn', 'fix']);
+});
+
+test('Bug list - parseBugs keeps fix on an open bug, a fix no run has confirmed yet', () => {
+  const parsed = parseBugs({ [ID]: { title: 't', priority: 'low', status: 'open', fix: FIX_URL } });
+
+  assert.equal(parsed[ID]?.fix, FIX_URL);
+});
+
+test('Bug list - parseBugs rejects a fixedOn that is not YYYY-MM-DD', () => {
+  assert.throws(() => parseBugs({ [ID]: { title: 't', priority: 'low', status: 'fixed', fixedOn: '2026-1-5' } }),
+    { message: `bugs.json: "${ID}".fixedOn must be a date written YYYY-MM-DD` });
+});
+
+test('Bug list - parseBugs rejects a fix that is not an https:// link', () => {
+  assert.throws(() => parseBugs({ [ID]: { title: 't', priority: 'low', status: 'fixed', fix: 'github.com/x' } }),
+    { message: `bugs.json: "${ID}".fix must be a link starting https://` });
+});
+
+test('Bug list - parseBugs rejects fixedOn on an open bug', () => {
+  assert.throws(() => parseBugs({ [ID]: { title: 't', priority: 'low', status: 'open', fixedOn: '2026-12-21' } }),
+    { message: `bugs.json: "${ID}".fixedOn is allowed only on a fixed bug` });
+});

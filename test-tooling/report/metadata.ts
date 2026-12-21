@@ -11,6 +11,8 @@ export interface RunMetadata {
   environment: string;
   startedAt: string;
   branch: string;
+  /** The GitHub repository of the tested eShop, `owner/name`: our fork in CI. */
+  eshopRepository: string;
   eshopRef: string;
   suiteCommit: string;
   runnerOs: string;
@@ -74,6 +76,7 @@ export function collectMetadata(env: NodeJS.ProcessEnv, startedAt: string, versi
     title: `${env.SCOPED === 'true' ? 'Scoped tests' : 'Regression'} on ${branch}`,
     startedAt,
     branch,
+    eshopRepository: env.ESHOP_REPOSITORY || 'dotnet/eShop',
     eshopRef: env.ESHOP_REF ?? 'unknown',
     environment: env.TEST_ENVIRONMENT || 'Local',
     suiteCommit: env.GITHUB_SHA ?? 'local',

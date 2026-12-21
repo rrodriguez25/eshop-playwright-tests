@@ -72,8 +72,8 @@ The rules for a row (ids, what listing a screen or endpoint promises, kinds, sou
    - **edge:** boundaries (0, 1, the maximum, one past it), empty and full, duplicates, data that
      changed or disappeared since it was used, two users at once.
    - **regression:** a bug that was fixed and could return. Sources:
-     `data/bugs.json` entries with `status: "fixed"`, eShop's commit history if the clone has
-     any, and the upstream `dotnet/eShop` issues and fix commits only with the user's OK
+     `data/bugs.json` entries with `status: "fixed"` (their `fix` links the fork's pull request),
+     eShop's commit history if the clone has any, and the upstream `dotnet/eShop` issues and fix commits only with the user's OK
      (fetching from GitHub). When there are none, write none and say so in the report.
 
 5. **Treat a suspected defect as a row, never as a bug.** When the behaviour seems to break its

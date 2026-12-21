@@ -50,7 +50,7 @@ function readRunResults(): RunResults {
 function generateAllure(dirs: string[], output: string, historyPath: string, metadata: RunMetadata): void {
   const cli = path.join(REPO_ROOT, 'node_modules', 'allure', 'cli.js');
   const variables: Record<string, string> = {
-    ALLURE_VAR_Environment: metadata.environment, ALLURE_VAR_Branch: metadata.branch, ALLURE_VAR_eShop: metadata.eshopRef, ALLURE_VAR_Suite_commit: metadata.suiteCommit,
+    ALLURE_VAR_Environment: metadata.environment, ALLURE_VAR_Branch: metadata.branch, ALLURE_VAR_eShop: `${metadata.eshopRepository}@${metadata.eshopRef.slice(0, 7)}`, ALLURE_VAR_Suite_commit: metadata.suiteCommit,
     ALLURE_VAR_Playwright: metadata.playwright, ALLURE_VAR_Chromium: metadata.chromium, ALLURE_VAR_Shards: String(metadata.shards),
   };
   execFileSync(process.execPath, [cli, 'generate', ...dirs, '--clean'], {

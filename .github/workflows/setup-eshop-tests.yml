@@ -41,8 +41,11 @@ on:
         required: true
 
 env:
-  # The eShop commit the suite is tested against. Move it on purpose, with the suite updated to
-  # match, never to a branch.
+  # The eShop the suite tests: our fork of dotnet/eShop, where logged bugs are fixed through pull
+  # requests. Microsoft's changes are merged into the fork on purpose, never automatically.
+  ESHOP_REPOSITORY: rrodriguez25/eShop
+  # The eShop commit the suite is tested against, in ESHOP_REPOSITORY. Move it on purpose, with the
+  # suite updated to match (a merged fix moves it too), never to a branch.
   ESHOP_REF: ab10e4c68fd26369578ebfb3fd1ccf3b867d0444
   # eShop's own switch for CI (src/eShop.AppHost/AppHost.cs): every service serves its http
   # launch profile, so no development certificate is needed.
@@ -81,7 +84,7 @@ jobs:
       - name: Check out eShop
         uses: actions/checkout@v7
         with:
-          repository: dotnet/eShop
+          repository: ${{ env.ESHOP_REPOSITORY }}
           ref: ${{ env.ESHOP_REF }}
           path: eshop
 

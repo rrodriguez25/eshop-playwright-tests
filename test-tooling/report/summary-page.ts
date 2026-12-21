@@ -61,9 +61,9 @@ function header(input: SummaryPageInput): string {
   const review = verdict.needsReview.length === 0 ? ''
     : `<div class="small">Looks fixed, needs review: ${verdict.needsReview.map((id) => `<code>${e(id)}</code>`).join(', ')}</div>`;
   const run = m.runUrl ? `<a href="${e(m.runUrl)}">GitHub Actions run</a>` : 'local run';
-  // The eShop commit the suite tested, short and linked to dotnet/eShop (a 40-character sha wraps).
+  // The eShop commit the suite tested, short and linked to its repository (a 40-character sha wraps).
   const eshop = /^[0-9a-f]{40}$/.test(m.eshopRef)
-    ? `<a href="https://github.com/dotnet/eShop/commit/${m.eshopRef}">${m.eshopRef.slice(0, 7)}</a>` : e(m.eshopRef);
+    ? `<a href="https://github.com/${e(m.eshopRepository)}/commit/${m.eshopRef}">${m.eshopRef.slice(0, 7)}</a>` : e(m.eshopRef);
   // Workers count per shard, so with several shards the figure says so.
   const workers = input.workers === null ? '—' : `${input.workers}${m.shards > 1 ? ' per shard' : ''}`;
   // Three per row: where and on what first, then the tools. Workers sits right below Shards.
