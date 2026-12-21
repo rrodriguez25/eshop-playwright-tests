@@ -10,7 +10,7 @@ import { renderSummaryPage, type SummaryPageInput, type SummaryTest } from './su
 import type { RunCounts, Verdict } from './verdict';
 
 const METADATA: RunMetadata = {
-  title: 'Regression on main', environment: 'Local', startedAt: '2026-12-14T04:00:00Z', branch: 'main', eshopRef: 'abc', suiteCommit: 'def',
+  title: 'Regression on main', environment: 'Local', startedAt: '2026-12-14T04:00:00Z', branch: 'main', eshopRepository: 'dotnet/eShop', eshopRef: 'abc', suiteCommit: 'def',
   runnerOs: 'Linux', node: 'v26.0.0', playwright: '1.65.1', chromium: '159.0', shards: 2, runUrl: 'https://github.com/o/r/actions/runs/1',
 };
 
@@ -332,6 +332,19 @@ test('Summary page - Run details are three per row, Environment first, eShop sho
   assert.match(html, /\.meta\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(html, /<div class="meta"><span>Environment: <b>Local<\/b><\/span>/);
   assert.ok(html.includes('eShop: <b><a href="https://github.com/dotnet/eShop/commit/ab10e4c68fd26369578ebfb3fd1ccf3b867d0444">ab10e4c</a></b>'));
+});
+
+test('Summary page - The eShop commit links to the repository the run tested', () => {
+  const html = renderSummaryPage(input({ metadata: { ...METADATA, eshopRepository: 'rrodriguez25/eShop', eshopRef: 'ab10e4c68fd26369578ebfb3fd1ccf3b867d0444' } }));
+
+  assert.ok(html.includes('<a href="https://github.com/rrodriguez25/eShop/commit/ab10e4c68fd26369578ebfb3fd1ccf3b867d0444">ab10e4c</a>'));
+});
+
+test('Metadata - The tested eShop repository comes from ESHOP_REPOSITORY, dotnet/eShop when unset', () => {
+  const versions = { playwright: '1', chromium: '1' };
+
+  assert.equal(collectMetadata({ ESHOP_REPOSITORY: 'rrodriguez25/eShop' }, '2026-12-14T04:00:00Z', versions).eshopRepository, 'rrodriguez25/eShop');
+  assert.equal(collectMetadata({}, '2026-12-14T04:00:00Z', versions).eshopRepository, 'dotnet/eShop');
 });
 
 test('Metadata - A scoped run is titled Scoped tests, with the pull request branch', () => {
