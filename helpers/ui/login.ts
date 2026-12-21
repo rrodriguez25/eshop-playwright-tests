@@ -1,4 +1,5 @@
 import { test, type BrowserContext, type Page } from '@playwright/test';
+import { IDENTITY_APPLICATION_COOKIE } from '../../api/identity-api-service';
 import type { BasePage } from '../../pages/base-page';
 import { HeaderBar } from '../../pages/components/header-bar';
 import { HomePage } from '../../pages/home-page';
@@ -18,16 +19,10 @@ const WEB_APP_LOGIN_PATH = '/user/login';
 const WEB_APP_SESSION_COOKIE = /^\.AspNetCore\.Cookies(C\d+)?$/;
 
 /**
- * ASP.NET Identity's cookie, the part of Identity's sign-in that 'Remember me' makes persistent
- * (`PasswordSignInAsync`'s `isPersistent`, `src/Identity.API/Quickstart/Account/AccountController.cs:95`).
+ * Identity's sign-in: ASP.NET Identity's cookie (named in the API service, which reads it too) and
+ * IdentityServer's session id. eShop: `src/Identity.API/Program.cs:14-18`.
  */
-const IDENTITY_APPLICATION_COOKIE = '.AspNetCore.Identity.Application';
-
-/**
- * Identity's sign-in: ASP.NET Identity's cookie and IdentityServer's session id.
- * eShop: `src/Identity.API/Program.cs:14-18`.
- */
-const IDENTITY_SIGN_IN_COOKIE = new RegExp(`^(${IDENTITY_APPLICATION_COOKIE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|idsrv\\.session)$`);
+const IDENTITY_SIGN_IN_COOKIE = new RegExp(`^(${IDENTITY_APPLICATION_COOKIE.replaceAll('.', '\\.')}|idsrv\\.session)$`);
 
 /** Opens the web app's login address with the page it names to return to. */
 export async function openLoginAddress(page: Page, returnUrl: string): Promise<void> {

@@ -212,7 +212,7 @@ test.describe('Identity sign-in requests over HTTP', { tag: '@identity' }, () =>
 
   // Signed in to Identity first, so a request Identity accepted would be sent straight back to
   // the return address with a sign-in code, without stopping at the login form.
-  test('Identity - GET /connect/authorize for the web app to an unregistered return address shows Invalid redirect_uri and never redirects there',claims('IDN-VAL-AUTHORIZE-UNREGISTERED-RETURN', 'api'), async ({ identityApi, testData }) => {
+  test('Identity - GET /connect/authorize for the web app to an unregistered return address shows Invalid redirect_uri and never redirects there', claims('IDN-VAL-AUTHORIZE-UNREGISTERED-RETURN', 'api'), async ({ identityApi, testData }) => {
     const user = await testData.users.create();
     await signInToIdentity(identityApi, user);
     const request = { ...identityApi.signInRequest('webApp'), redirectUri: OTHER_SITE_SIGN_IN };

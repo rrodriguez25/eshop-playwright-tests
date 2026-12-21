@@ -40,7 +40,7 @@ test.describe('Refused sign-in requests', { tag: '@identity' }, () => {
 test.describe('Refused sign-in requests while signed in', { tag: '@identity' }, () => {
   test.use({ user: 'new' });
 
-  test("Sign-in request - For the web app returning to an address it hasn't registered shows the error page with Invalid redirect_uri and stays on Identity", claims('IDN-VAL-AUTHORIZE-UNREGISTERED-RETURN', 'ui'), async ({ page, identityApi, identityErrorPage }) => {
+  test('Sign-in request - For the web app to an unregistered return address shows Invalid redirect_uri and stays on Identity', claims('IDN-VAL-AUTHORIZE-UNREGISTERED-RETURN', 'ui'), async ({ page, identityApi, identityErrorPage }) => {
     const request = { ...identityApi.signInRequest('webApp'), redirectUri: OTHER_SITE_SIGN_IN };
 
     await openSignInRequest(page, identityApi.signInRequestUrl(request));

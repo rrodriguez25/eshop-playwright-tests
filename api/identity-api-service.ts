@@ -79,8 +79,9 @@ const LOGOUT_FIELD = { logoutId: 'logoutId', antiforgeryToken: LOGIN_FIELD.antif
 /**
  * ASP.NET Identity's sign-in cookie (from `AddIdentity`, `Program.cs:14`), which 'Remember me'
  * makes persistent (`PasswordSignInAsync`'s `isPersistent`, `AccountController.cs:95`).
+ * helpers/ui/login.ts uses it too, so the name lives in one place.
  */
-const IDENTITY_SIGN_IN_COOKIE = '.AspNetCore.Identity.Application';
+export const IDENTITY_APPLICATION_COOKIE = '.AspNetCore.Identity.Application';
 
 /** Identity's grants page, which only a user signed in to Identity can open (`GrantsController.cs:10`, `[Authorize]`). */
 const GRANTS_PATH = '/grants';
@@ -408,8 +409,8 @@ export class IdentityApiService {
    */
   async signInCookieExpiry(): Promise<Date | 'session'> {
     const { cookies } = await this.request.storageState();
-    const cookie = cookies.find(candidate => candidate.name === IDENTITY_SIGN_IN_COOKIE);
-    if (cookie === undefined) throw new Error(`signInCookieExpiry: no ${IDENTITY_SIGN_IN_COOKIE} cookie in this context; did a login succeed in it?`);
+    const cookie = cookies.find(candidate => candidate.name === IDENTITY_APPLICATION_COOKIE);
+    if (cookie === undefined) throw new Error(`signInCookieExpiry: no ${IDENTITY_APPLICATION_COOKIE} cookie in this context; did a login succeed in it?`);
     return cookie.expires === -1 ? 'session' : new Date(cookie.expires * 1000);
   }
 
