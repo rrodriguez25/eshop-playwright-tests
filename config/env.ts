@@ -19,6 +19,11 @@ export const env = {
   catalogApiUrl: process.env.API_CATALOG_URL ?? 'http://localhost:5222',
   orderingApiUrl: process.env.API_ORDERING_URL ?? 'http://localhost:5224',
   identityUrl: process.env.IDENTITY_URL ?? 'https://localhost:5243',
+  /**
+   * A Regression run against the seeded-faults eShop (docs/seeded-faults.md): no retries, since the
+   * faults fail every time. Set only by the Regression workflow's seed_faults box, so not in `.env.example`.
+   */
+  seededFaults: process.env.SEEDED_FAULTS === 'true',
   /** Shared password of the static users in `data/users.json`. Read on first use, so API and DB runs don't need it. */
   get userPassword(): string {
     return required('USER_PASSWORD');

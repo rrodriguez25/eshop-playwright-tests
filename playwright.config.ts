@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
   forbidOnly: isCI,
-  retries: isCI ? 2 : 0,
+  retries: isCI && !env.seededFaults ? 2 : 0,
   workers: isCI ? 5 : undefined,
   reporter: isCI
     ? // list prints each test as it finishes, so the job's log shows progress while it runs.
