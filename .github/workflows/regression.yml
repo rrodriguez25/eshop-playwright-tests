@@ -16,6 +16,10 @@ on:
         description: Also measure coverage, as the daily run does (main only; ignored on other branches)
         type: boolean
         default: false
+      seed_faults:
+        description: Seed faults - test the seeded-faults eShop with OrderProcessor stopped, so the report shows real failures to triage (branches only; refused on main; docs/seeded-faults.md)
+        type: boolean
+        default: false
   # Daily at 09:05 UTC: 4:05 am EST (5:05 am during daylight saving; cron is always UTC). Five
   # minutes past the hour because GitHub delays or drops scheduled runs at the top of the hour
   # when it is busy. Runs on the default branch only (GitHub runs schedules only there). GitHub
@@ -28,7 +32,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A seeded-faults run fails on purpose, so it never runs on main, whose runs feed the trend, the
+  # badge and coverage. Refused here, before any shard starts eShop.
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse seeded faults on main
+        if: ${{ inputs.seed_faults == true && github.ref == 'refs/heads/main' }}
+        run: |
+          echo "::error::Seed faults runs only on a branch: a seeded run fails on purpose and must not reach main's trend, badge or coverage (docs/seeded-faults.md)"
+          exit 1
+
   regression:
+    needs: guard
     permissions:
       contents: write # the shared workflow's report job pushes to gh-pages
     uses: ./.github/workflows/setup-eshop-tests.yml
@@ -36,7 +52,9 @@ jobs:
       shards: 2
       allure: true
       measure_coverage: ${{ inputs.measure_coverage == true }}
-      # A branch's run is named after the branch, so its report is never taken for main's.
-      label: ${{ github.ref == 'refs/heads/main' && 'regression' || format('regression-{0}', github.ref_name) }}
+      seed_faults: ${{ inputs.seed_faults == true }}
+      # A branch's run is named after the branch, so its report is never taken for main's; a
+      # seeded run says so in its name too.
+      label: ${{ github.ref == 'refs/heads/main' && 'regression' || format('regression-{0}{1}', inputs.seed_faults == true && 'seeded-' || '', github.ref_name) }}
     secrets:
       USER_PASSWORD: ${{ secrets.USER_PASSWORD }}

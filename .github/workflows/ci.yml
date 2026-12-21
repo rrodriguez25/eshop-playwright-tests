@@ -21,3 +21,4 @@ jobs:
       - run: pnpm run test:loop
       - run: pnpm run check:scenarios
       - run: pnpm run check:tags
+      - run: pnpm run check:seeded

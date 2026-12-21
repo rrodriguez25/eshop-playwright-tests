@@ -36,6 +36,10 @@ on:
         description: Measure coverage although the run isn't scheduled (a Regression started by hand on main)
         type: boolean
         default: false
+      seed_faults:
+        description: Test the seeded-faults eShop (ESHOP_SEEDED_REF) with OrderProcessor stopped, no retries and no history (docs/seeded-faults.md). The caller refuses it on main
+        type: boolean
+        default: false
     secrets:
       USER_PASSWORD:
         required: true
@@ -47,6 +51,12 @@ env:
   # The eShop commit the suite is tested against, in ESHOP_REPOSITORY. Move it on purpose, with the
   # suite updated to match (a merged fix moves it too), never to a branch.
   ESHOP_REF: ab10e4c68fd26369578ebfb3fd1ccf3b867d0444
+  # The head of the fork's seeded-faults branch: ESHOP_REF plus one commit per seeded fault
+  # (data/seeded-faults.json). Tested instead of ESHOP_REF when seed_faults is ticked. When
+  # ESHOP_REF moves, rebase the branch onto it and move this too (docs/seeded-faults.md).
+  ESHOP_SEEDED_REF: 8dbfab96caa9bf93a7d0473afa43c23c6ccc95b5
+  # Read by playwright.config.ts (no retries) and the report (no shared history), through config/env.ts.
+  SEEDED_FAULTS: ${{ inputs.seed_faults }}
   # eShop's own switch for CI (src/eShop.AppHost/AppHost.cs): every service serves its http
   # launch profile, so no development certificate is needed.
   ESHOP_USE_HTTP_ENDPOINTS: 1
@@ -85,7 +95,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ env.ESHOP_REPOSITORY }}
-          ref: ${{ env.ESHOP_REF }}
+          ref: ${{ inputs.seed_faults && env.ESHOP_SEEDED_REF || env.ESHOP_REF }}
           path: eshop
 
       - uses: actions/setup-dotnet@v6
@@ -133,6 +143,26 @@ jobs:
 
       - name: Wait for eShop
         run: bash .github/scripts/wait-for-eshop.sh
+
+      # The seeded environment fault (data/seeded-faults.json): with OrderProcessor gone no order
+      # leaves Submitted, while preflight (logins, databases) still passes. Fails loudly when there
+      # is nothing to stop or it comes back, so the fault can't silently go missing.
+      # Matches the built service only (eshop/artifacts/bin/OrderProcessor/<config>/OrderProcessor), not
+      # the msbuild call Aspire runs before launching it: wait-for-eshop.sh doesn't wait for
+      # OrderProcessor, so it may still be starting, and killing that msbuild would only delay it.
+      - name: Stop OrderProcessor (seeded faults)
+        if: ${{ inputs.seed_faults }}
+        run: |
+          service='/artifacts/bin/OrderProcessor/[^/ ]+/OrderProcessor( |$)'
+          for _ in $(seq 180); do pgrep -f "$service" > /dev/null && break; sleep 1; done
+          pgrep -af "$service" || { echo "::error::OrderProcessor did not start within 180 s, so there is nothing to stop"; exit 1; }
+          pkill -f "$service"
+          for _ in $(seq 30); do pgrep -f "$service" > /dev/null || break; sleep 1; done
+          if pgrep -f "$service" > /dev/null; then echo "::error::OrderProcessor did not stop"; exit 1; fi
+          # Aspire could start a project again; make sure it stays down.
+          sleep 30
+          if pgrep -af "$service"; then echo "::error::OrderProcessor was started again"; exit 1; fi
+          echo "OrderProcessor stopped"
 
       - name: Write .env
         env:

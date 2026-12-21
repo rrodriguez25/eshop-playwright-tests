@@ -340,6 +340,21 @@ test('Summary page - The eShop commit links to the repository the run tested', (
   assert.ok(html.includes('<a href="https://github.com/rrodriguez25/eShop/commit/ab10e4c68fd26369578ebfb3fd1ccf3b867d0444">ab10e4c</a>'));
 });
 
+test('Metadata - A seeded-faults run is titled so', () => {
+  const versions = { playwright: '1', chromium: '1' };
+
+  assert.equal(collectMetadata({ SEEDED_FAULTS: 'true', GITHUB_REF_NAME: 'feat/x' }, '2026-12-14T04:00:00Z', versions).title,
+    'Regression with seeded faults on feat/x');
+});
+
+test('Metadata - A seeded-faults run names the seeded eShop commit it tested', () => {
+  const versions = { playwright: '1', chromium: '1' };
+  const env = { ESHOP_REF: 'clean-sha', ESHOP_SEEDED_REF: 'seeded-sha' };
+
+  assert.equal(collectMetadata({ ...env, SEEDED_FAULTS: 'true' }, '2026-12-14T04:00:00Z', versions).eshopRef, 'seeded-sha');
+  assert.equal(collectMetadata({ ...env, SEEDED_FAULTS: 'false' }, '2026-12-14T04:00:00Z', versions).eshopRef, 'clean-sha');
+});
+
 test('Metadata - The tested eShop repository comes from ESHOP_REPOSITORY, dotnet/eShop when unset', () => {
   const versions = { playwright: '1', chromium: '1' };
 

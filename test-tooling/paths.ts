@@ -22,6 +22,9 @@ export const SUPPLEMENT_FILE = path.join(INVENTORY_DIR, 'supplement.json');
 /** Every eShop project and how its pages and endpoints reach the inventory, kept by hand. */
 export const SERVICES_FILE = path.join(INVENTORY_DIR, 'services.json');
 
+/** The answer key for seeded faults (docs/seeded-faults.md), checked by `pnpm check:seeded`. */
+export const SEEDED_FAULTS_FILE = path.join(REPO_ROOT, 'data', 'seeded-faults.json');
+
 export const BUGS_DIR = path.join(TOOLING_DIR, 'bugs');
 /** Known eShop bugs. Written by `pnpm bugs:add` and `pnpm bugs:sync --apply`, never by tests. */
 export const BUGS_FILE = path.join(REPO_ROOT, 'data', 'bugs.json');

@@ -153,6 +153,7 @@ test('Site - Only a Regression on main links Coverage Metrics and Regression run
     ['main', {}, true],
     ['branch', { isMain: false, isScheduled: false }, false],
     ['scoped', { isMain: false, isScheduled: false, isScoped: true }, false],
+    ['seeded, even on main', { isSeeded: true }, false],
   ];
   for (const [name, overrides, tabs] of runs) {
     const { input, siteDir } = setup([preflight(), record()], overrides);
@@ -189,6 +190,20 @@ test('Site - A branch run passes a copy of main\'s Allure history', () => {
   assert.equal(read(siteDir, 'history/summary-history.jsonl'), '');
   assert.equal(outcome.plan.appendHistory, false);
   assert.ok(read(siteDir, `${input.runFolder}/summary/index.html`).includes('this run is not in it'));
+});
+
+test('Site - A seeded-faults run reads no Allure history and says so', () => {
+  const { input, siteDir, historyPaths } = setup([preflight(), record()], { isMain: false, isScheduled: false, isSeeded: true });
+  mkdirSync(path.join(siteDir, 'history'), { recursive: true });
+  writeFileSync(path.join(siteDir, 'history', 'history.jsonl'), '{"main":1}\n');
+
+  buildSite(input);
+
+  const received = historyPaths[0] ?? '';
+  assert.ok(!path.resolve(received).startsWith(path.resolve(siteDir, 'history')), received);
+  assert.equal(readFileSync(received, 'utf8'), '{"allure":"run"}\n', 'none of main\'s history was handed to Allure');
+  assert.equal(read(siteDir, 'history/history.jsonl'), '{"main":1}\n');
+  assert.ok(read(siteDir, `${input.runFolder}/summary/index.html`).includes('Seeded faults run: no history, so nothing is marked flaky'));
 });
 
 test('Site - Allure-flaky failures are categorised Flaky and still block', () => {

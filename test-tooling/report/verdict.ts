@@ -125,9 +125,10 @@ export interface PublishPlan {
  * scheduled run on main measures coverage, even when INCOMPLETE.
  */
 /** coverageRequested: a Regression started by hand on main with "measure coverage" ticked. */
-export function publishPlan(input: { isMain: boolean; isScheduled: boolean; isScoped?: boolean; coverageRequested?: boolean; verdict: Verdict }): PublishPlan {
+export function publishPlan(input: { isMain: boolean; isScheduled: boolean; isScoped?: boolean; isSeeded?: boolean; coverageRequested?: boolean; verdict: Verdict }): PublishPlan {
   // A scoped run tests a selection, so it says nothing about the whole suite: it changes nothing shared.
-  const main = input.isMain && !input.isScoped;
+  // A seeded-faults run tests an eShop with planted faults (docs/seeded-faults.md): nothing shared either.
+  const main = input.isMain && !input.isScoped && !input.isSeeded;
   const counts = main && input.verdict.kind !== 'INCOMPLETE';
   return { appendHistory: counts, updateLatest: counts, updateBadge: counts, measureCoverage: main && (input.isScheduled || input.coverageRequested === true) };
 }

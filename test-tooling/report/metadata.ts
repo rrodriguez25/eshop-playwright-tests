@@ -73,11 +73,12 @@ export function collectMetadata(env: NodeJS.ProcessEnv, startedAt: string, versi
   // On a pull request GITHUB_REF_NAME is <number>/merge; GITHUB_HEAD_REF is its branch.
   const branch = env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || 'local';
   return {
-    title: `${env.SCOPED === 'true' ? 'Scoped tests' : 'Regression'} on ${branch}`,
+    title: `${env.SCOPED === 'true' ? 'Scoped tests' : env.SEEDED_FAULTS === 'true' ? 'Regression with seeded faults' : 'Regression'} on ${branch}`,
     startedAt,
     branch,
     eshopRepository: env.ESHOP_REPOSITORY || 'dotnet/eShop',
-    eshopRef: env.ESHOP_REF ?? 'unknown',
+    // A seeded-faults run tests the seeded branch's commit, not ESHOP_REF (docs/seeded-faults.md).
+    eshopRef: (env.SEEDED_FAULTS === 'true' ? env.ESHOP_SEEDED_REF : env.ESHOP_REF) ?? 'unknown',
     environment: env.TEST_ENVIRONMENT || 'Local',
     suiteCommit: env.GITHUB_SHA ?? 'local',
     runnerOs: [env.RUNNER_OS, env.ImageOS].filter(Boolean).join(' ') || process.platform,
