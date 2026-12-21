@@ -4,7 +4,7 @@ import { BasePage } from './base-page';
 /**
  * Identity's login page at `/Account/Login`, on Identity's own origin (port 5243), where the web
  * app sends a logged-out visitor. Mapped only as far as the tests use it so far: the Username and
- * Password boxes, the Login button and the error list a refused login shows above them.
+ * Password boxes, 'Remember me', the Login button and the error list a refused login shows above them.
  * `goto()` doesn't apply (the page lives on another origin); reach it through the web app.
  * Source: eShop `src/Identity.API/Views/Account/Login.cshtml`,
  * `src/Identity.API/Views/Shared/_ValidationSummary.cshtml`.
@@ -15,15 +15,21 @@ export class LoginPage extends BasePage {
     heading: 'Login',
     username: 'Username',
     password: 'Password',
+    rememberMe: 'Remember me',
     logIn: 'Login',
     /** Shown for an unknown username, a wrong password and a locked account alike (`AccountOptions.cs:15`). */
     invalidCredentials: 'Invalid username or password',
+    /** ASP.NET's message for an empty `[Required]` field (`LoginInputModel.cs:9-12`). */
+    usernameRequired: 'The Username field is required.',
+    passwordRequired: 'The Password field is required.',
   } as const;
 
   readonly URL_PATH = '/Account/Login';
   protected readonly readyIndicator: Locator;
   readonly usernameInput: Locator;
   readonly passwordInput: Locator;
+  /** Rendered while Identity allows remembering a login (`AccountOptions.AllowRememberLogin`, true in eShop). */
+  readonly rememberMeCheckbox: Locator;
   readonly logInButton: Locator;
   /** Rendered only after a refused login: one item per error, in the summary above the fields. */
   readonly errorMessages: Locator;
@@ -33,6 +39,7 @@ export class LoginPage extends BasePage {
     const form = page.getByRole('region', { name: LoginPage.TEXTS.heading });
     this.usernameInput = form.getByRole('textbox', { name: LoginPage.TEXTS.username });
     this.passwordInput = form.getByRole('textbox', { name: LoginPage.TEXTS.password });
+    this.rememberMeCheckbox = form.getByRole('checkbox', { name: LoginPage.TEXTS.rememberMe });
     this.logInButton = form.getByRole('button', { name: LoginPage.TEXTS.logIn });
     this.errorMessages = form.getByRole('listitem');
     this.readyIndicator = this.usernameInput;

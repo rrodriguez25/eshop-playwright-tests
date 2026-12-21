@@ -2,7 +2,8 @@ import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { enterWrongPasswords } from '../../helpers/api/identity';
 import { staticCredentials, staticUser } from '../../helpers/setup/static-users';
 import { uniqueName } from '../../helpers/setup/unique';
-import { dropIdentitySignIn, dropWebAppSession, openLoginAddress, openLoginForm, signIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
+import { dropIdentitySignIn, dropWebAppSession, identitySignInExpiry, openLoginAddress, openLoginForm, restartBrowser, signIn, verifyNoOneSignedIn, waitForLoginAddressRedirect } from '../../helpers/ui/login';
+import { watchAssetLoads } from '../../helpers/ui/page-assets';
 import { LoginPage } from '../../pages/login-page';
 
 /** A page on another site, asked for as the return address. `.invalid` never resolves, so no real site is reached. */
@@ -13,6 +14,10 @@ const OTHER_SITE_PAGE_SCHEMELESS = '//other-site.invalid/phish';
 const SEEDED_ITEM_ID = 1;
 /** Identity locks an account after this many wrong passwords in a row (ASP.NET Identity's default, eShop `src/Identity.API/Program.cs:14`). */
 const LOCKOUT_LIMIT = 5;
+/** How long 'Remember me' keeps a user signed in to Identity: ASP.NET Identity's cookie default, which eShop doesn't change (`src/Identity.API/Program.cs:14`). */
+const REMEMBER_ME_LIFETIME_MS = 14 * 24 * 60 * 60 * 1000;
+/** A cookie's expiry is written to the second, and the server stamps it while the login is under way. */
+const COOKIE_EXPIRY_SLACK_MS = 5_000;
 
 test.describe('Logged-in header as alice', { tag: '@identity' }, () => {
   test.use({ user: 'alice' });
@@ -72,6 +77,52 @@ test.describe('Per-worker login', { tag: '@suite' }, () => {
 });
 
 test.describe('Identity login form', { tag: '@identity' }, () => {
+  test('Login - Login form asks for a username and a password, with Remember me and a Login button', claims('IDN-UI-LOGIN-FORM', 'ui'), async ({ page, homePage }) => {
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await expect(loginPage.usernameInput).toBeVisible();
+    await expect(loginPage.passwordInput).toBeVisible();
+    await expect(loginPage.rememberMeCheckbox).toBeVisible();
+    await expect(loginPage.logInButton).toBeVisible();
+  });
+
+  // The page stays open after it loads, so no later navigation can abort a request it made.
+  test('Login - Login form loads every stylesheet and script it asks for', claims('IDN-UI-LOGIN-ASSETS-LOAD', 'ui'), async ({ page, homePage }) => {
+    const assets = watchAssetLoads(page);
+
+    await openLoginForm(page, homePage.URL_PATH);
+
+    const loads = await assets.read();
+    expect(loads, "Stylesheets and scripts the login form asked for on Identity's origin").not.toHaveLength(0);
+    // Bug: Identity's layout asks for bootstrap and jquery files under /lib that answer 404.
+    await knownBug('issue-2026-11-25-33827', async () => {
+      expect(loads.filter(load => typeof load.outcome !== 'number' || load.outcome >= 400), 'Stylesheets and scripts that failed to load').toEqual([]);
+    });
+  });
+
+  // The password is a real account's (every user shares it), so only the empty username stops the login.
+  test('Login - Empty username is refused as a required field and signs no one in', claims('IDN-VAL-REQUIRED-FIELDS', 'ui'), async ({ page, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await loginPage.logIn({ username: '', password: user.password });
+
+    await loginPage.verifyErrors([LoginPage.TEXTS.usernameRequired]);
+    await verifyNoOneSignedIn(page);
+  });
+
+  // The username is a real account's, so only the empty password stops the login. An empty field
+  // never reaches the password check, so it doesn't count toward the account's lockout.
+  test('Login - Empty password is refused as a required field and signs no one in', claims('IDN-VAL-REQUIRED-FIELDS', 'ui'), async ({ page, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+
+    await loginPage.logIn({ username: user.username, password: '' });
+
+    await loginPage.verifyErrors([LoginPage.TEXTS.passwordRequired]);
+    await verifyNoOneSignedIn(page);
+  });
+
   // An unknown username never counts toward a real account's lockout.
   test('Login - Unknown username is refused with Invalid username or password', claims('IDN-AUTH-UNKNOWN-USER', 'ui'), async ({ page, homePage }) => {
     const loginPage = await openLoginForm(page, homePage.URL_PATH);
@@ -183,6 +234,58 @@ test.describe('Opening the login address as alice', { tag: '@identity' }, () => 
 
     await homePage.verifyPageIsOpen();
     await homePage.header.verifyLoggedInAs(staticUser('alice').username);
+  });
+});
+
+// Each test logs in a user of its own: 'Remember me' and the restart change the user's sign-in.
+test.describe('Remember me', { tag: '@identity' }, () => {
+  // The web app's own login is a session cookie, so after the restart Sign in goes to Identity,
+  // and only a sign-in Identity kept can let the user through without the form.
+  test('Login - Remember me lets the user sign in again after a browser restart without the login form', claims('IDN-AUTH-REMEMBER-ME-RESTART-SKIPS-FORM', 'ui'), async ({ page, context, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+    await loginPage.rememberMeCheckbox.check();
+    await loginPage.logIn(user);
+    await homePage.verifyPageIsOpen();
+    await restartBrowser(context);
+    await homePage.goto();
+
+    await homePage.header.signInLink.click();
+
+    await homePage.verifyPageIsOpen();
+    await homePage.header.verifyLoggedInAs(user.username);
+  });
+
+  test('Login - Without Remember me signing in after a browser restart asks for the username and password again', claims('IDN-AUTH-NO-REMEMBER-RESTART-ASKS', 'ui'), async ({ page, context, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+    await loginPage.logIn(user);
+    await homePage.verifyPageIsOpen();
+    await restartBrowser(context);
+    await homePage.goto();
+
+    await homePage.header.signInLink.click();
+
+    await loginPage.verifyPageIsOpen();
+  });
+
+  // ASP.NET Core's cookie handler writes a persistent cookie's Expires from the sign-in ticket's
+  // ExpiresUtc, so the cookie's expiry is the sign-in's lifetime; only that Expires is checked, as
+  // waiting the 14 days out to see the sign-in end isn't possible.
+  test('Login - Remember me keeps the user signed in to Identity for 14 days', claims('IDN-AUTH-REMEMBER-ME-LIFETIME', 'ui'), async ({ page, context, homePage, testData }) => {
+    const user = await testData.users.create();
+    const loginPage = await openLoginForm(page, homePage.URL_PATH);
+    await loginPage.rememberMeCheckbox.check();
+    const loginStarted = Date.now();
+
+    await loginPage.logIn(user);
+
+    await homePage.verifyPageIsOpen();
+    const loginEnded = Date.now();
+    const expiry = await identitySignInExpiry(context);
+    const expiresAt = expiry === 'session' ? Number.NaN : expiry.getTime();
+    expect(expiresAt, "Expiry of Identity's sign-in cookie, ms since the epoch (NaN: a session cookie)").toBeGreaterThanOrEqual(loginStarted + REMEMBER_ME_LIFETIME_MS - COOKIE_EXPIRY_SLACK_MS);
+    expect(expiresAt, "Expiry of Identity's sign-in cookie, ms since the epoch (NaN: a session cookie)").toBeLessThanOrEqual(loginEnded + REMEMBER_ME_LIFETIME_MS + COOKIE_EXPIRY_SLACK_MS);
   });
 });
 
