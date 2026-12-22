@@ -34,17 +34,6 @@ const OTHER_HOST = '127.0.0.1';
 /** The parts of an address eShop compares when it checks the hook and grant share an origin. */
 export type OriginPart = 'scheme' | 'host' | 'port';
 
-/**
- * A host no one can reach: `.invalid` is reserved never to resolve (RFC 6761), so the address
- * fails at once at name lookup, and no other test's listener can answer it.
- */
-const UNREACHABLE_ORIGIN = 'http://webhook-partner.invalid';
-
-/** A request subscribing an address no one can reach, with hook and grant on the same origin. */
-export function unreachableSubscriptionRequest(event: string, token?: string): WebhookSubscriptionRequest {
-  return { url: `${UNREACHABLE_ORIGIN}${HOOK_PATH}`, grantUrl: `${UNREACHABLE_ORIGIN}${GRANT_PATH}`, event, ...(token === undefined ? {} : { token }) };
-}
-
 /** A request the partner received from eShop. */
 export interface ReceivedRequest {
   method: string;

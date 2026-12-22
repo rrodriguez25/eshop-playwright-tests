@@ -1,5 +1,16 @@
 import { test } from '@playwright/test';
-import type { WebhooksApiService } from '../../api/webhooks-api-service';
+import type { WebhookSubscriptionRequest, WebhooksApiService } from '../../api/webhooks-api-service';
+
+/**
+ * A host no one can reach: `.invalid` is reserved never to resolve (RFC 6761), so the address
+ * fails at name lookup, and no other test's listener can answer it.
+ */
+const UNREACHABLE_ORIGIN = 'http://webhook-partner.invalid';
+
+/** A request subscribing an address no one can reach, with hook and grant on the same origin. */
+export function unreachableSubscriptionRequest(event: string, token?: string): WebhookSubscriptionRequest {
+  return { url: `${UNREACHABLE_ORIGIN}/hook`, grantUrl: `${UNREACHABLE_ORIGIN}/grant`, event, ...(token === undefined ? {} : { token }) };
+}
 
 /**
  * Deletes every subscription of the user `webhooks` is called as, each one even when another

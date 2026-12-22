@@ -1,6 +1,6 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { uniqueName } from '../../helpers/setup/unique';
-import { unreachableSubscriptionRequest } from '../../helpers/setup/webhook-partner';
+import { unreachableSubscriptionRequest } from '../../helpers/api/webhooks';
 
 /** A subscription id no subscription has: eShop's ids are ints counting up from 1. */
 const NO_SUCH_SUBSCRIPTION = 2_147_483_647;
