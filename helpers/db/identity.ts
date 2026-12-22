@@ -78,6 +78,27 @@ export function touchIdentityUser(db: Queryable, id: string): Promise<number> {
   return db.execute('update "AspNetUsers" set "ConcurrencyStamp" = $2 where "Id" = $1', [id, randomUUID()]);
 }
 
+/**
+ * When a user's lockout ends, or `undefined` when they have none. ASP.NET Identity writes it when
+ * the account locks, and a login is refused while it is still ahead.
+ */
+export async function identityUserLockoutEnd(db: Queryable, id: string): Promise<Date | undefined> {
+  const row = await db.queryOne<{ lockoutEnd: Date | null }>(
+    'select "LockoutEnd" as "lockoutEnd" from "AspNetUsers" where "Id" = $1',
+    [id],
+  );
+  if (row === undefined) throw new Error(`identityUserLockoutEnd: no user with id ${id}`);
+  return row.lockoutEnd ?? undefined;
+}
+
+/**
+ * Moves the end of a user's lockout to `end`, as if the time had passed. Only for a user the test
+ * owns: the wait it saves is time the API can't skip. Returns the number of users changed.
+ */
+export function setIdentityUserLockoutEnd(db: Queryable, id: string, end: Date): Promise<number> {
+  return db.execute('update "AspNetUsers" set "LockoutEnd" = $2 where "Id" = $1', [id, end]);
+}
+
 /** Tables that reference a user's id in "UserId"; deleted before the user. */
 const USER_CHILD_TABLES = ['AspNetUserClaims', 'AspNetUserLogins', 'AspNetUserTokens', 'AspNetUserRoles'] as const;
 
