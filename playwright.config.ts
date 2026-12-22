@@ -24,7 +24,9 @@ export default defineConfig({
   use: {
     baseURL: env.baseUrl,
     ignoreHTTPSErrors: true,
-    trace: 'on-first-retry',
+    // A seeded-faults run has no retries, so on-first-retry would record nothing; Loop B triages
+    // its failures from their traces (docs/seeded-faults.md).
+    trace: env.seededFaults ? 'retain-on-failure' : 'on-first-retry',
     screenshot: 'only-on-failure',
   },
   projects: [

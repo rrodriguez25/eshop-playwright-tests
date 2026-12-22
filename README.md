@@ -227,12 +227,15 @@ Scenario catalog rows per module, and how many have tests.
   `check:scenarios`, coverage reports
 - [x] Skills: scenario discovery, page-object mapping, test writer, test-data seeder, test
   reviewer, loop launcher
-- [x] Agents with their own permissions: scenario miner, test writer, test reviewer
+- [x] Agents with their own permissions: scenario miner, test writer, test reviewer, failure
+  triager
 - [x] Loop A, unattended runs that open pull requests: Write (tests for approved rows), Mine (new
   catalog rows from eShop's source and the running app), Harvest (rows for existing tests)
 - [ ] First Loop A Write run that takes a full batch through review (identity's missing rows)
-- [ ] Loop B: failure triage that sorts each CI failure into test issue, eShop bug or environment
-  problem
+- [x] Loop B: failure triage that sorts each failure of a Regression run into test issue, eShop bug
+  or environment problem, fixes the tests and logs the bugs in a pull request, and on a
+  seeded-faults run scores itself against the answer key (the Loop B triage page)
+- [ ] First Loop B run on a seeded-faults Regression run
 
 ### CI
 

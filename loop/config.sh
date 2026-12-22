@@ -15,8 +15,10 @@ LOOP_BASE_BRANCH=main       # --base-branch: branch each run starts from and ope
 LOOP_MODEL_MINER=opus
 LOOP_MODEL_WRITER=opus
 LOOP_MODEL_REVIEWER=opus
+LOOP_MODEL_TRIAGER=opus
 LOOP_MAX_TURNS_MINER=200
 LOOP_MAX_TURNS_WRITER=300
 LOOP_MAX_TURNS_REVIEWER=150
+LOOP_MAX_TURNS_TRIAGER=150
 
 LOOP_BUDGET_USD=             # --budget-usd: cost cap per agent call; empty = no cap

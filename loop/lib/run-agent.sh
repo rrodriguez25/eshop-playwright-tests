@@ -12,6 +12,7 @@
 #   AGENT_LIMIT_TEXT  with usage-limit, Claude's message ("You've hit your 5-hour limit · resets …")
 #   AGENT_SESSION  the session id, to resume it later
 #   AGENT_ANSWER   the path of <step>.answer.json
+# Reads AGENT_ADD_DIR, when set: the folder to add instead of eShop's clone (ESHOP_SOURCE_DIR).
 # Returns 0 when AGENT_STATUS is ok, 1 otherwise.
 
 # The skill each agent's prompt starts with, and its settings in loop/config.sh.
@@ -20,6 +21,7 @@ agent_skill() {
     scenario-miner) echo test-scenario-discovery ;;
     test-writer) echo test-writer ;;
     test-reviewer) echo test-reviewer ;;
+    failure-triager) echo failure-triage ;;
     *) return 1 ;;
   esac
 }
@@ -29,6 +31,7 @@ agent_setting() { # agent_setting <agent> MODEL|MAX_TURNS
     scenario-miner) role=MINER ;;
     test-writer) role=WRITER ;;
     test-reviewer) role=REVIEWER ;;
+    failure-triager) role=TRIAGER ;;
   esac
   local name="LOOP_${2}_${role}"
   echo "${!name}"
@@ -73,9 +76,16 @@ run_agent() {
     --max-turns "$(agent_setting "$agent" MAX_TURNS)"
   )
   if [[ -n $resume ]]; then args+=(--resume "$resume"); else args+=(--session-id "$AGENT_SESSION"); fi
-  local eshop_dir
-  eshop_dir=$(env_value ESHOP_SOURCE_DIR)
-  if [[ -n $eshop_dir ]]; then args+=(--add-dir "$eshop_dir"); fi
+  # The folder the agent may read besides its checkout: eShop's clone, or AGENT_ADD_DIR when the
+  # caller sets one instead (Loop B's triager reads the run's evidence, with eShop's source in it
+  # and no git history). The read-only check below applies only to the clone.
+  local eshop_dir=""
+  if [[ -n ${AGENT_ADD_DIR:-} ]]; then
+    args+=(--add-dir "$AGENT_ADD_DIR")
+  else
+    eshop_dir=$(env_value ESHOP_SOURCE_DIR)
+    if [[ -n $eshop_dir ]]; then args+=(--add-dir "$eshop_dir"); fi
+  fi
   if agent_uses_browser "$agent"; then args+=(--mcp-config .mcp.json --strict-mcp-config); fi
   if [[ -n ${LOOP_BUDGET_USD:-} ]]; then args+=(--max-budget-usd "$LOOP_BUDGET_USD"); fi
 

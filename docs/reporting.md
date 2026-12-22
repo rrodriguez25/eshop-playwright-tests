@@ -27,7 +27,8 @@ A run on `main` also updates the shared folders:
 | `badge/readiness.svg` | The README's badge: `regression · ready · 95.5% health` in green or `blocked · 82.4% health` in red. |
 | `regressions/` | The Regression runs page: every complete main run in `summary-history.jsonl`, newest first, with its readiness, health, counts, duration and commit, a health bar chart of them all, and links to its summary (only while its folder outlives this publish's `KEEP_DAYS` pruning) and its Actions run. Rebuilt by each run that adds to history. |
 | `coverage/` | The Coverage Metrics page and `coverage.json`, from the last run that measured it: the scheduled run, or one started by hand on main with "measure coverage" ticked. |
-| `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so the 90-day window has data however many runs measured it. |
+| `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so the 90-day window has data however many runs measured it; `triage-scores.jsonl`, the last 100 Loop B scores. |
+| `triage/` | The Loop B triage page: each seeded-faults run Loop B triaged, with its score against the key and its (closed) pull request. Written by the Record triage score workflow, not by a Regression run; linked from the Regression runs page. |
 
 Scoped tests publish the same three folders for their selection: readiness, health and the expected
 count cover only the tests they selected, and the page is titled `Scoped tests on <branch>`. A
@@ -35,6 +36,11 @@ scoped run never changes a shared folder, even when started by hand on main. Why
 says nothing about the whole suite, so it mustn't move the trend, the badge or `latest/`. Runs
 older than 14 days are removed from
 `runs/`; the shared folders are never pruned.
+
+Every run also uploads a `playwright-report` artifact, kept 14 days: the HTML report,
+`known-bugs.json`, `run-results.json` and `run.json`, what the run tested (`run-info.ts`: the eShop
+repository and commit, whether it was seeded, and the suite's commit and branch). Loop B reads it
+to triage a failed run (`docs/loop-system.md`).
 
 ## Health and readiness
 

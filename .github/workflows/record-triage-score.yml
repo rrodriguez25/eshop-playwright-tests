@@ -1,0 +1,81 @@
+name: Record triage score
+
+# Records how Loop B's triage of a seeded-faults run scored (docs/loop-system.md, "Loop B"):
+# appends the score to history/triage-scores.jsonl on gh-pages and rebuilds the Loop B triage
+# page. loop/loop-b.sh starts it with `gh workflow run` after a seeded run; it can be started by
+# hand too. A workflow, not the loop script, writes it: only CI writes gh-pages, so a loop run and
+# a report publish never race on it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The Regression run Loop B triaged (its id)
+        type: string
+        required: true
+      kinds_right:
+        description: Faults whose failed tests the triager filed under the right kind
+        type: string
+        required: true
+      exact:
+        description: Faults the triager held in exactly one finding
+        type: string
+        required: true
+      showed:
+        description: Faults that made tests fail in the run
+        type: string
+        required: true
+      pr:
+        description: Loop B's pull request for the run (empty when it opened none)
+        type: string
+        default: ''
+
+# One at a time: each run appends to the same file.
+concurrency:
+  group: record-triage-score
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # pushes to gh-pages
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: site
+      - name: Record the score and rebuild the page
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ inputs.run_id }}
+          KINDS_RIGHT: ${{ inputs.kinds_right }}
+          EXACT: ${{ inputs.exact }}
+          SHOWED: ${{ inputs.showed }}
+          PR: ${{ inputs.pr }}
+        run: pnpm exec tsx scripts/record-triage-score.ts site
+      # Only this workflow writes these two paths, so a push that loses a race to a report publish
+      # replays cleanly on top of it.
+      - name: Push to gh-pages
+        working-directory: site
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history/triage-scores.jsonl triage/index.html
+          git commit --quiet -m "Triage score for run ${RUN_ID}"
+          for attempt in 1 2 3 4 5; do
+            if git push --quiet origin gh-pages; then exit 0; fi
+            git pull --quiet --rebase origin gh-pages
+          done
+          echo "::error::Couldn't push the triage score to gh-pages"
+          exit 1

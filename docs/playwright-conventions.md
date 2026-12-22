@@ -508,6 +508,11 @@ pnpm test:tooling                 # when test-tooling/ changed
 pnpm exec playwright test <spec> --repeat-each=2   # each new or changed spec, headless
 ```
 
+A test fixed because it passed or failed against the same eShop (its timing, waiting or shared
+data) runs with `--repeat-each=3` instead. Why: such a test passes most of the time even unfixed,
+so two green runs prove little. The repeats only back up the fix; what proves it is that the test
+now waits for what it depends on and owns its data.
+
 All must pass. Locally, run only the specs the change added or changed: never `pnpm test` or a
 whole project (`pnpm test:<layer>`), even when a shared fixture, helper or page object changed.
 CI does the rest: the Scoped tests workflow runs on every pull request that changes test code,

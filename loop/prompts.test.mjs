@@ -37,3 +37,22 @@ for (const name of Object.keys(values)) {
     assert.doesNotMatch(render(name, '').text, /\{\{/);
   });
 }
+
+// The triager works blind (docs/loop-system.md, "Loop B"): its prompt gets the evidence folder and
+// the failures only, never the requester's notes, and never names what a run might have planted.
+test('triage-triager.md renders from the evidence and failures alone, and never says seed', () => {
+  const template = join(prompts, 'triage-triager.md');
+  const out = join(dir, 'triage-triager.md');
+
+  const r = spawnSync(process.execPath, [json, 'render', template, out, 'evidence=C:\\runs\\r1\\evidence', 'failures=## A › B - fails'], { encoding: 'utf8' });
+
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(readFileSync(template, 'utf8'), /seed/i);
+  assert.match(readFileSync(out, 'utf8'), /## A › B - fails/);
+});
+
+test("the triager's agent and skill never say seed", () => {
+  for (const file of ['../.claude/agents/failure-triager.md', '../.claude/skills/failure-triage/SKILL.md']) {
+    assert.doesNotMatch(readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8'), /seed/i, file);
+  }
+});

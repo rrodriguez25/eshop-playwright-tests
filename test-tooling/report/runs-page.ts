@@ -29,7 +29,7 @@ function runRow({ entry, summaryHref }: RunRow): string {
 }
 
 /** `rows` oldest first, as history keeps them; the table lists them newest first. */
-export function renderRunsPage(rows: RunRow[], links: { summary: string; coverage: string; keepDays: number }): string {
+export function renderRunsPage(rows: RunRow[], links: { summary: string; coverage: string; triage: string; keepDays: number }): string {
   const intro = `<section class="card"><h1>Regression runs</h1><p class="muted small">Every complete Regression run on main, newest first.
 Ready: no new failures. Health counts known eShop bugs as failures. A run's summary stays published for ${links.keepDays} days; its Actions run is always linked.</p></section>`;
   const body = rows.length === 0
@@ -40,7 +40,7 @@ Ready: no new failures. Health counts known eShop bugs as failures. A run's summ
 <tbody>${[...rows].reverse().map(runRow).join('\n')}</tbody></table></section>`;
   return renderLayout({
     title: 'Regression runs',
-    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage Metrics', href: links.coverage }, { label: 'Regression runs', href: './', current: true }],
+    tabs: [{ label: 'Run summary', href: links.summary }, { label: 'Coverage Metrics', href: links.coverage }, { label: 'Regression runs', href: './', current: true }, { label: 'Loop B triage', href: links.triage }],
     body,
   });
 }

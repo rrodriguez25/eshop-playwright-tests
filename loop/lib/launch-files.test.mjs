@@ -95,6 +95,35 @@ test('resume: a run id that is not a Write run id is refused, writing nothing', 
   }
 });
 
+test('triage: writes b-triage files whose .sh runs loop-b.sh with the run and its notes', () => {
+  const r = launch(['triage', '50908395776', '--why', 'the morning run failed', '--local', '--timeout', '90'], 'Clone on abc1234.\n');
+
+  assert.equal(r.code, 0, r.err);
+  const name = '2026-12-11-b-triage-50908395776';
+  const sh = readFileSync(join(r.dir, `${name}.sh`), 'utf8');
+  assert.match(sh, /^#!\/usr\/bin\/env bash\n# Loop B, triage of run 50908395776\. Asked for on 2026-12-11: the morning run failed\n/);
+  assert.match(sh, /exec loop\/loop-b\.sh --run 50908395776 \\\n {2}--timeout 90 \\\n {2}--local \\\n {2}--notes \.loop\/launch\/2026-12-11-b-triage-50908395776\.notes\.md\n$/);
+  assert.equal(readFileSync(join(r.dir, `${name}.notes.md`), 'utf8'), 'Clone on abc1234.\n');
+  assert.match(readFileSync(join(r.dir, `${name}.cmd`), 'utf8'), /^@echo off\r\nrem Loop B, triage of run 50908395776\./);
+  assert.equal(r.out.length, 3);
+});
+
+test("triage: a run id that isn't digits is refused, writing nothing", () => {
+  for (const id of ['abc', '2026-12-15-001417-write-catalog', '']) {
+    const r = launch(['triage', id, '--why', 'triage it']);
+
+    assert.equal(r.code, 2, id);
+    assert.deepEqual(readdirSync(r.dir), [], id);
+  }
+});
+
+test('triage: --rows is refused, since Loop B triages a run, not rows', () => {
+  const r = launch(['triage', '123', '--why', 'triage it', '--rows', 'CAT-*']);
+
+  assert.equal(r.code, 2);
+  assert.match(r.err, /--rows/);
+});
+
 test("resume: --rows is refused, since a resume keeps the run's own rows and notes", () => {
   const r = launch(['resume', '2026-12-15-001417-write-catalog', '--why', 'carry on', '--rows', 'CAT-*']);
 

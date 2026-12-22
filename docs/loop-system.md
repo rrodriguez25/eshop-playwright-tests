@@ -5,9 +5,8 @@ step, each running as a dedicated agent that has one role and only the tools tha
 The scripts handle the control flow: the order of steps, the review rounds, the limits, git, and
 pull requests. The agents do the work the skills describe.
 
-Status: Loop A's Write mode is built (see [Build order](#build-order)); Mine, Harvest and the
-launcher are next. Loop B is documented for later and
-won't be built in the first pass.
+Status: Loop A (Write, Mine, Harvest), the launcher and Loop B (failure triage) are built; see
+[Build order](#build-order).
 
 ## Why scripts, not an orchestrating skill
 
@@ -23,14 +22,14 @@ scripts orchestrate, and the agents never push or open pull requests.
 | Launcher skill | `.claude/skills/loop-launch/SKILL.md` | In an interactive session, turns what a person asks for into a launch script (see [Starting a run](#starting-a-run)) |
 | Launch scripts | `.loop/launch/<date>-<loop>-<mode>-<module>.sh` and `.cmd` (gitignored) | The executable the launcher writes and the person runs in their own terminal; the `.cmd` beside it runs the same run from cmd or PowerShell |
 | Windows wrapper | `loop/launch.cmd` | What every launch `.cmd` calls, and usable by hand: `loop\launch.cmd .loop\launch\<name>.sh`. It only finds Git's `bash.exe` and hands it the script; the launch script stays the one place a run's settings live (`pnpm test:loop` checks it) |
-| Entry script | `loop/loop.sh` | What a launch script calls: `loop/loop.sh <mode> <module> [options]` |
+| Entry script | `loop/loop.sh`, `loop/loop-b.sh` | What a launch script calls: `loop/loop.sh <mode> <module> [options]` for Loop A, `loop/loop-b.sh --run <id> [options]` for Loop B |
 | Config | `loop/config.sh` | Every setting a run can change, with its default and a comment (see [Configuration](#configuration)) |
-| Library | `loop/lib/` | `common.sh` (paths, config, logging), `preflight.sh` (checks before a run, and the run lock), `run-agent.sh` (one headless call), `json.mjs` (reads results, reads a value from an answer, and fills prompt templates, since Git Bash has no `jq`), `rows.mjs` (the rows Write still owes, and its progress count, from `scenarios:report --json`), `git.sh` (worktree, branch, push, pull request), `report.mjs` (the batch and findings text in prompts, and the run's report: the pull request's description and `summary.md`). Each `.mjs` has a test `pnpm test:loop` runs |
+| Library | `loop/lib/` | `common.sh` (paths, config, logging), `preflight.sh` (checks before a run, and the run lock), `run-agent.sh` (one headless call), `json.mjs` (reads results, reads a value from an answer, and fills prompt templates, since Git Bash has no `jq`), `rows.mjs` (the rows Write still owes, and its progress count, from `scenarios:report --json`), `git.sh` (worktree, branch, push, pull request), `report.mjs` (the batch and findings text in prompts, and the run's report: the pull request's description and `summary.md`). Loop B adds `failures.mjs` (the failures to triage, from a run's `run-results.json`), `score.mjs` (a seeded run's triage against the key) and `triage-report.mjs` (the writer's findings and Loop B's report). Each `.mjs` has a test `pnpm test:loop` runs |
 | Prompts | `loop/prompts/<mode>-<agent>.md` | The task each call gives its agent, with placeholders the script fills (`{{module}}`, `{{findings}}`) |
 | Schemas | `loop/schemas/*.json` | The JSON each agent returns (`--json-schema`), so the script branches on data, not prose |
 | Agents | `.claude/agents/<name>.md` | One per role: its instructions and the tools it has. Its model and turn limit come from `loop/config.sh` |
 | Permissions | `loop/permissions/<agent>.json` | Each agent's command and path rules and the push-blocking hook, passed to its calls with `--settings` |
-| Hook | `loop/hooks/guard.mjs` | In loop sessions, refuses `git push`, `git remote` and `gh`, a package manager run outside the run's checkout, and file edits outside it (`pnpm test:loop` checks it) |
+| Hook | `loop/hooks/guard.mjs` | In loop sessions, refuses `git push`, `git remote` and `gh`, a package manager run outside the run's checkout, and file edits outside it. With `--blind` (the triager) it also refuses git, reads outside its checkout and the run's evidence, and anything naming the seeded faults (`pnpm test:loop` checks it) |
 | Run record | `.loop/runs/<run id>/` (gitignored) | `run-info.tsv` (the settings the run used), `run.log`, every call's task, prompt, JSON result and answer, `steps.tsv` (status, cost, turns and time per call), the coverage report before and after each batch, `usage-<label>.json` (each reading of Claude's usage), `state.tsv` (a Write run's place, for a resume), `stop.txt` (why it ended), `stops.txt` (a resumed run's earlier stops), `summary.md` |
 
 ## Agents
@@ -38,8 +37,9 @@ scripts orchestrate, and the agents never push or open pull requests.
 | Agent | Skills | May | Model (default in `loop/config.sh`) |
 | --- | --- | --- | --- |
 | `scenario-miner` | `test-scenario-discovery` | Read the repo and eShop's source, drive the browser (Playwright MCP), edit `test-tooling/scenarios/` and `tests/` (probes, and `claims()` in Harvest), run `pnpm check:scenarios`, `scenarios:report`, `typecheck` and Playwright, commit | Opus |
-| `test-writer` | `test-writer`, then `test-data-seeder` and `mapping-page-objects` when its procedure reaches them | Edit `tests/`, `pages/`, `fixtures/`, `helpers/`, `api/`; log bugs with `pnpm bugs:add`; run `pnpm` checks and Playwright; commit | Opus |
+| `test-writer` | `test-writer`, then `test-data-seeder` and `mapping-page-objects` when its procedure reaches them | Edit `tests/`, `pages/`, `fixtures/`, `helpers/`, `api/`, `test-tooling/scenarios/` (a row's behaviour text, when Loop B updates an out-of-date test); log bugs with `pnpm bugs:add`; run `pnpm` checks and Playwright; commit | Opus |
 | `test-reviewer` | `test-reviewer` | Read, run `pnpm` checks and Playwright, read git history. No edits, no commits | Opus |
+| `failure-triager` | `failure-triage` | Read its own checkout and the run's evidence (with eShop's source at the tested commit, no history), rerun a failing test (`pnpm exec playwright test`). No edits, no commits, no git | Opus |
 
 How an agent is put together, checked with headless calls on Claude Code 2.1.336:
 
@@ -499,25 +499,78 @@ these are the controls:
   run is in progress at a time. Nothing it does touches the main checkout.
 - **No `--bare`.** It would skip the hooks, the skills and `CLAUDE.md`.
 
-## Loop B: failure triage (planned)
+## Loop B: failure triage
 
-Not built in the first pass; documented so the first pass doesn't rule it out.
+Loop B turns a failed Regression run into decisions and the changes each calls for:
+`loop/loop-b.sh --run <run id> [options]`, launched like Loop A (`loop-launch` writes
+`<date>-b-triage-<run id>.sh`, `.notes.md` and `.cmd`). For each failure the `failure-triager`
+decides one kind; failures that share a cause are one finding:
 
-Loop B takes test failures, from a local run or from the CI pipeline that runs the regression
-suite, and decides which kind each one is:
-
-| Finding | Loop B does |
+| Kind | Loop B does |
 | --- | --- |
-| **Test issue:** eShop changed, and the test no longer matches it | Updates the test and its catalog row, through the writer and the miner, with a review, as a pull request |
-| **eShop bug** | Confirms it's real (reproduces it, reads eShop's source), registers it in `data/bugs.json` with `pnpm bugs:add`, wraps the step in `knownBug`, and writes the bug up for a person to log in the development team's tracker (Jira or similar) |
-| **Suspected environment issue** | Reports what is probably wrong (eShop not running, a database or broker down, an expired session, a missing `.env` value), checked against the setup documentation (`README.md`, `.env.example`) |
+| **Test issue:** the test is wrong and eShop is right, in one of two ways: **out of date** (eShop changed on purpose) or **unreliable** (it passes or fails against the same eShop, through its own timing, waiting or shared data) | `test-writer` updates an out-of-date test (and its page object, and the claimed row's behaviour text when its title changes), or fixes an unreliable test's waiting or data and runs it with `--repeat-each=3` (conventions §12); `test-reviewer` reviews it |
+| **eShop bug:** eShop does the wrong thing | `test-writer` logs it (`pnpm bugs:add`) and wraps the failing step in `knownBug`; `test-reviewer` reviews it. Loop B never changes eShop: fixes go through the fork's pull requests |
+| **Environment:** the run's setup, not eShop's code or the test | Report only, under Needs attention: what to check and where it shows |
 
-It needs:
-- Access to the test history: past runs' results and which tests failed when, so it can tell a
-  new failure from a flaky or long-standing one.
-- Read access to the CI pipeline: runs, logs and artifacts.
+Only failures with outcome `unexpected` are triaged: a known bug that showed is already logged,
+and a test that passed on a retry isn't audited.
 
-Its agent, its tools and how it reaches CI are decided when it's built.
+### A run, step by step
+
+1. **Fetch**, by the script (agents can't use `gh`), before any record or lock: the run must be a
+   finished Regression run. Its `playwright-report` artifact (the HTML report, `run-results.json`,
+   `known-bugs.json`, and `run.json`, what the run tested: eShop's repository and commit, whether
+   it was seeded, the suite's commit and branch), each shard's `eshop-log-<n>`, and main's
+   `history/` files from `gh-pages`. A run from before `run.json`, or with nothing to triage,
+   stops here.
+2. **Preflight**: Loop A's checks, then two more. eShop's clone (`ESHOP_SOURCE_DIR`) must be on the
+   commit the run tested, with no changes: the triager reruns failing tests and the writer and
+   reviewer run their specs against the local eShop, so it must be the eShop the run tested. The
+   script never moves the clone or restarts eShop; it stops and says what to do. And the failing
+   specs must not have changed on the base branch since the run's suite commit: the fixes start
+   from the base branch, so a spec changed since would be fixed blind. Run a fresh Regression
+   instead.
+3. **Triage**, one `failure-triager` call. It works **blind** in a worktree of its own (below),
+   with the run's evidence in `.loop/runs/<run id>/evidence/`: the failures, the reports, the
+   logs, the history, and eShop's source exported at the tested commit without its git history.
+   It may rerun a failing test against the local eShop. The requester's notes don't reach it.
+4. **Score**, a seeded run only, by the script: `score.mjs` compares the findings with the key,
+   read only now. A fault counts only if its tests failed; its kind is right when all of them sit
+   in findings of its kind, and its grouping exact when one finding holds exactly them. Failures
+   outside the key are listed as extra.
+5. **Act**: when a finding is a test issue or an eShop bug, one `test-writer` call with those
+   findings, then `test-reviewer`, with fix rounds that resume the writer's session, up to
+   `--max-rounds`. A passing review's nits go to the report. Environment findings go straight to
+   the report.
+6. **Publish**, unless `--local`: push the branch and open a **draft** pull request whose
+   description is the report. A seeded run's is titled `Loop B on seeded run <id> (never merge)`
+   and closed as soon as it opens: its fixes are right only for the seeded eShop, but the closed
+   pull request keeps its diff and report readable. A run that committed nothing opens no pull
+   request; its report is in `summary.md`. A seeded run's score is recorded on the report site's
+   Loop B triage page by the Record triage score workflow, which the script starts.
+
+The report (`triage-report.mjs`) has the run triaged, the score on a seeded run, the findings with
+their evidence and what was done, the bugs logged (Expected, Actual and Source on lines of their
+own), Needs attention (environment findings, low-confidence findings, failures no finding holds,
+the writer's to-dos, the reviewer's nits), and checks and cost.
+
+### Working blind
+
+A seeded run's score means something only if nothing tells the triager what was planted, and a
+real triager wouldn't know either. So the triager:
+
+- runs in a worktree of its own from the base branch, with `data/seeded-faults.json`,
+  `docs/seeded-faults.md`, `.github/`, `test-tooling/seeded/` and `scripts/check-seeded.ts`
+  deleted, removed again after its call;
+- reads eShop's source from the evidence folder, exported at the tested commit without history,
+  never from the clone, since the planting commits' messages name what they plant;
+- runs with `guard.mjs --blind`: no git, no reads outside its checkout and the evidence folder,
+  and nothing naming the faults' files;
+- never gets `run.json` (whether the run was seeded) or the requester's notes. Its prompt, agent
+  file and skill never mention seeding (`pnpm test:loop` checks the three).
+
+It can still read, in its checkout, that seeded runs exist (`CLAUDE.md`, this file). It can't read
+what any of them plant.
 
 ## Build order
 
@@ -563,3 +616,11 @@ Its agent, its tools and how it reaches CI are decided when it's built.
      for each of the other 26. Its notes became the skill's Harvest section. No real Mine run
      yet: the first will be on identity's unnamed screens and endpoints.
 6. Update [`ai-workflow.md`](ai-workflow.md)'s "Where things stand".
+7. Done: Loop B. `loop-b.sh`, `failures.mjs`, `score.mjs`, `triage-report.mjs`, the
+   `failure-triager` agent, its permissions and the guard's `--blind` mode, the triage prompts and
+   schema, `run.json` from CI, the Record triage score workflow and the Loop B triage page, and
+   `loop-launch`'s `triage`. The `failure-triage` skill was written from a blind triage of seeded
+   run 50908395776 by a fresh agent, from its artifacts and a history-free copy of eShop's source:
+   it grouped the 13 failures into the key's three causes, each with the right kind (kinds 3/3,
+   grouping 3/3), and its process log showed where it lost time. The first loop runs on a new
+   seeded run are next.

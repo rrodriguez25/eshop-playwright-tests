@@ -1,0 +1,49 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "enum": ["done", "needs-human"],
+      "description": "done: every failure is in a finding. needs-human: you couldn't go on; say why in reason."
+    },
+    "reason": { "type": "string", "description": "Why you couldn't go on, when status is needs-human." },
+    "summary": { "type": "string", "description": "Two or three sentences: how many findings of each kind, and the main causes." },
+    "findings": {
+      "type": "array",
+      "description": "One per cause. Every failure in your prompt is in exactly one finding.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": ["test-issue", "eshop-bug", "environment"],
+            "description": "test-issue: the test is wrong and eShop is right (see testIssue). eshop-bug: eShop does the wrong thing. environment: the setup the run had, not eShop's code or the test."
+          },
+          "testIssue": {
+            "enum": ["outdated", "unreliable"],
+            "description": "test-issue only, and required there. outdated: eShop changed on purpose and the test still expects the old behaviour. unreliable: the test sometimes passes and sometimes fails against the same eShop, through its own timing, waiting or data shared between parallel tests."
+          },
+          "tests": { "type": "array", "items": { "type": "string" }, "description": "The failures' full titles, exactly as your prompt lists them." },
+          "cause": { "type": "string", "description": "One or two sentences: what makes these tests fail." },
+          "evidence": { "type": "array", "items": { "type": "string" }, "description": "What shows it: eShop file:line, log lines, the error, a rerun's result, history." },
+          "confidence": { "enum": ["high", "medium", "low"] },
+          "writer": { "type": "string", "description": "test-issue and eshop-bug: what the test writer must change, precisely enough to do it without triaging again." },
+          "bug": {
+            "type": "object",
+            "description": "eshop-bug only: the fields for pnpm bugs:add.",
+            "properties": {
+              "title": { "type": "string" },
+              "priority": { "enum": ["high", "medium", "low"] },
+              "module": { "type": "string" },
+              "expected": { "type": "string" },
+              "actual": { "type": "string" },
+              "source": { "type": "string", "description": "The eShop file:line behind it." }
+            },
+            "required": ["title", "priority", "expected", "actual", "source"]
+          }
+        },
+        "required": ["kind", "tests", "cause", "evidence", "confidence"]
+      }
+    },
+    "notes": { "type": "array", "items": { "type": "string" }, "description": "Information only: what you saw that isn't a finding." }
+  },
+  "required": ["status", "summary", "findings"]
+}

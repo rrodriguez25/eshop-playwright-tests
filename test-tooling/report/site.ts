@@ -244,7 +244,7 @@ export function buildSite(input: SiteInput): SiteOutcome {
       entry: run,
       summaryHref: run.runFolder !== undefined && kept(run.runFolder) ? `../${run.runFolder}/summary/` : null,
     }));
-    write('regressions/index.html', renderRunsPage(rows, { summary: `${input.siteUrl}/latest/summary/`, coverage: `${input.siteUrl}/coverage/`, keepDays }));
+    write('regressions/index.html', renderRunsPage(rows, { summary: `${input.siteUrl}/latest/summary/`, coverage: `${input.siteUrl}/coverage/`, triage: `${input.siteUrl}/triage/`, keepDays }));
   }
 
   // 8. Latest: a full copy, so it never depends on a run folder that is later pruned.
