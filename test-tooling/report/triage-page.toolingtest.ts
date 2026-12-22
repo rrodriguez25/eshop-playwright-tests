@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { parseTriageScores, renderTriagePage, type TriageScoreEntry } from './triage-page';
 
@@ -25,6 +29,23 @@ test('Triage page - A run with no pull request says so', () => {
   const html = renderTriagePage([entry({ pr: null })], LINKS);
 
   assert.match(html, /no pull request/);
+});
+
+test('Triage page - A pull request value that is not an https link is not rendered as one', () => {
+  const html = renderTriagePage([entry({ pr: 'javascript:alert(1)' })], LINKS);
+
+  assert.doesNotMatch(html, /javascript:/);
+  assert.match(html, /no pull request/);
+});
+
+test('Triage scores - The recording script refuses a pull request value that is not an https link', () => {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/record-triage-score.ts', mkdtempSync(path.join(tmpdir(), 'triage-site-'))], {
+    env: { ...process.env, RUN_ID: '1', RUN_URL: 'https://x/1', KINDS_RIGHT: '1', EXACT: '1', SHOWED: '1', PR: 'javascript:alert(1)' },
+    encoding: 'utf8',
+  });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /PR must start with https:\/\//);
 });
 
 test('Triage page - No runs shows a placeholder', () => {

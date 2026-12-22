@@ -575,6 +575,10 @@ real triager wouldn't know either. So the triager:
 It can still read, in its checkout, that seeded runs exist (`CLAUDE.md`, this file). It can't read
 what any of them plant.
 
+A triager could also guess it is on a seeded run: such a run doesn't retry and keeps a trace of
+every failure (`playwright.config.ts`). Nothing tells it which failures were planted, so the score
+still holds. That is accepted.
+
 ## Build order
 
 1. Done: `loop/config.sh`, `.loop/` in `.gitignore`, the three agent files, their permissions

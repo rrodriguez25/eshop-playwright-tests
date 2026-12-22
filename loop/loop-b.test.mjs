@@ -3,7 +3,7 @@
 // one from before run.json, and one with nothing to triage. A fake `gh` first on PATH plays the
 // run. Run with `pnpm test:loop`.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,6 +107,27 @@ test('refuses a run from before run.json', () => {
   assert.equal(r.code, 1);
   assert.match(r.out, /predates run\.json/);
   assert.deepEqual(r.records, []);
+});
+
+test('a run refused by the lock removes its own run folder and says another run is in progress', (t) => {
+  // loop-b.sh keeps its lock in the checkout's .loop/, so the test uses it only when nobody holds it.
+  const lock = fileURLToPath(new URL('../.loop/run.lock', import.meta.url));
+  if (existsSync(lock)) return t.skip('a loop run holds the lock');
+  // A live process of bash's own to name as the lock's owner (kill -0 must find it).
+  const holder = spawnSync(bash, ['-c', 'sleep 120 > /dev/null 2>&1 & echo $!'], { encoding: 'utf8' });
+  const pid = holder.stdout.trim();
+  mkdirSync(lock, { recursive: true });
+  writeFileSync(join(lock, 'owner'), `${pid} other-run\n`);
+  try {
+    const r = loopB(['--run', '1']);
+
+    assert.equal(r.code, 1);
+    assert.match(r.out, /Another loop run is in progress/);
+    assert.deepEqual(r.records, []);
+  } finally {
+    rmSync(lock, { recursive: true, force: true });
+    spawnSync(bash, ['-c', `kill ${pid}`]);
+  }
 });
 
 test('a run whose only failures are known bugs has nothing to triage', () => {

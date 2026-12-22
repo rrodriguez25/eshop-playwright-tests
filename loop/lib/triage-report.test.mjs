@@ -96,6 +96,15 @@ test("a finding naming a test that isn't a failure is named under Needs attentio
   assert.match(section(md, 'Needs attention'), /Not among the run's failures.*Catalog - Not a failure/s);
 });
 
+test('a finding naming tests by their short titles raises neither warning', () => {
+  const findings = [{ kind: 'environment', tests: ['Webhooks - Delivered', 'Catalog - Price filter', 'Identity - Sign-in link'], cause: 'Stopped.', evidence: [], confidence: 'high' }];
+
+  const md = report(runDir({ findings }));
+
+  assert.doesNotMatch(md, /In no finding/);
+  assert.doesNotMatch(md, /Not among the run's failures/);
+});
+
 test('low-confidence findings are flagged for a person', () => {
   assert.match(section(report(runDir()), 'Needs attention'), /Low confidence.*The link was reworded/s);
 });

@@ -41,7 +41,8 @@ export function parseTriageScores(text: string): TriageScoreEntry[] {
 }
 
 function row(entry: TriageScoreEntry): string {
-  const pr = entry.pr ? `<a href="${e(entry.pr)}">pull request</a>` : '<span class="muted">no pull request</span>';
+  // Only an https link becomes a link: the value is stored data, and another scheme (javascript:) would run.
+  const pr = entry.pr?.startsWith('https://') ?`<a href="${e(entry.pr)}">pull request</a>` : '<span class="muted">no pull request</span>';
   return `<tr data-run="${e(entry.triagedRun)}"><td>${e(entry.date.slice(0, 10))}</td><td><a href="${e(entry.runUrl)}">run ${e(entry.triagedRun)}</a></td>`
     + `<td class="num">${entry.kindsRight}/${entry.showed}</td><td class="num">${entry.exact}/${entry.showed}</td><td>${pr}</td></tr>`;
 }

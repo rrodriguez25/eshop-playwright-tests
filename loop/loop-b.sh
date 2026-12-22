@@ -151,7 +151,12 @@ mv "$FETCH/history" "$EVIDENCE/history"
     "triager $LOOP_MODEL_TRIAGER/$LOOP_MAX_TURNS_TRIAGER, writer $LOOP_MODEL_WRITER/$LOOP_MAX_TURNS_WRITER, reviewer $LOOP_MODEL_REVIEWER/$LOOP_MAX_TURNS_REVIEWER turns"
 } > "$RUN_DIR/run-info.tsv"
 
-acquire_lock || exit 1
+# The finish trap isn't set yet, so a run the lock refuses removes its own folder (and only that one).
+if ! acquire_lock; then
+  rm -rf "$RUN_DIR"
+  echo "loop-b.sh: another loop run is in progress, so this one didn't start; its run folder was removed." >&2
+  exit 1
+fi
 
 remove_triage_worktree() {
   [[ -n $TRIAGE_WORKTREE && -d $TRIAGE_WORKTREE ]] || return 0
