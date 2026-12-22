@@ -218,5 +218,15 @@
     "expected": "One order is paid, the other cancelled for lack of stock",
     "actual": "Both orders are paid; Catalog fails to remove the second unit",
     "source": "src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToAwaitingValidationIntegrationEventHandler.cs:20"
+  },
+  "issue-2026-12-21-46607": {
+    "title": "Webhooks: POST /api/webhooks subscribes to an event number eShop doesn't have",
+    "priority": "low",
+    "status": "open",
+    "module": "webhooks",
+    "found": "writing",
+    "expected": "A subscription to an event number none of eShop's event types has (such as 99) is refused as invalid (400) and nothing is stored, as an unknown event name is",
+    "actual": "201: Enum.TryParse accepts any number, so the subscription is stored with type 99 and can never receive a notification",
+    "source": "src/Webhooks.API/Model/WebhookSubscriptionRequest.cs:22"
   }
 }

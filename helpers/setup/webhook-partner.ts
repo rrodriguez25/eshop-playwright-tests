@@ -13,6 +13,24 @@ const TOKEN_HEADER = 'x-eshop-whtoken';
 const HOOK_PATH = '/hook';
 const GRANT_PATH = '/grant';
 
+/**
+ * How the grant address answers eShop's check: the status, and the token it echoes in the
+ * `X-eshop-whtoken` header (the one the check carried, none, or another).
+ */
+export interface GrantAnswer {
+  status: number;
+  echo: 'sent' | 'none' | { token: string };
+}
+
+/** The answer that passes eShop's check (`src/Webhooks.API/Services/GrantUrlTesterService.cs:22-27`). */
+const PASSING_GRANT_ANSWER: GrantAnswer = { status: 200, echo: 'sent' };
+
+/**
+ * Another name for this machine, so an address can be on the partner's port but another host.
+ * eShop compares hosts as written (`src/Webhooks.API/Services/GrantUrlTesterService.cs:37-45`).
+ */
+const OTHER_HOST = '127.0.0.1';
+
 /** A request the partner received from eShop. */
 export interface ReceivedRequest {
   method: string;
@@ -27,7 +45,8 @@ export interface ReceivedRequest {
  * which records every request it receives. Its grant address answers eShop's check with 200 and
  * echoes the token it was sent, so eShop accepts a subscription to its hook address
  * (`src/Webhooks.API/Services/GrantUrlTesterService.cs:24-28`); when the check carries no token, it
- * echoes none. Every other request is answered 200.
+ * echoes none. `answerGrantChecks()` makes it answer otherwise, for tests of a failed check. Every
+ * other request is answered 200.
  *
  * eShop's Webhooks API calls it from the same machine, so it listens on every interface and is
  * addressed as `localhost`. Start it with `WebhookPartner.start()`, and `close()` it after.
@@ -36,6 +55,8 @@ export class WebhookPartner {
   private readonly requests: ReceivedRequest[] = [];
   private server: Server | undefined;
   private origin = '';
+  private port = 0;
+  private grantAnswer: GrantAnswer = PASSING_GRANT_ANSWER;
 
   /** Starts a partner on a free port. */
   static async start(): Promise<WebhookPartner> {
@@ -64,6 +85,20 @@ export class WebhookPartner {
     return { url: this.hookUrl, grantUrl: this.grantUrl, event, ...(token === undefined ? {} : { token }) };
   }
 
+  /**
+   * Like `subscriptionRequest`, but the hook address names this machine by another host than the
+   * grant address. Both reach this partner, whose grant address would pass the check, so only the
+   * origins differ.
+   */
+  subscriptionRequestWithHookOnAnotherHost(event: string, token?: string): WebhookSubscriptionRequest {
+    return { ...this.subscriptionRequest(event, token), url: `http://${OTHER_HOST}:${this.port}${HOOK_PATH}` };
+  }
+
+  /** From now on, the grant address answers eShop's checks this way instead of passing them. */
+  answerGrantChecks(answer: GrantAnswer): void {
+    this.grantAnswer = answer;
+  }
+
   async close(): Promise<void> {
     const server = this.server;
     if (!server) return;
@@ -85,7 +120,8 @@ export class WebhookPartner {
       throw new Error(`WebhookPartner: expected a TCP address, got ${String(address)}`);
     }
     this.server = server;
-    this.origin = `http://localhost:${(address satisfies AddressInfo).port}`;
+    this.port = (address satisfies AddressInfo).port;
+    this.origin = `http://localhost:${this.port}`;
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -95,7 +131,13 @@ export class WebhookPartner {
     const token = (Array.isArray(header) ? header[0] : header) || undefined;
     const path = new URL(request.url ?? '/', this.origin).pathname;
     this.requests.push({ method: request.method ?? '', path, token, body: Buffer.concat(chunks).toString('utf8') });
-    if (path === GRANT_PATH && token !== undefined) response.setHeader(TOKEN_HEADER, token);
-    response.writeHead(200).end();
+    if (path !== GRANT_PATH) {
+      response.writeHead(200).end();
+      return;
+    }
+    const { status, echo } = this.grantAnswer;
+    const echoed = echo === 'sent' ? token : echo === 'none' ? undefined : echo.token;
+    if (echoed !== undefined) response.setHeader(TOKEN_HEADER, echoed);
+    response.writeHead(status).end();
   }
 }
