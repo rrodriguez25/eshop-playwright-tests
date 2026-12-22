@@ -71,6 +71,17 @@ for (const [name, base] of Object.entries(triageValues)) {
   });
 }
 
+// A refused chain of commands once read as "Bash is refused" and stopped a review (the first
+// published Loop B run): each loop agent learns a refusal covers that one call.
+for (const agent of ['test-writer', 'test-reviewer', 'scenario-miner', 'failure-triager']) {
+  test(`${agent}: says a refusal covers that one call, and to run commands one at a time`, () => {
+    const text = readFileSync(fileURLToPath(new URL(`../.claude/agents/${agent}.md`, import.meta.url)), 'utf8');
+
+    assert.match(text, /refusal covers that one call/);
+    assert.match(text, /one command at a time/);
+  });
+}
+
 test("the triager's agent and skill never say seed", () => {
   for (const file of ['../.claude/agents/failure-triager.md', '../.claude/skills/failure-triage/SKILL.md']) {
     assert.doesNotMatch(readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8'), /seed/i, file);

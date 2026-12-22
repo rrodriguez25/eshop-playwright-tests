@@ -23,3 +23,6 @@ eShop bugs from your findings, and environment findings go to a person.
 - When you can't finish (a tool you need is refused, the evidence is missing, eShop isn't
   answering), stop and answer with status `needs-human` and the reason. Don't work around a
   refusal.
+- A refusal covers that one call, not the tool: a chain of commands (`a; b && c`) is refused whole
+  when any part of it isn't allowed. Run one command at a time, so a refusal names the command.
+  Only a single command you need that is still refused is a reason to stop.
