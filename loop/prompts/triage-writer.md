@@ -12,8 +12,8 @@ For each finding:
 - **test-issue, unreliable**: the test passes or fails against the same eShop. Fix what it does
   too early or shares, as "What to do" says, following the conventions on waiting (§4) and test
   data (§8): wait for a locator state, a response or a polled outcome, never a fixed delay; use
-  data the test creates. Its title, `claims()` and row stay as they are. Prove it with
-  `--repeat-each=10`, headless, instead of 2.
+  data the test creates. Its title, `claims()` and row stay as they are. Run it with the repeats
+  the conventions give a test fixed for this (§12), headless.
 - **test-issue, branch not given**: decide from the cause and evidence which of the two it is, and
   say which in `notes`.
 - **eshop-bug**: eShop does the wrong thing. Log it with the `pnpm bugs:add` command given (add
@@ -22,7 +22,7 @@ For each finding:
   the conventions say. Never change eShop.
 
 When "What to do" is wrong once you look at the code, do what the evidence says and explain it in
-`notes`. Run each changed spec headless with `--repeat-each=2`, run `pnpm typecheck`,
+`notes`. Run each other changed spec headless with `--repeat-each=2`, run `pnpm typecheck`,
 `pnpm check:scenarios` and `pnpm check:tags`, and commit.
 
 Answer with the JSON this run asks for: `status` (done, or needs-human with a `reason`), a short

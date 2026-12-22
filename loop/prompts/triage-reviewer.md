@@ -12,8 +12,9 @@ What the writer says it did:
 
 Check each change against its finding: an out-of-date test now matches eShop's new behaviour and
 still proves what it claims; an unreliable test now waits for what it depends on or owns its data,
-with no fixed delay and no weaker assertion, and passed the writer's `--repeat-each=10`; a bug is logged with Expected, Actual and Source, and only the step
-where it shows is wrapped. Run each changed spec with `--repeat-each={{repeat_each}}`, headless.
+with no fixed delay and no weaker assertion, and passed the repeats the conventions give it (§12); a bug is logged with Expected, Actual and Source, and only the step
+where it shows is wrapped. Run each changed spec with `--repeat-each={{repeat_each}}`, headless, and an unreliable test's
+spec with the conventions' repeats for it (§12) when that's more.
 
 Answer with the JSON this run asks for: `status` (pass, changes-needed, or needs-human with a
 `reason`), a short `summary`, your `findings` most severe first, one `tests` entry per changed
