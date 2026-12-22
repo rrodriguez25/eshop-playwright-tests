@@ -36,6 +36,11 @@ says nothing about the whole suite, so it mustn't move the trend, the badge or `
 older than 14 days are removed from
 `runs/`; the shared folders are never pruned.
 
+Every run also uploads a `playwright-report` artifact, kept 14 days: the HTML report,
+`known-bugs.json`, `run-results.json` and `run.json`, what the run tested (`run-info.ts`: the eShop
+repository and commit, whether it was seeded, and the suite's commit and branch). Loop B reads it
+to triage a failed run (`docs/loop-system.md`).
+
 ## Health and readiness
 
 A run is measured twice. Why: how well eShop behaves and whether the run found anything new are

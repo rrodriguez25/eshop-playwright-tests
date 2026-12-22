@@ -286,6 +286,12 @@ jobs:
           export SHARDS_REPORTED
           bash .github/scripts/publish-report.sh
 
+      # What the run tested (eShop and suite commits, seeded or not), for Loop B: run.json in the
+      # playwright-report artifact (docs/loop-system.md, Loop B).
+      - name: Record what the run tested
+        if: ${{ !cancelled() && hashFiles('playwright-report/index.html') != '' }}
+        run: pnpm exec tsx scripts/write-run-info.ts
+
       # Also when the publish failed: the artifact is then the only copy of the run's reports.
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && hashFiles('playwright-report/index.html') != '' }}
@@ -295,4 +301,5 @@ jobs:
             playwright-report/
             test-results/known-bugs.json
             test-results/run-results.json
+            test-results/run.json
           retention-days: 14
