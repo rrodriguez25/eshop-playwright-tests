@@ -94,14 +94,6 @@ export class WebhooksApiService {
     return { status: response.status(), invalidFields: invalidFieldsOf(await response.json()) };
   }
 
-  /**
-   * Status of subscribing, with the contract checked on every response: for the contract spec,
-   * which reports issue-2026-12-21-11876 while a validation refusal's body is undocumented.
-   */
-  async createSubscriptionCheckedStatus(subscription: WebhookSubscriptionRequest): Promise<number> {
-    return (await this.createSubscriptionResponse(subscription)).status();
-  }
-
   /** Deletes one of the user's subscriptions; throws unless eShop accepts it (202). */
   async deleteSubscription(id: number): Promise<void> {
     expectStatus(await this.deleteSubscriptionResponse(id), 202, `DELETE /api/webhooks/${id}`);
