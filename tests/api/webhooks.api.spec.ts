@@ -106,6 +106,43 @@ test.describe('Webhooks API, subscribing', { tag: '@webhooks' }, () => {
   });
 });
 
+test.describe('Webhooks API, two users subscribed', { tag: '@webhooks' }, () => {
+  test.use({ user: 'new' });
+
+  test('Webhooks - GET /api/webhooks lists only the caller\'s subscriptions, not another user\'s', claims('WHK-READ-LIST-OWN', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    const otherUser = await testData.users.create();
+    const ownId = await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-own-token')));
+    const othersId = await webhooksApi.as(otherUser).createSubscription(webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-other-token')));
+
+    const subscriptions = await webhooksApi.getSubscriptions();
+
+    expect(subscriptions.map(subscription => Number(subscription.id)), `own ${ownId}, not the other user's ${othersId}`).toEqual([ownId]);
+  });
+});
+
+test.describe('Webhooks API, another user\'s subscription', { tag: '@webhooks' }, () => {
+  test.use({ user: 'alice' });
+
+  test('Webhooks - GET /api/webhooks/{id} returns 404 for another user\'s subscription', claims('WHK-AUTHZ-READ-OTHER', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    const owner = await testData.users.create();
+    const id = await webhooksApi.as(owner).createSubscription(webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token')));
+
+    const status = await webhooksApi.getSubscriptionStatus(id);
+
+    expect(status).toBe(404);
+  });
+
+  test('Webhooks - DELETE /api/webhooks/{id} returns 404 for another user\'s subscription and keeps it', claims('WHK-AUTHZ-DELETE-OTHER', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    const owner = await testData.users.create();
+    const id = await webhooksApi.as(owner).createSubscription(webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token')));
+
+    const status = await webhooksApi.deleteSubscriptionStatus(id);
+
+    expect(status).toBe(404);
+    expect(await webhooksApi.as(owner).getSubscription(id), 'the owner still reads the subscription').toMatchObject({ id, destUrl: webhookPartner.hookUrl });
+  });
+});
+
 test.describe('Webhooks API, partner address check', { tag: '@webhooks' }, () => {
   test.use({ user: 'new' });
 
