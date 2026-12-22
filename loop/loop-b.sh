@@ -244,7 +244,8 @@ git -C "$LOOP_HOME" worktree add -q --detach "$TRIAGE_WORKTREE" "origin/$LOOP_BA
   stop_run "Couldn't create the triage worktree; see run.log."
 rm -rf "$TRIAGE_WORKTREE/data/seeded-faults.json" "$TRIAGE_WORKTREE/docs/seeded-faults.md" "$TRIAGE_WORKTREE/.github" \
   "$TRIAGE_WORKTREE/test-tooling/seeded" "$TRIAGE_WORKTREE/scripts/check-seeded.ts"
-cp "$LOOP_HOME/.env" "$TRIAGE_WORKTREE/.env"
+cp "$LOOP_HOME/.env" "$TRIAGE_WORKTREE/.env" ||
+  stop_run "Couldn't copy .env into the triage worktree; the triager couldn't rerun a test without it."
 (cd "$TRIAGE_WORKTREE" && pnpm install --frozen-lockfile --silent) > "$RUN_DIR/install-triage.log" 2>&1 ||
   stop_run "pnpm install failed in the triage worktree; see install-triage.log."
 mkdir -p "$EVIDENCE/eshop"
@@ -283,10 +284,11 @@ log "Triage: $(node "$LOOP_LIB/json.mjs" get "$TRIAGE_ANSWER" summary)"
 
 score_run() {
   [[ $SEEDED == true ]] || return 0
-  git show "origin/$LOOP_BASE_BRANCH:data/seeded-faults.json" > "$RUN_DIR/key.json" 2>> "$RUN_DIR/run.log" ||
-    { echo "Couldn't read the key from origin/$LOOP_BASE_BRANCH, so the run isn't scored." >> "$RUN_DIR/attention.txt"; return 0; }
-  SCORE_LINE=$(node "$LOOP_LIB/score.mjs" "$RUN_DIR/key.json" "$EVIDENCE/run-results.json" "$TRIAGE_ANSWER" "$RUN_DIR/score.json") ||
-    { echo "Scoring failed; see run.log." >> "$RUN_DIR/attention.txt"; return 0; }
+  # The key as of the suite commit the run tested, piped: a copy on disk would sit a few folders
+  # above a later run's evidence.
+  SCORE_LINE=$(git show "$SUITE_COMMIT:data/seeded-faults.json" 2>> "$RUN_DIR/run.log" |
+    node "$LOOP_LIB/score.mjs" - "$EVIDENCE/run-results.json" "$TRIAGE_ANSWER" "$RUN_DIR/score.json" 2>> "$RUN_DIR/run.log") ||
+    { echo "Couldn't score the triage (the key at ${SUITE_COMMIT:0:7}, or the scoring); see run.log." >> "$RUN_DIR/attention.txt"; return 0; }
   log "Score: $SCORE_LINE"
 }
 SCORE_LINE=""
@@ -295,7 +297,8 @@ score_run
 # --- Act: the writer fixes test issues and logs eShop bugs; the reviewer reviews ----------------
 
 BASE=$(git rev-parse HEAD)
-node "$LOOP_LIB/triage-report.mjs" writer "$TRIAGE_ANSWER" > "$RUN_DIR/writer-findings.md"
+node "$LOOP_LIB/triage-report.mjs" writer "$TRIAGE_ANSWER" > "$RUN_DIR/writer-findings.md" 2>> "$RUN_DIR/run.log" ||
+  stop_run "Stopped: couldn't turn the triage's findings into the writer's task; see run.log. The triage is in triage.answer.json."
 if [[ -s $RUN_DIR/writer-findings.md ]]; then
   render "$LOOP_HOME/loop/prompts/triage-writer.md" "$RUN_DIR/write.task.md" \
     findings="@$RUN_DIR/writer-findings.md" notes="@$NOTES_BLOCK"
@@ -306,7 +309,8 @@ if [[ -s $RUN_DIR/writer-findings.md ]]; then
 
   round=1
   while :; do
-    node "$LOOP_LIB/report.mjs" batch "$writer_answer" > "$RUN_DIR/batch.md"
+    node "$LOOP_LIB/report.mjs" batch "$writer_answer" > "$RUN_DIR/batch.md" ||
+      stop_run "Stopped: couldn't read the writer's answer ($writer_answer)."
     render "$LOOP_HOME/loop/prompts/triage-reviewer.md" "$RUN_DIR/review-$round.task.md" \
       base="$BASE" head="$(git rev-parse HEAD)" findings="@$RUN_DIR/writer-findings.md" batch="@$RUN_DIR/batch.md" \
       repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"

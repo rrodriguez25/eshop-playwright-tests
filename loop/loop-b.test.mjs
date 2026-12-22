@@ -3,7 +3,7 @@
 // one from before run.json, and one with nothing to triage. A fake `gh` first on PATH plays the
 // run. Run with `pnpm test:loop`.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +57,13 @@ function loopB(args, fake = {}, claudeCode) {
   const r = spawnSync(bash, [script, ...args], { encoding: 'utf8', env });
   return { code: r.status, out: `${r.stdout}${r.stderr}`, records: readdirSync(runsDir) };
 }
+
+test('the key is piped to the score from the suite commit, never written into the run record', () => {
+  const source = readFileSync(fileURLToPath(new URL('./loop-b.sh', import.meta.url)), 'utf8');
+
+  assert.doesNotMatch(source, /key\.json/);
+  assert.match(source, /git show "\$SUITE_COMMIT:data\/seeded-faults\.json"[^|\n]*\|\s*node "\$LOOP_LIB\/score\.mjs" -/);
+});
 
 test('refuses to start when CLAUDECODE is set', () => {
   const r = loopB(['--run', '1'], {}, '1');

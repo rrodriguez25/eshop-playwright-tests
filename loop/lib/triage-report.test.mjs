@@ -118,6 +118,18 @@ test("writer lists only test issues and eShop bugs, with the writer's instructio
   assert.match(r.stdout, /test-issue.*Identity - Sign-in link.*Update TEXTS\./s);
 });
 
+for (const [what, content] of [['malformed', '{ not json'], ['missing', null]]) {
+  test(`writer fails when the triage answer is ${what}, rather than reporting nothing to do`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'triage-writer-'));
+    if (content !== null) writeFileSync(join(dir, 'triage.answer.json'), content);
+
+    const r = spawnSync(process.execPath, [script, 'writer', join(dir, 'triage.answer.json')], { encoding: 'utf8' });
+
+    assert.notEqual(r.status, 0);
+    assert.equal(r.stdout, '');
+  });
+}
+
 test('writer prints nothing when every finding is environment', () => {
   const dir = runDir({ findings: [{ kind: 'environment', tests: [ENV], cause: 'Stopped.', evidence: [], confidence: 'high' }] });
 

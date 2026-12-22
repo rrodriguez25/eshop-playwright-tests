@@ -129,3 +129,17 @@ test('the command line writes the score and prints its line', () => {
   assert.equal(r.stdout.trim(), 'kinds 3/3, grouping 3/3');
   assert.equal(JSON.parse(readFileSync(out, 'utf8')).showed, 3);
 });
+
+test('the command line reads the key from stdin when its path is -, so no copy of the key is written', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'score-'));
+  const [results, triage] = ['results', 'triage'].map((name) => join(dir, `${name}.json`));
+  writeFileSync(results, JSON.stringify(RESULTS));
+  writeFileSync(triage, JSON.stringify(RIGHT));
+  const out = join(dir, 'score.json');
+  const script = fileURLToPath(new URL('./score.mjs', import.meta.url));
+
+  const r = spawnSync(process.execPath, [script, '-', results, triage, out], { encoding: 'utf8', input: JSON.stringify(KEY) });
+
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'kinds 3/3, grouping 3/3');
+});

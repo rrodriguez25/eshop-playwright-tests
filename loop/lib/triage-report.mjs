@@ -159,7 +159,12 @@ function writerMarkdown(triage) {
 if (command === 'body') {
   writeFileSync(args[1], body(args[0]));
 } else if (command === 'writer') {
-  const text = writerMarkdown(readJson(args[0]) ?? {});
+  const triage = readJson(args[0]);
+  if (!triage) {
+    console.error(`triage-report.mjs writer: no triage answer at ${args[0]}`);
+    process.exit(1);
+  }
+  const text = writerMarkdown(triage);
   if (text) console.log(text);
 } else {
   console.error('usage: triage-report.mjs body <run-dir> <out.md> | writer <triage.answer.json>');

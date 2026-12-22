@@ -7,7 +7,8 @@
 // Claude Code sends the tool call as JSON on stdin, with the session's folder in `cwd`, and sets
 // CLAUDE_PROJECT_DIR to the checkout. Exit code 2 refuses the call, with stderr as the reason
 // the agent sees.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const call = JSON.parse(readFileSync(0, 'utf8'));
 const project = normalise(process.env.CLAUDE_PROJECT_DIR ?? '');
@@ -38,19 +39,42 @@ function refuse(reason) {
 // run, so a seeded run's score means something (docs/loop-system.md, "Loop B").
 if (process.argv.includes('--blind')) {
   const roots = (process.env.LOOP_BLIND_ROOTS ?? '').split(';').map(normalise).filter(Boolean);
-  const readable = (path) => {
-    const p = normalise(path);
-    return inProject(path) || roots.some((root) => p === root || p.startsWith(`${root}/`));
+  // Paths are resolved first (relative to the session's folder, `..` collapsed, links followed
+  // where the path exists), so no path can start in an allowed folder and climb out of it.
+  const base = call.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const resolved = (p) => {
+    const full = resolve(base, String(p).replace(/^\/([a-zA-Z])\//, '$1:/'));
+    try {
+      return realpathSync(full);
+    } catch {
+      return full;
+    }
+  };
+  const readable = (p) => {
+    const r = resolved(p);
+    const n = normalise(r);
+    return inProject(r) || roots.some((root) => n === root || n.startsWith(`${root}/`));
   };
   const blindRefuse = (what) =>
     refuse(`${what} is not allowed for the triager: it works from the run's evidence (${process.env.LOOP_BLIND_ROOTS}) and its own checkout only, without git.`);
+  const climbs = /(?:^|[\s'"=\\/])\.\.(?:[\\/]|$|[\s'"])/;
   const input = JSON.stringify(call.tool_input ?? {});
   if (/seeded[-_ ]?faults?|seed[-_ ]?faults?|\.github|check-seeded|test-tooling[\\/]+seeded/i.test(input)) blindRefuse('That path or pattern');
   const path = call.tool_input?.file_path ?? call.tool_input?.notebook_path ?? call.tool_input?.path;
   if (typeof path === 'string' && path && !readable(path)) blindRefuse(path);
+  // A Glob pattern and a Grep glob are paths too: no `..`, and an absolute one must be readable up
+  // to its first wildcard. (Grep's own `pattern` is a regex, where `..` is ordinary.)
+  const globs = [call.tool_name === 'Glob' ? call.tool_input?.pattern : undefined, call.tool_input?.glob];
+  for (const g of globs) {
+    if (typeof g !== 'string' || !g) continue;
+    if (climbs.test(g)) blindRefuse(g);
+    const fixed = g.split(/[*?[{]/)[0] ?? '';
+    if (/^(?:[a-zA-Z]:[\\/]|\/)/.test(fixed) && !readable(fixed || '/')) blindRefuse(g);
+  }
   const shell = String(call.tool_input?.command ?? '');
   if (shell) {
     if (/(?:^|[;&|(\x60\n]\s*)git(?:\.exe)?\b/.test(shell)) blindRefuse('git');
+    if (climbs.test(shell)) blindRefuse('A path with ..');
     // An absolute path in a command (C:\x, C:/x, /c/x) must be readable too.
     for (const [, abs] of shell.matchAll(/(?:^|[\s'"=])((?:[a-zA-Z]:[\\/]|\/[a-zA-Z]\/)[^\s'"]*)/g)) {
       if (!readable(abs)) blindRefuse(abs);

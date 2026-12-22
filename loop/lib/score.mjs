@@ -51,10 +51,12 @@ export const scoreLine = (score) => `kinds ${score.kindsRight}/${score.showed}, 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [keyFile, resultsFile, triageFile, out] = process.argv.slice(2);
   if (!out) {
-    console.error('usage: score.mjs <seeded-faults.json> <run-results.json> <triage.answer.json> <out.json>');
+    console.error('usage: score.mjs <seeded-faults.json | - for stdin> <run-results.json> <triage.answer.json> <out.json>');
     process.exit(2);
   }
-  const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
+  // `-` reads the key from stdin: loop-b.sh pipes it from git, so no copy of the key lands in a
+  // run's record where a later triager could reach it.
+  const read = (file) => JSON.parse(readFileSync(file === '-' ? 0 : file, 'utf8'));
   const score = scoreTriage(read(keyFile), read(resultsFile), read(triageFile));
   writeFileSync(out, `${JSON.stringify(score, null, 2)}\n`);
   console.log(scoreLine(score));

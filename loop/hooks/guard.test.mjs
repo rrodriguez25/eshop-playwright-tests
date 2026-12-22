@@ -76,6 +76,15 @@ const blindRefused = {
   'git log': bash('git log --oneline'),
   'git -C on the clone': bash('git -C /c/GitHub/eShop log -5'),
   'a command reading outside the checkout and the roots': bash('cat /c/GitHub/suite/docs/x.md'),
+  'Read that climbs out of the roots with ..': tool('Read', { file_path: `${roots}\\..\\run.json` }),
+  'Read that climbs out of the checkout with ..': tool('Read', { file_path: `${project}\\..\\..\\runs\\r0\\key.json` }),
+  'Grep with a path that climbs out of the roots': tool('Grep', { pattern: 'Price', path: `${roots}\\..` }),
+  'a relative Read that climbs out of the checkout': tool('Read', { file_path: '..\\..\\runs\\r0\\key.json' }),
+  'Glob with an absolute pattern outside the roots': tool('Glob', { pattern: 'C:/GitHub/eShop/.git/**' }),
+  'Glob with a pattern that climbs out with ..': tool('Glob', { pattern: '../../runs/*/key.json' }),
+  'Grep with a glob that climbs out with ..': tool('Grep', { pattern: 'x', glob: '../**/*.json' }),
+  'a command that climbs out with ..': bash('cat ../../runs/r0/key.json'),
+  'a command with an absolute path that climbs out of the roots': bash('cat C:/runs/r1/evidence/../run.json'),
 };
 const blindAllowed = {
   'Read of evidence under the roots': tool('Read', { file_path: `${roots}\\failures.md` }),
@@ -83,6 +92,8 @@ const blindAllowed = {
   'Read of a spec in the checkout': tool('Read', { file_path: `${project}\\tests\\ui\\catalog.ui.spec.ts` }),
   'Grep with no path (the checkout)': tool('Grep', { pattern: 'priceFilter' }),
   "Read of eShop's own seed data": tool('Read', { file_path: `${roots}\\eshop\\src\\Catalog.API\\Infrastructure\\CatalogContextSeed.cs` }),
+  'a relative Read inside the checkout': tool('Read', { file_path: 'tests\\ui\\catalog.ui.spec.ts' }),
+  'Glob with a relative pattern': tool('Glob', { pattern: 'tests/**/*.spec.ts' }),
   'rerunning a failing test': bash('pnpm exec playwright test tests/ui/catalog.ui.spec.ts --grep "Price filter"'),
 };
 for (const [name, call] of Object.entries(blindRefused)) {
