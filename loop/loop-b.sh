@@ -297,11 +297,28 @@ score_run
 # --- Act: the writer fixes test issues and logs eShop bugs; the reviewer reviews ----------------
 
 BASE=$(git rev-parse HEAD)
+# The writer and reviewer aren't blind. On a seeded run they're told so: its pull request never
+# merges, so they neither edit the key nor ask for changes that only matter if it merged.
+SEEDED_BLOCK="$RUN_DIR/seeded-block.md"
+if [[ $SEEDED == true ]]; then
+  cat > "$SEEDED_BLOCK" << 'EOF'
+This is a seeded-faults run: the fork's eShop had faults planted on purpose, and the local eShop
+runs that seeded code (docs/seeded-faults.md). Its pull request is closed as soon as it opens and
+never merges: it shows how the loop acts on what the triage found. So act on each finding against
+this eShop exactly as on a real run, and:
+- never edit data/seeded-faults.json or docs/seeded-faults.md. When a test the key names is
+  retitled, pnpm check:seeded reports the old title: say so in notes, not as a to-do or a finding;
+- don't report, as a to-do or a finding, that the changes fit only the seeded eShop or shouldn't
+  merge: that is expected here.
+EOF
+else
+  : > "$SEEDED_BLOCK"
+fi
 node "$LOOP_LIB/triage-report.mjs" writer "$TRIAGE_ANSWER" > "$RUN_DIR/writer-findings.md" 2>> "$RUN_DIR/run.log" ||
   stop_run "Stopped: couldn't turn the triage's findings into the writer's task; see run.log. The triage is in triage.answer.json."
 if [[ -s $RUN_DIR/writer-findings.md ]]; then
   render "$LOOP_HOME/loop/prompts/triage-writer.md" "$RUN_DIR/write.task.md" \
-    findings="@$RUN_DIR/writer-findings.md" notes="@$NOTES_BLOCK"
+    findings="@$RUN_DIR/writer-findings.md" seeded="@$SEEDED_BLOCK" notes="@$NOTES_BLOCK"
   run_agent test-writer write write "$RUN_DIR/write.task.md" || stop_after_agent write
   writer_session=$AGENT_SESSION writer_answer=$AGENT_ANSWER
   check_worktree write
@@ -313,7 +330,7 @@ if [[ -s $RUN_DIR/writer-findings.md ]]; then
       stop_run "Stopped: couldn't read the writer's answer ($writer_answer)."
     render "$LOOP_HOME/loop/prompts/triage-reviewer.md" "$RUN_DIR/review-$round.task.md" \
       base="$BASE" head="$(git rev-parse HEAD)" findings="@$RUN_DIR/writer-findings.md" batch="@$RUN_DIR/batch.md" \
-      repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
+      repeat_each="$LOOP_REPEAT_EACH" seeded="@$SEEDED_BLOCK" notes="@$NOTES_BLOCK"
     run_agent test-reviewer "review-$round" review "$RUN_DIR/review-$round.task.md" || stop_after_agent "review-$round"
     review_answer=$AGENT_ANSWER
     verdict=$(node "$LOOP_LIB/json.mjs" get "$review_answer" status)

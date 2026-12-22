@@ -51,6 +51,26 @@ test('triage-triager.md renders from the evidence and failures alone, and never 
   assert.match(readFileSync(out, 'utf8'), /## A › B - fails/);
 });
 
+// The writer and reviewer aren't blind: on a seeded run they're told so, so they neither edit the
+// key nor ask for its changes (the triager's prompt has no such placeholder: tested above).
+const triageValues = {
+  'triage-writer.md': ['findings=None.', 'notes='],
+  'triage-reviewer.md': ['base=abc', 'head=def', 'findings=None.', 'batch=None.', 'repeat_each=2', 'notes='],
+};
+for (const [name, base] of Object.entries(triageValues)) {
+  test(`${name}: carries the seeded-run note the script fills, empty on a real run`, () => {
+    const renderWith = (extra) => {
+      const out = join(dir, name);
+      const r = spawnSync(process.execPath, [json, 'render', join(prompts, name), out, ...base, ...extra], { encoding: 'utf8' });
+      return { code: r.status, text: r.status === 0 ? readFileSync(out, 'utf8') : '' };
+    };
+
+    assert.notEqual(renderWith([]).code, 0, 'renders without a seeded value');
+    assert.match(renderWith(['seeded=This run is seeded.']).text, /This run is seeded\./);
+    assert.doesNotMatch(renderWith(['seeded=']).text, /\{\{/);
+  });
+}
+
 test("the triager's agent and skill never say seed", () => {
   for (const file of ['../.claude/agents/failure-triager.md', '../.claude/skills/failure-triage/SKILL.md']) {
     assert.doesNotMatch(readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8'), /seed/i, file);

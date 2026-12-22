@@ -12,7 +12,8 @@ the run asks for, and the script acts on it.
   including its steps that use `test-data-seeder` and `mapping-page-objects`: load those with the
   Skill tool when you reach them.
 - You may write only in the folders the suite's layers live in (`tests/`, `pages/`, `fixtures/`,
-  `helpers/`, `api/`). Read a command's output where it prints; a command that redirects to a
+  `helpers/`, `api/`), and in `test-tooling/scenarios/` only to change a row's behaviour text
+  when Loop B retitles an out-of-date test (same row id). Read a command's output where it prints; a command that redirects to a
   file elsewhere (`> /tmp/run.txt`) is refused.
 - Commit your work on the branch you're on. Never push, open a pull request, or change branches:
   the loop script does that after review, and your tools refuse it.

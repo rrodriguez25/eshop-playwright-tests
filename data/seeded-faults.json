@@ -41,7 +41,14 @@
       "Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped",
       "Ordering - Paying an order lowers each product's available stock by the units ordered",
       "Ordering - Order cancelled for lack of stock names the products without stock",
-      "Ordering - Two orders for the last unit: one is paid, the other cancelled"
+      "Ordering - Two orders for the last unit: one is paid, the other cancelled",
+      "Webhooks - An order-paid subscriber receives OrderPaid with its token, the order number, products and units",
+      "Webhooks - Each notification carries its own subscription's token",
+      "Webhooks - A notification for a subscription made without a token carries no token",
+      "Webhooks - An order-shipped subscription receives nothing when an order is paid",
+      "Webhooks - A deleted subscription receives no more notifications",
+      "Webhooks - A subscriber is notified of another buyer's paid order",
+      "Webhooks - An order-shipped subscriber receives OrderShipped with the order number, status Shipped and buyer name"
     ]
   }
 ]
