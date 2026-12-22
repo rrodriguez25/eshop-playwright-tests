@@ -1,0 +1,26 @@
+A Regression run failed, and its failures were triaged. Act on the findings below, on the branch
+you're on. The local eShop runs the commit the run tested.
+
+{{findings}}
+
+For each finding:
+
+- **test-issue**: eShop changed on purpose. Update the test, its page object or service to eShop's
+  new behaviour, as "What to do" says. Keep its `claims()`. When the test's title names the old
+  behaviour, retitle it, and change the claimed row's behaviour text in
+  `test-tooling/scenarios/<module>.scenarios.json` to match (same row id).
+- **eshop-bug**: eShop does the wrong thing. Log it with the `pnpm bugs:add` command given (add
+  `--module` if it's missing), then wrap only the step where the bug shows in
+  `knownBug('<the id it prints>', async () => { … })`, with a one-line comment naming the bug, as
+  the conventions say. Never change eShop.
+
+When "What to do" is wrong once you look at the code, do what the evidence says and explain it in
+`notes`. Run each changed spec headless with `--repeat-each=2`, run `pnpm typecheck`,
+`pnpm check:scenarios` and `pnpm check:tags`, and commit.
+
+Answer with the JSON this run asks for: `status` (done, or needs-human with a `reason`), a short
+`summary`, `rows` as an empty list (this run writes no new tests), what you `added` or changed, the
+`bugs` you logged, what a person must do in `todo`, `notes`, and the `checks` you ran with their
+counts.
+
+{{notes}}

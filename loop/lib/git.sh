@@ -57,9 +57,12 @@ push_run_branch() {
 }
 
 # Opens the run's pull request with <title> and the description in <body-file>, or rewrites its
-# description when it's already open. Keeps its URL in $RUN_DIR/pr-url. With --local, does nothing.
+# description when it's already open. A third argument `draft` opens it as a draft (Loop B). Keeps
+# its URL in $RUN_DIR/pr-url. With --local, does nothing.
 upsert_pull_request() {
-  local title=$1 body_file=$2 url
+  local title=$1 body_file=$2 draft=${3:-} url
+  local -a extra=()
+  [[ $draft == draft ]] && extra=(--draft)
   if [[ ${LOOP_LOCAL:-0} == 1 ]]; then return 0; fi
   if [[ -s $RUN_DIR/pr-url ]]; then
     url=$(cat "$RUN_DIR/pr-url")
@@ -67,10 +70,19 @@ upsert_pull_request() {
     gh pr edit "$url" --body-file "$body_file" > /dev/null
   else
     url=$(cd "$RUN_WORKTREE" && gh pr create --base "$LOOP_BASE_BRANCH" --head "$RUN_BRANCH" \
-      --title "$title" --body-file "$body_file" 2>> "$RUN_DIR/gh.stderr") || return 1
+      --title "$title" --body-file "$body_file" "${extra[@]}" 2>> "$RUN_DIR/gh.stderr") || return 1
     url=$(echo "$url" | grep -o 'https://[^ ]*/pull/[0-9]*' | tail -n 1)
     [[ -n $url ]] || return 1
     echo "$url" > "$RUN_DIR/pr-url"
     log "Opened $url"
   fi
+}
+
+# Closes the pull request at <url> with <comment>: Loop B closes a seeded run's pull request as soon
+# as it opens, so it stays readable but never merges. With --local, does nothing.
+close_pull_request() {
+  local url=$1 comment=$2
+  if [[ ${LOOP_LOCAL:-0} == 1 ]]; then return 0; fi
+  log "Closing $url"
+  gh pr close "$url" --comment "$comment" > /dev/null 2>> "$RUN_DIR/gh.stderr"
 }

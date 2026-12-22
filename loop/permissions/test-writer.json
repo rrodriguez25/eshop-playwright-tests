@@ -9,6 +9,7 @@
       "Edit(fixtures/**)",
       "Edit(helpers/**)",
       "Edit(api/**)",
+      "Edit(test-tooling/scenarios/**)",
       "Bash(pnpm typecheck)",
       "Bash(pnpm check:scenarios)",
       "Bash(pnpm check:tags)",

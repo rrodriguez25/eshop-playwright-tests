@@ -84,3 +84,32 @@ test('check_worktree: a clean worktree notes nothing; another branch stops the r
   assert.equal(other.code, 1);
   assert.match(other.out, /STOP Stopped after mine: the worktree is on loop\/run, not loop\/other/);
 });
+
+// upsert_pull_request and close_pull_request, with a `gh` function standing in for GitHub's CLI:
+// it records its arguments and prints a pull request's URL.
+function pullRequest(call, local = 0) {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-pr-'));
+  const runDir = join(dir, 'run');
+  mkdirSync(runDir);
+  writeFileSync(join(dir, 'body.md'), 'Report\n');
+  const script = [
+    `source '${join(lib, 'common.sh').replace(/\\/g, '/')}'`,
+    `source '${join(lib, 'git.sh').replace(/\\/g, '/')}'`,
+    `gh() { echo "$*" >> '${join(dir, 'gh.args').replace(/\\/g, '/')}'; echo 'https://github.com/o/r/pull/9'; }`,
+    `RUN_DIR='${runDir.replace(/\\/g, '/')}' RUN_WORKTREE='${dir.replace(/\\/g, '/')}' RUN_BRANCH=loop/b LOOP_BASE_BRANCH=main LOOP_LOCAL=${local}`,
+    call,
+  ].join('\n');
+  const r = spawnSync(bash, ['-c', script], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return existsSync(join(dir, 'gh.args')) ? readFileSync(join(dir, 'gh.args'), 'utf8') : '';
+}
+
+test('upsert_pull_request: opens a draft when asked, a ready pull request otherwise', () => {
+  assert.match(pullRequest("upsert_pull_request 'Title' body.md draft"), /^pr create .*--draft/);
+  assert.doesNotMatch(pullRequest("upsert_pull_request 'Title' body.md"), /--draft/);
+});
+
+test('close_pull_request: closes it with a comment; --local does nothing', () => {
+  assert.match(pullRequest("close_pull_request https://github.com/o/r/pull/9 'Never merge.'"), /^pr close https:\/\/github\.com\/o\/r\/pull\/9 --comment Never merge\./);
+  assert.equal(pullRequest("close_pull_request https://github.com/o/r/pull/9 'Never merge.'", 1), '');
+});

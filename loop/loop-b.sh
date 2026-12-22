@@ -278,4 +278,91 @@ cd "$RUN_WORKTREE" || stop_run "Couldn't enter $RUN_WORKTREE."
 remove_triage_worktree
 log "Triage: $(node "$LOOP_LIB/json.mjs" get "$TRIAGE_ANSWER" summary)"
 
-finish_run "Done: triaged run $TRIAGED_RUN."
+# --- Score (seeded runs only) ----------------------------------------------------------------------
+# The key is read only now, after the triage, and only by the script (score.mjs).
+
+score_run() {
+  [[ $SEEDED == true ]] || return 0
+  git show "origin/$LOOP_BASE_BRANCH:data/seeded-faults.json" > "$RUN_DIR/key.json" 2>> "$RUN_DIR/run.log" ||
+    { echo "Couldn't read the key from origin/$LOOP_BASE_BRANCH, so the run isn't scored." >> "$RUN_DIR/attention.txt"; return 0; }
+  SCORE_LINE=$(node "$LOOP_LIB/score.mjs" "$RUN_DIR/key.json" "$EVIDENCE/run-results.json" "$TRIAGE_ANSWER" "$RUN_DIR/score.json") ||
+    { echo "Scoring failed; see run.log." >> "$RUN_DIR/attention.txt"; return 0; }
+  log "Score: $SCORE_LINE"
+}
+SCORE_LINE=""
+score_run
+
+# --- Act: the writer fixes test issues and logs eShop bugs; the reviewer reviews ----------------
+
+BASE=$(git rev-parse HEAD)
+node "$LOOP_LIB/triage-report.mjs" writer "$TRIAGE_ANSWER" > "$RUN_DIR/writer-findings.md"
+if [[ -s $RUN_DIR/writer-findings.md ]]; then
+  render "$LOOP_HOME/loop/prompts/triage-writer.md" "$RUN_DIR/write.task.md" \
+    findings="@$RUN_DIR/writer-findings.md" notes="@$NOTES_BLOCK"
+  run_agent test-writer write write "$RUN_DIR/write.task.md" || stop_after_agent write
+  writer_session=$AGENT_SESSION writer_answer=$AGENT_ANSWER
+  check_worktree write
+  [[ $(git rev-parse HEAD) != "$BASE" ]] || stop_run "Stopped for a person: the writer committed nothing for the findings it was given."
+
+  round=1
+  while :; do
+    node "$LOOP_LIB/report.mjs" batch "$writer_answer" > "$RUN_DIR/batch.md"
+    render "$LOOP_HOME/loop/prompts/triage-reviewer.md" "$RUN_DIR/review-$round.task.md" \
+      base="$BASE" head="$(git rev-parse HEAD)" findings="@$RUN_DIR/writer-findings.md" batch="@$RUN_DIR/batch.md" \
+      repeat_each="$LOOP_REPEAT_EACH" notes="@$NOTES_BLOCK"
+    run_agent test-reviewer "review-$round" review "$RUN_DIR/review-$round.task.md" || stop_after_agent "review-$round"
+    review_answer=$AGENT_ANSWER
+    verdict=$(node "$LOOP_LIB/json.mjs" get "$review_answer" status)
+    [[ $verdict == pass ]] && break
+    [[ $verdict == changes-needed ]] || stop_run "Stopped at review-$round: unexpected verdict '$verdict'."
+    (( round < LOOP_MAX_ROUNDS )) ||
+      stop_run "Stopped for a person: the fixes still need changes after $round review rounds. The last findings are in review-$round.answer.json. Nothing was pushed."
+    node "$LOOP_LIB/json.mjs" get "$review_answer" summary > "$RUN_DIR/review-$round.summary.md"
+    node "$LOOP_LIB/report.mjs" findings "$review_answer" > "$RUN_DIR/review-$round.findings.md"
+    render "$LOOP_HOME/loop/prompts/write-writer-fix.md" "$RUN_DIR/fix-$round.task.md" \
+      rerun="" round="$round" max_rounds="$LOOP_MAX_ROUNDS" \
+      review_summary="@$RUN_DIR/review-$round.summary.md" findings="@$RUN_DIR/review-$round.findings.md" notes="@$NOTES_BLOCK"
+    run_agent test-writer "fix-$round" write "$RUN_DIR/fix-$round.task.md" "$writer_session" || stop_after_agent "fix-$round"
+    writer_answer=$AGENT_ANSWER
+    check_worktree "fix-$round"
+    round=$(( round + 1 ))
+  done
+else
+  log "No test issue or eShop bug: nothing for the writer"
+fi
+
+# --- Publish ------------------------------------------------------------------------------------
+
+[[ $LOOP_LOCAL == 1 ]] && finish_run "Done: triaged run $TRIAGED_RUN${SCORE_LINE:+ ($SCORE_LINE)} (--local: not pushed, no pull request, no score recorded)."
+
+if [[ $(git rev-parse HEAD) != "$BASE" ]]; then
+  push_run_branch || stop_run "Pushing $RUN_BRANCH failed; the fixes are committed in the worktree."
+  node "$LOOP_LIB/triage-report.mjs" body "$RUN_DIR" "$RUN_DIR/report.md"
+  if [[ $SEEDED == true ]]; then
+    title="Loop B on seeded run $TRIAGED_RUN (never merge)"
+  else
+    title="fix(tests): Loop B triage of Regression run $TRIAGED_RUN"
+  fi
+  upsert_pull_request "$title" "$RUN_DIR/report.md" draft || stop_run "Opening the pull request failed; the branch is pushed."
+  if [[ $SEEDED == true ]]; then
+    close_pull_request "$(cat "$RUN_DIR/pr-url")" "Seeded faults run: never merge. Kept closed for its diff and report." ||
+      echo "Couldn't close $(cat "$RUN_DIR/pr-url"): close it by hand, it must never merge." >> "$RUN_DIR/attention.txt"
+  fi
+fi
+
+# A seeded run's score goes on the report site, through a workflow: only CI writes gh-pages.
+if [[ $SEEDED == true && -s $RUN_DIR/score.json ]]; then
+  IFS=$'\t' read -r kinds_right exact showed < <(node -e '
+    const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    console.log([s.kindsRight, s.exact, s.showed].join("\t"));
+  ' "$RUN_DIR/score.json")
+  gh workflow run record-triage-score.yml --ref "$LOOP_BASE_BRANCH" -f run_id="$TRIAGED_RUN" \
+    -f kinds_right="$kinds_right" -f exact="$exact" -f showed="$showed" -f pr="$(cat "$RUN_DIR/pr-url" 2> /dev/null)" \
+    > /dev/null 2>> "$RUN_DIR/gh.stderr" ||
+    echo "Couldn't start Record triage score; start it by hand (Actions → Record triage score) with run $TRIAGED_RUN and $SCORE_LINE." >> "$RUN_DIR/attention.txt"
+fi
+
+if [[ -s $RUN_DIR/pr-url ]]; then
+  finish_run "Done: triaged run $TRIAGED_RUN${SCORE_LINE:+ ($SCORE_LINE)}; the fixes are in $(cat "$RUN_DIR/pr-url")."
+fi
+finish_run "Done: triaged run $TRIAGED_RUN${SCORE_LINE:+ ($SCORE_LINE)}; nothing to commit, so no pull request: the report is in summary.md."
