@@ -505,11 +505,12 @@ decides one kind; failures that share a cause are one finding:
 
 | Kind | Loop B does |
 | --- | --- |
-| **Test issue:** eShop changed on purpose; the test is out of date | `test-writer` updates the test (and its page object, and the claimed row's behaviour text when its title changes); `test-reviewer` reviews it |
+| **Test issue:** the test is wrong and eShop is right, in one of two ways: **out of date** (eShop changed on purpose) or **unreliable** (it passes or fails against the same eShop, through its own timing, waiting or shared data) | `test-writer` updates an out-of-date test (and its page object, and the claimed row's behaviour text when its title changes), or fixes an unreliable test's waiting or data and proves it with `--repeat-each=10`; `test-reviewer` reviews it |
 | **eShop bug:** eShop does the wrong thing | `test-writer` logs it (`pnpm bugs:add`) and wraps the failing step in `knownBug`; `test-reviewer` reviews it. Loop B never changes eShop: fixes go through the fork's pull requests |
 | **Environment:** the run's setup, not eShop's code or the test | Report only, under Needs attention: what to check and where it shows |
 
-Only failures with outcome `unexpected` are triaged: a known bug that showed is already logged.
+Only failures with outcome `unexpected` are triaged: a known bug that showed is already logged,
+and a test that passed on a retry isn't audited.
 
 ### A run, step by step
 

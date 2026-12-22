@@ -142,7 +142,9 @@ function writerMarkdown(triage) {
   return (triage.findings ?? [])
     .filter((f) => f.kind === 'test-issue' || f.kind === 'eshop-bug')
     .map((f, i) => {
-      const lines = [`${i + 1}. **${f.kind}**: ${f.cause}`, `   - Tests: ${f.tests.join('; ')}`];
+      const branch = { outdated: 'out of date', unreliable: 'unreliable' }[f.testIssue] ?? 'branch not given';
+      const kind = f.kind === 'test-issue' ? `test-issue, ${branch}` : f.kind;
+      const lines = [`${i + 1}. **${kind}**: ${f.cause}`,`   - Tests: ${f.tests.join('; ')}`];
       if (f.evidence?.length) lines.push(`   - Evidence: ${f.evidence.join('; ')}`);
       lines.push(`   - What to do: ${f.writer ?? '(no instruction: work it out from the cause and evidence)'}`);
       if (f.kind === 'eshop-bug' && f.bug) {

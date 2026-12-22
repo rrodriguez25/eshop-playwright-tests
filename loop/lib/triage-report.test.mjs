@@ -130,6 +130,26 @@ for (const [what, content] of [['malformed', '{ not json'], ['missing', null]]) 
   });
 }
 
+test("writer names a test issue's branch: out of date or unreliable", () => {
+  const dir = runDir({ findings: [
+    { kind: 'test-issue', testIssue: 'outdated', tests: [OTHER], cause: 'Reworded.', evidence: [], confidence: 'high', writer: 'Update TEXTS.' },
+    { kind: 'test-issue', testIssue: 'unreliable', tests: [ENV], cause: 'Asserts before the list loads.', evidence: [], confidence: 'medium', writer: 'Wait for the list.' },
+  ] });
+
+  const r = spawnSync(process.execPath, [script, 'writer', join(dir, 'triage.answer.json')], { encoding: 'utf8' });
+
+  assert.match(r.stdout, /\*\*test-issue, out of date\*\*: Reworded\./);
+  assert.match(r.stdout, /\*\*test-issue, unreliable\*\*: Asserts before the list loads\./);
+});
+
+test('writer marks a test issue that gives no branch, so the writer works it out', () => {
+  const dir = runDir({ findings: [{ kind: 'test-issue', tests: [OTHER], cause: 'Reworded.', evidence: [], confidence: 'high' }] });
+
+  const r = spawnSync(process.execPath, [script, 'writer', join(dir, 'triage.answer.json')], { encoding: 'utf8' });
+
+  assert.match(r.stdout, /\*\*test-issue, branch not given\*\*/);
+});
+
 test('writer prints nothing when every finding is environment', () => {
   const dir = runDir({ findings: [{ kind: 'environment', tests: [ENV], cause: 'Stopped.', evidence: [], confidence: 'high' }] });
 

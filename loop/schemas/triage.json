@@ -15,7 +15,11 @@
         "properties": {
           "kind": {
             "enum": ["test-issue", "eshop-bug", "environment"],
-            "description": "test-issue: eShop changed on purpose and the test is out of date. eshop-bug: eShop does the wrong thing. environment: the setup the run had, not eShop's code or the test."
+            "description": "test-issue: the test is wrong and eShop is right (see testIssue). eshop-bug: eShop does the wrong thing. environment: the setup the run had, not eShop's code or the test."
+          },
+          "testIssue": {
+            "enum": ["outdated", "unreliable"],
+            "description": "test-issue only, and required there. outdated: eShop changed on purpose and the test still expects the old behaviour. unreliable: the test sometimes passes and sometimes fails against the same eShop, through its own timing, waiting or data shared between parallel tests."
           },
           "tests": { "type": "array", "items": { "type": "string" }, "description": "The failures' full titles, exactly as your prompt lists them." },
           "cause": { "type": "string", "description": "One or two sentences: what makes these tests fail." },

@@ -10,8 +10,9 @@ What the writer says it did:
 
 {{batch}}
 
-Check each change against its finding: a test issue's test now matches eShop's new behaviour and
-still proves what it claims; a bug is logged with Expected, Actual and Source, and only the step
+Check each change against its finding: an out-of-date test now matches eShop's new behaviour and
+still proves what it claims; an unreliable test now waits for what it depends on or owns its data,
+with no fixed delay and no weaker assertion, and passed the writer's `--repeat-each=10`; a bug is logged with Expected, Actual and Source, and only the step
 where it shows is wrapped. Run each changed spec with `--repeat-each={{repeat_each}}`, headless.
 
 Answer with the JSON this run asks for: `status` (pass, changes-needed, or needs-human with a

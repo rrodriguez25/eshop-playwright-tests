@@ -13,12 +13,14 @@ environment findings. Triage reads and reruns; it never edits, commits or uses g
 
 | Kind | It means | What follows |
 | --- | --- | --- |
-| `test-issue` | eShop changed on purpose and the test still expects the old behaviour | The writer updates the test to eShop's new behaviour |
+| `test-issue` | The test is wrong and eShop is right. Set `testIssue`: `outdated` when eShop changed on purpose and the test still expects the old behaviour; `unreliable` when the test passes or fails against the same eShop depending on its own timing, waiting or data shared with parallel tests | The writer updates the test to eShop's new behaviour (`outdated`), or fixes its waiting or its data (`unreliable`) |
 | `eshop-bug` | eShop does the wrong thing | The writer logs the bug (`pnpm bugs:add`) and wraps the failing step in `knownBug` |
 | `environment` | The run's setup: a service down, infrastructure, CI conditions; not eShop's code or the test | Report only: what a person should check or fix |
 
 Only failures with outcome `unexpected` are triaged. A known bug that showed (`expected`) is
-already logged in `data/bugs.json`.
+already logged in `data/bugs.json`, and a test that passed on a retry (`flaky`) isn't audited. An
+`unreliable` test issue is one that failed every attempt in this run, with the history or your
+reruns showing it doesn't always.
 
 **Core principle:** every verdict rests on evidence you can cite: a log line, eShop file:line, the
 error, a rerun's result, history. What you couldn't verify lowers the confidence; it never turns
@@ -79,10 +81,12 @@ scenario catalogs (`test-tooling/scenarios/`).
 
    | Signal | Kind |
    | --- | --- |
-   | eShop's source does the new thing consistently and deliberately (a moved route, a new required field, reworded text), and nothing in it looks unintended | `test-issue` |
+   | eShop's source does the new thing consistently and deliberately (a moved route, a new required field, reworded text), and nothing in it looks unintended | `test-issue`, `outdated` |
    | eShop's source contradicts itself or the feature's evident intent (two places compute the same value differently, a check the API documents but never runs), or breaks the catalog row the test claims | `eshop-bug` |
    | A service stopped or never started, infrastructure failed, only tests that need that piece failed, and the source shows no defect | `environment` |
-   | The test's own logic is wrong (a wrong locator, a race, data shared between parallel tests) and eShop is right | `test-issue` (say it's the test's own fault in `cause`) |
+   | The test's own logic is wrong and eShop is right: it asserts before the page or a background step has finished, waits on a fixed delay, or uses data a parallel test also changes. History flips between passed and failed, or reruns don't all agree | `test-issue`, `unreliable` |
+   | The results vary because eShop itself races: it shows a state before the work behind it is done, and a user would see it too | `eshop-bug` |
+   | The results vary because the run's machine was slow or overloaded: many unrelated tests timed out in the same minutes | `environment` |
 
 8. **Time-box the proof of a negative.** Once the environment evidence is in (a service stopped,
    only its tests failed, the rerun passes), don't read the whole service to prove there is no
@@ -93,10 +97,13 @@ scenario catalogs (`test-tooling/scenarios/`).
 
 ## What the writer gets
 
-- **`test-issue`**: what eShop does now (file:line), and the exact change: which page object
-  `TEXTS` entry, locator or assertion, and the new value. Keep the test's `claims()`. Retitle the
-  test only when its title names the old behaviour, and then say the catalog row's behaviour
-  text changes too (same row id).
+- **`test-issue`, `outdated`**: what eShop does now (file:line), and the exact change: which page
+  object `TEXTS` entry, locator or assertion, and the new value. Keep the test's `claims()`.
+  Retitle the test only when its title names the old behaviour, and then say the catalog row's
+  behaviour text changes too (same row id).
+- **`test-issue`, `unreliable`**: what the test does too early or shares (file:line), and what it
+  should wait for or own instead: a locator state, a response, a polled outcome, its own data.
+  The behaviour it checks doesn't change, so neither do its title, `claims()` or catalog row.
 - **`eshop-bug`**: the `bug` fields for `pnpm bugs:add`:
   - `title`: what's wrong, as a user sees it;
   - `priority`: `high` when it shows a customer wrong money or data, or blocks a customer path;
