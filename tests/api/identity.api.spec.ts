@@ -1,5 +1,6 @@
 import { claims, expect, test } from '../../fixtures/test';
 import { CREDENTIALS_REFUSED, enterWrongPasswords, signInToIdentity, signInToMobileApp, webAppAccountName } from '../../helpers/api/identity';
+import { identityUserLockoutEnd, setIdentityUserLockoutEnd } from '../../helpers/db/identity';
 import { uniqueName } from '../../helpers/setup/unique';
 import type { ListedGrant, SignInAnswer } from '../../api/identity-api-service';
 import { GrantsPage } from '../../pages/grants-page';
@@ -12,6 +13,10 @@ const OTHER_SITE_PAGE = 'https://other-site.invalid/phish';
 
 /** Identity locks an account after this many wrong passwords in a row (ASP.NET Identity's default, eShop `src/Identity.API/Program.cs:14`). */
 const LOCKOUT_LIMIT = 5;
+/** How long Identity keeps an account locked: ASP.NET Identity's DefaultLockoutTimeSpan, which eShop doesn't change (`src/Identity.API/Program.cs:14`). */
+const LOCKOUT_DURATION_MS = 5 * 60_000;
+/** eShop and the tests run on one machine; the tolerance covers rounding of stored timestamps. */
+const CLOCK_TOLERANCE_MS = 1_000;
 /** How long 'Remember me' keeps a user signed in to Identity: ASP.NET Identity's cookie default, which eShop doesn't change (`src/Identity.API/Program.cs:14`). */
 const REMEMBER_ME_LIFETIME_MS = 14 * 24 * 60 * 60 * 1000;
 /** A cookie's expiry is written to the second, and the server stamps it while the login is under way. */
@@ -316,25 +321,25 @@ test.describe('Identity lockout', { tag: '@identity' }, () => {
     expect(await webAppAccountName(playwright.request, baseURL, session), 'Account name the web app shows for the session').toBe(user.username);
   });
 
-  test('Identity - Locked account logs in again with the right password once the 5-minute lockout has passed', claims('IDN-AUTH-LOCKOUT-EXPIRES', 'api'), async ({ identity, testData }) => {
-    // The lockout lasts 5 minutes (ASP.NET Identity's DefaultLockoutTimeSpan, eShop
-    // src/Identity.API/Program.cs:14); the poll allows a minute more, and the test a minute on top.
-    const lockoutMs = 5 * 60_000;
-    test.setTimeout(lockoutMs + 2 * 60_000);
+  test('Identity - Locked account logs in again with the right password once the 5-minute lockout has passed', claims('IDN-AUTH-LOCKOUT-EXPIRES', 'api'), async ({ identity, testData, db, playwright, baseURL }) => {
     const user = await testData.users.create();
+    const beforeLocking = Date.now();
     await enterWrongPasswords(identity, user, LOCKOUT_LIMIT);
-    const lockedAt = Date.now();
+    const afterLocking = Date.now();
     // Precondition: the account is locked, so the login below can only succeed once the lockout ends.
-    // A locked account's attempts don't count as failures, so polling never extends the lockout.
-    await expect(identity.logIn(user), 'Right password just after locking').rejects.toThrow(CREDENTIALS_REFUSED);
+    await expect(identity.logIn(user), 'Right password while the account is locked').rejects.toThrow(CREDENTIALS_REFUSED);
+    // Identity locks the account until LockoutEnd and checks it against its clock on each login, so
+    // the test checks the lockout is set for 5 minutes, then moves its end into the past rather than
+    // waiting for it.
+    const lockoutEnd = await identityUserLockoutEnd(db.identity, user.id);
+    expect(lockoutEnd?.getTime(), 'When the lockout ends: 5 minutes after the 5th wrong password')
+      .toBeGreaterThanOrEqual(beforeLocking + LOCKOUT_DURATION_MS - CLOCK_TOLERANCE_MS);
+    expect(lockoutEnd?.getTime(), 'When the lockout ends: no later than 5 minutes after the 5th wrong password').toBeLessThanOrEqual(afterLocking + LOCKOUT_DURATION_MS + CLOCK_TOLERANCE_MS);
+    await setIdentityUserLockoutEnd(db.identity, user.id, new Date(Date.now() - CLOCK_TOLERANCE_MS));
 
-    await expect.poll(async () => identity.logIn(user).then(() => 'logged in', () => 'refused'), {
-      message: 'Right password once the lockout has passed',
-      timeout: lockoutMs + 60_000,
-      intervals: [15_000],
-    }).toBe('logged in');
+    const session = await identity.logIn(user);
 
-    expect(Date.now() - lockedAt, 'Time from locking to the first login that worked').toBeGreaterThanOrEqual(lockoutMs - 15_000);
+    expect(await webAppAccountName(playwright.request, baseURL, session), 'Account name the web app shows for the session').toBe(user.username);
   });
 });
 

@@ -219,7 +219,7 @@
       "endpoints": ["POST /Account/Login"],
       "kind": "edge",
       "source": "business-rule",
-      "sourceNote": "eShop src/Identity.API/Program.cs:14 (AddIdentity with ASP.NET Identity's default DefaultLockoutTimeSpan of 5 minutes); AccountController.cs:95. A test waits a little over 5 minutes, so its timeout must cover it. Listed on the endpoint only, as IDN-AUTH-LOCKOUT-BELOW-LIMIT. Not checked live: the 5-minute wait was left to the test.",
+      "sourceNote": "eShop src/Identity.API/Program.cs:14 (AddIdentity with ASP.NET Identity's default DefaultLockoutTimeSpan of 5 minutes); AccountController.cs:95. A test checks the 5-minute LockoutEnd ASP.NET Identity writes on the user, then moves it into the past rather than waiting. Listed on the endpoint only, as IDN-AUTH-LOCKOUT-BELOW-LIMIT. Not checked live: the 5-minute wait was left to the test.",
       "status": "active",
       "lastUpdated": "2026-12-11"
     },
