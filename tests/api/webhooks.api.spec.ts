@@ -297,11 +297,11 @@ test.describe('Webhooks, order-paid notifications', { tag: ['@webhooks', '@order
 
     const placed = await testData.orders.place();
 
-    const stockItems = placed.lines.map(({ item, quantity }) => ({ ProductId: item.id, Units: quantity }));
-    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber), { ...poll, message: `an OrderPaid notification for order ${placed.orderNumber}` })
-      .toEqual([expect.objectContaining({ type: 'OrderPaid', payload: expect.objectContaining({ OrderId: placed.orderNumber, OrderStockItems: expect.arrayContaining(stockItems) }) })]);
-    const [notification] = webhookPartner.notificationsAboutOrder(placed.orderNumber);
-    expect(notification?.payload['OrderStockItems'], 'only the products the order holds').toHaveLength(stockItems.length);
+    // eShop doesn't promise the order of the stock items, so both sides are sorted the same way.
+    const sorted = (items: unknown) => (Array.isArray(items) ? [...items].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) : items);
+    const stockItems = sorted(placed.lines.map(({ item, quantity }) => ({ ProductId: item.id, Units: quantity })));
+    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(({ type, payload }) => ({ type, orderId: payload['OrderId'], stockItems: sorted(payload['OrderStockItems']) })), { ...poll, message: `one OrderPaid notification for order ${placed.orderNumber}, with exactly its products and units` })
+      .toEqual([{ type: 'OrderPaid', orderId: placed.orderNumber, stockItems }]);
   });
 
   test("Webhooks - Each notification carries its own subscription's token", claims('WHK-FX-TOKEN', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
