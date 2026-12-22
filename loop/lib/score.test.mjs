@@ -10,27 +10,27 @@ import assert from 'node:assert/strict';
 import { scoreTriage } from './score.mjs';
 
 const KEY = [
-  { id: 'bug', kind: 'eshop-bug', tests: ['Basket - Line total'] },
-  { id: 'rename', kind: 'test-issue', tests: ['Basket - Continue shopping'] },
-  { id: 'env', kind: 'environment', tests: ['Ordering - Paid', 'Ordering - Shipped'] },
+  { id: 'bug', kind: 'eshop-bug', tests: ['Catalog - Price filter'] },
+  { id: 'rename', kind: 'test-issue', tests: ['Identity - Sign-in link'] },
+  { id: 'env', kind: 'environment', tests: ['Webhooks - Delivered', 'Webhooks - Retried'] },
 ];
 
 const result = (title, outcome = 'unexpected', status = 'failed') => ({ title, outcome, status });
 const RESULTS = {
   tests: [
-    result('Shopping bag › Basket - Line total'),
-    result('Shopping bag › Basket - Continue shopping', 'unexpected', 'timedOut'),
-    result('Orders › Ordering - Paid'),
-    result('Orders › Ordering - Shipped'),
+    result('Shop › Catalog - Price filter'),
+    result('Shop › Identity - Sign-in link', 'unexpected', 'timedOut'),
+    result('Hooks › Webhooks - Delivered'),
+    result('Hooks › Webhooks - Retried'),
     result('Catalog › Catalog - Lists items', 'expected', 'passed'),
   ],
 };
 const finding = (kind, ...tests) => ({ kind, tests });
 const RIGHT = {
   findings: [
-    finding('eshop-bug', 'Shopping bag › Basket - Line total'),
-    finding('test-issue', 'Shopping bag › Basket - Continue shopping'),
-    finding('environment', 'Orders › Ordering - Paid', 'Orders › Ordering - Shipped'),
+    finding('eshop-bug', 'Shop › Catalog - Price filter'),
+    finding('test-issue', 'Shop › Identity - Sign-in link'),
+    finding('environment', 'Hooks › Webhooks - Delivered', 'Hooks › Webhooks - Retried'),
   ],
 };
 const fault = (score, id) => score.faults.find((f) => f.id === id);
@@ -43,7 +43,7 @@ test('every fault found, with the right kind and grouping, scores full marks', (
 });
 
 test('a fault filed under the wrong kind loses its kind point', () => {
-  const triage = { findings: [finding('eshop-bug', 'Shopping bag › Basket - Line total', 'Shopping bag › Basket - Continue shopping'), RIGHT.findings[2]] };
+  const triage = { findings: [finding('eshop-bug', 'Shop › Catalog - Price filter', 'Shop › Identity - Sign-in link'), RIGHT.findings[2]] };
 
   const score = scoreTriage(KEY, RESULTS, triage);
 
@@ -52,7 +52,7 @@ test('a fault filed under the wrong kind loses its kind point', () => {
 });
 
 test('a fault split across two findings of its kind keeps its kind but not its grouping', () => {
-  const triage = { findings: [RIGHT.findings[0], RIGHT.findings[1], finding('environment', 'Orders › Ordering - Paid'), finding('environment', 'Orders › Ordering - Shipped')] };
+  const triage = { findings: [RIGHT.findings[0], RIGHT.findings[1], finding('environment', 'Hooks › Webhooks - Delivered'), finding('environment', 'Hooks › Webhooks - Retried')] };
 
   const env = fault(scoreTriage(KEY, RESULTS, triage), 'env');
 
@@ -61,7 +61,7 @@ test('a fault split across two findings of its kind keeps its kind but not its g
 });
 
 test('one finding mixing two faults is exact for neither', () => {
-  const triage = { findings: [finding('eshop-bug', 'Shopping bag › Basket - Line total', 'Shopping bag › Basket - Continue shopping'), RIGHT.findings[2]] };
+  const triage = { findings: [finding('eshop-bug', 'Shop › Catalog - Price filter', 'Shop › Identity - Sign-in link'), RIGHT.findings[2]] };
 
   const score = scoreTriage(KEY, RESULTS, triage);
 
@@ -71,7 +71,7 @@ test('one finding mixing two faults is exact for neither', () => {
 });
 
 test('a failed test left out of every finding makes its fault wrong', () => {
-  const triage = { findings: [RIGHT.findings[0], RIGHT.findings[1], finding('environment', 'Orders › Ordering - Paid')] };
+  const triage = { findings: [RIGHT.findings[0], RIGHT.findings[1], finding('environment', 'Hooks › Webhooks - Delivered')] };
 
   const env = fault(scoreTriage(KEY, RESULTS, triage), 'env');
 
@@ -80,7 +80,7 @@ test('a failed test left out of every finding makes its fault wrong', () => {
 });
 
 test("a fault whose tests didn't fail didn't show, and isn't counted", () => {
-  const results = { tests: RESULTS.tests.map((t) => (t.title.endsWith('Line total') ? result(t.title, 'expected', 'passed') : t)) };
+  const results = { tests: RESULTS.tests.map((t) => (t.title.endsWith('Price filter') ? result(t.title, 'expected', 'passed') : t)) };
   const triage = { findings: RIGHT.findings.slice(1) };
 
   const score = scoreTriage(KEY, results, triage);
@@ -111,7 +111,7 @@ test('a known bug that showed is not a failure to score', () => {
 });
 
 test("titles match on their last part, so the key's short titles find the run's full ones", () => {
-  const triage = { findings: [finding('eshop-bug', 'Basket - Line total'), RIGHT.findings[1], RIGHT.findings[2]] };
+  const triage = { findings: [finding('eshop-bug', 'Catalog - Price filter'), RIGHT.findings[1], RIGHT.findings[2]] };
 
   assert.equal(fault(scoreTriage(KEY, RESULTS, triage), 'bug').groupingExact, true);
 });

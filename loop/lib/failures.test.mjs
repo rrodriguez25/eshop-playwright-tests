@@ -25,8 +25,8 @@ const t = (title, file, outcome, status, extra = {}) => ({ title, file, line: 10
 const MIXED = [
   t('Catalog › Catalog - Lists items', 'tests/ui/catalog.ui.spec.ts', 'expected', 'passed'),
   t('Catalog › Catalog - Known 500', 'tests/api/catalog.api.spec.ts', 'expected', 'failed'),
-  t('Bag › Basket - Line total', 'tests/ui/basket.ui.spec.ts', 'unexpected', 'failed', { error: 'Expected: "$20.00"', steps: ['Open the bag'], evidence: { screenshot: 'a.png' } }),
-  t('Bag › Basket - Continue shopping', 'tests/ui/basket.ui.spec.ts', 'unexpected', 'timedOut'),
+  t('Bag › Catalog - Price filter', 'tests/ui/catalog.ui.spec.ts', 'unexpected', 'failed', { error: 'Expected: "$9.99"', steps: ['Open the bag'], evidence: { screenshot: 'a.png' } }),
+  t('Bag › Identity - Sign-in link', 'tests/ui/catalog.ui.spec.ts', 'unexpected', 'timedOut'),
 ];
 
 test('lists only unexpected failures, not passes or known bugs that showed', () => {
@@ -37,9 +37,9 @@ test('lists only unexpected failures, not passes or known bugs that showed', () 
   assert.equal(r.code, 0, r.err);
   assert.equal(r.out, '2');
   const md = readFileSync(out, 'utf8');
-  assert.match(md, /## Bag › Basket - Line total/);
-  assert.match(md, /tests\/ui\/basket\.ui\.spec\.ts:10/);
-  assert.match(md, /Expected: "\$20\.00"/);
+  assert.match(md, /## Bag › Catalog - Price filter/);
+  assert.match(md, /tests\/ui\/catalog\.ui\.spec\.ts:10/);
+  assert.match(md, /Expected: "\$9\.99"/);
   assert.match(md, /Open the bag/);
   assert.match(md, /a\.png/);
   assert.doesNotMatch(md, /Known 500|Lists items/);
@@ -48,7 +48,7 @@ test('lists only unexpected failures, not passes or known bugs that showed', () 
 test('files names each failing spec once', () => {
   const r = run('files', results(MIXED));
 
-  assert.equal(r.out, 'tests/ui/basket.ui.spec.ts');
+  assert.equal(r.out, 'tests/ui/catalog.ui.spec.ts');
 });
 
 test('a run with no unexpected failure prints 0', () => {

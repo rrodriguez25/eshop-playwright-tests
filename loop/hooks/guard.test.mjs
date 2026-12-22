@@ -79,11 +79,11 @@ const blindRefused = {
 };
 const blindAllowed = {
   'Read of evidence under the roots': tool('Read', { file_path: `${roots}\\failures.md` }),
-  "Grep in eShop's snapshot under the roots": tool('Grep', { pattern: 'Continue shopping', path: `${roots}\\eshop\\src` }),
-  'Read of a spec in the checkout': tool('Read', { file_path: `${project}\\tests\\ui\\basket.ui.spec.ts` }),
-  'Grep with no path (the checkout)': tool('Grep', { pattern: 'lineTotal' }),
+  "Grep in eShop's snapshot under the roots": tool('Grep', { pattern: 'Price filter', path: `${roots}\\eshop\\src` }),
+  'Read of a spec in the checkout': tool('Read', { file_path: `${project}\\tests\\ui\\catalog.ui.spec.ts` }),
+  'Grep with no path (the checkout)': tool('Grep', { pattern: 'priceFilter' }),
   "Read of eShop's own seed data": tool('Read', { file_path: `${roots}\\eshop\\src\\Catalog.API\\Infrastructure\\CatalogContextSeed.cs` }),
-  'rerunning a failing test': bash('pnpm exec playwright test tests/ui/basket.ui.spec.ts --grep "Line total"'),
+  'rerunning a failing test': bash('pnpm exec playwright test tests/ui/catalog.ui.spec.ts --grep "Price filter"'),
 };
 for (const [name, call] of Object.entries(blindRefused)) {
   test(`blind refuses: ${name}`, () => assert.equal(blindExitCode(call), 2));
