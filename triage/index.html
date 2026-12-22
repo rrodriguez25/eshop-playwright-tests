@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop B triage</title><script>try{var t=localStorage.getItem('report-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script><style>
+:root{--ink:#191919;--ink-soft:#666666;--line:#e4e4e4;--plane:#f6f7f8;--surface:#ffffff;--link:#1757ac;--pass:#0aac23;--fail:#dc3c3d;--known-bug:#6a4ce2;--skipped:#c4c4c4;--s1:#257de0;--s2:#f47230;--s3:#00b894;color-scheme:light}
+:root[data-theme="dark"]{--ink:#efefef;--ink-soft:#9c9c9c;--line:#383838;--plane:#0b0b0b;--surface:#191919;--link:#84b9f3;--pass:#0aac23;--fail:#dc3c3d;--known-bug:#9887ef;--skipped:#5e5e5e;--s1:#338ced;--s2:#e76624;--s3:#00a888;color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ink:#efefef;--ink-soft:#9c9c9c;--line:#383838;--plane:#0b0b0b;--surface:#191919;--link:#84b9f3;--pass:#0aac23;--fail:#dc3c3d;--known-bug:#9887ef;--skipped:#5e5e5e;--s1:#338ced;--s2:#e76624;--s3:#00a888;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link)}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:0 0 6px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:var(--surface);border-bottom:1px solid var(--line);padding:0 24px}
+.tabs a{padding:12px 14px;text-decoration:none;color:var(--ink-soft);border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink);font-weight:600}
+#theme-toggle{margin-left:auto;font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+main{max-width:1280px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+.muted{color:var(--ink-soft)}.small{font-size:13px}
+.header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-start}
+.header>div:first-child{flex:1 1 480px}
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 18px;font-size:13px;color:var(--ink-soft)}
+.meta b{color:var(--ink);font-weight:600}
+@media (max-width: 640px){.meta{grid-template-columns:1fr}}
+.notes{margin:4px 0 0;padding-left:18px}.notes li{margin:2px 0}
+.banner{border-radius:10px;padding:14px 18px;color:#fff;min-width:240px}
+.banner .verdict{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.banner.ready{background:#2e7d32}.banner.blocked{background:#c62828}.banner.incomplete{background:#616161}
+.banner ul{margin:6px 0 0;padding-left:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:13px;color:var(--ink-soft)}
+.kpi .sub{font-size:12px;color:var(--ink-soft);margin-top:2px}
+.kpi .t{font-size:16px;font-weight:600;color:var(--ink);margin-bottom:2px}
+.coverage-tiles{grid-template-columns:2fr 1fr 1fr}
+.coverage-tiles .kpi:not(.lead) .n{font-size:20px}
+.kpi.lead .n{font-size:34px}
+@media (max-width:720px){.coverage-tiles{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--ink-soft);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.num .muted{display:inline-block;min-width:3.3em}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:4px;background:var(--s1)}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600;color:#fff}
+.pill.high{background:#2e7d32}.pill.moderate{background:#b26a00}.pill.low{background:#c62828}.pill.none{background:#616161}
+.pill.ready{background:#2e7d32}.pill.blocked{background:#c62828}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.table-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.table-tools input,.table-tools select{font:inherit;font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.table-tools input{min-width:240px}
+th button[data-sort]{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+th[aria-sort=ascending] button::after{content:" ▲"}th[aria-sort=descending] button::after{content:" ▼"}
+details>summary{cursor:pointer}
+.evidence{display:grid;gap:8px;padding:8px 0 4px}
+.evidence pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--plane);padding:10px;border-radius:6px;font-size:12px;margin:0;max-height:320px;overflow:auto}
+.evidence img{max-width:100%;border:1px solid var(--line);border-radius:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink-soft)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.series-toggle{cursor:pointer;user-select:none}
+.series-toggle input{margin:0 6px 0 0;vertical-align:-2px}
+.series-toggle i{width:14px}
+.placeholder{color:var(--ink-soft);font-style:italic}
+.trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+.trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.trend-grid .small{font-variant-numeric:tabular-nums}
+</style></head>
+<body><nav class="tabs" aria-label="Report"><a href="../latest/summary/">Run summary</a><a href="../coverage/">Coverage Metrics</a><a href="../regressions/">Regression runs</a><a href="./" aria-current="page">Loop B triage</a><button type="button" id="theme-toggle" aria-pressed="false">☾ Dark mode</button></nav><main><section class="card"><h1>Loop B triage</h1><p class="muted small">Each Regression run with seeded faults that Loop B triaged, newest first.
+The triager works blind; the score compares its findings with the faults' answer key. Kinds: faults whose failed tests it filed under the right kind. Grouping: faults it held in exactly one finding. Each counts only the faults that made tests fail. A seeded run's pull request is closed as soon as it opens: it never merges.</p></section><section class="card"><table><thead><tr><th>Date</th><th>Run</th><th class="num">Kinds</th><th class="num">Grouping</th><th>Fixes</th></tr></thead>
+<tbody><tr data-run="51131968573"><td>2026-12-22</td><td><a href="https://github.com/rrodriguez25/eshop-playwright-tests/actions/runs/51131968573">run 51131968573</a></td><td class="num">3/3</td><td class="num">2/3</td><td><a href="https://github.com/rrodriguez25/eshop-playwright-tests/pull/83">pull request</a></td></tr></tbody></table></section></main><script>
+(function () {
+  var button = document.getElementById('theme-toggle');
+  var root = document.documentElement;
+  function current() {
+    var chosen = root.getAttribute('data-theme');
+    if (chosen === 'dark' || chosen === 'light') return chosen;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = current() === 'dark';
+    button.textContent = dark ? '☀ Light mode' : '☾ Dark mode';
+    button.setAttribute('aria-pressed', String(dark));
+  }
+  button.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('report-theme', next); } catch (e) {}
+    label();
+  });
+  label();
+})();</script></body></html>
