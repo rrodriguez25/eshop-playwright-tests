@@ -1,17 +1,17 @@
 {
-  "measuredAt": "2026-12-22T16:48:57.402Z",
-  "commit": "62ee685",
+  "measuredAt": "2026-12-22T21:05:39.449Z",
+  "commit": "5a8942b",
   "totals": {
     "screens": {
       "covered": 13,
       "total": 15
     },
     "endpoints": {
-      "covered": 32,
+      "covered": 36,
       "total": 44
     },
     "scenarios": {
-      "covered": 238,
+      "covered": 267,
       "total": 294
     },
     "ui": {
@@ -19,11 +19,11 @@
       "total": 141
     },
     "api": {
-      "covered": 106,
+      "covered": 135,
       "total": 153
     },
     "rows": {
-      "covered": 211,
+      "covered": 240,
       "total": 267
     },
     "status": "high"
@@ -383,7 +383,7 @@
             "tests/api/catalog-contract.api.spec.ts:77 Catalog API contract › error responses › Catalog - GET /items/{id} with an invalid id returns the documented 400",
             "tests/api/catalog-contract.api.spec.ts:81 Catalog API contract › error responses › Catalog - GET /items/{id} for a missing item returns the documented 404",
             "tests/api/catalog.api.spec.ts:375 Catalog API › GET /api/catalog/items/:id › Catalog - Item by id returns that item",
-            "tests/api/ordering.api.spec.ts:388 Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product's available stock by the units ordered"
+            "tests/api/ordering.api.spec.ts:382 Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product's available stock by the units ordered"
           ]
         },
         {
@@ -536,7 +536,7 @@
             "tests/ui/basket.ui.spec.ts:318 Shopping bag › Basket - Placing an order empties the bag",
             "tests/ui/basket.ui.spec.ts:334 Shopping bag, logged out › Basket - Cart sends a logged-out visitor to the login page",
             "tests/ui/basket.ui.spec.ts:353 Shopping bag, a guest who logs in to buy › Basket - A guest logs in to buy, comes back to the item and adds it to the bag",
-            "tests/ui/ordering.ui.spec.ts:378 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
+            "tests/ui/ordering.ui.spec.ts:371 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
           ]
         }
       ],
@@ -595,8 +595,8 @@
             "tests/ui/ordering.ui.spec.ts:126 Placing an order › Ordering - Placing an order opens the orders page, which lists it",
             "tests/ui/ordering.ui.spec.ts:137 Placing an order › Ordering - New order's total is the bag's total at checkout",
             "tests/ui/ordering.ui.spec.ts:162 Placing an order › Ordering - Order ships to the address entered at checkout, not the profile one",
-            "tests/ui/ordering.ui.spec.ts:359 Checkout form, prefilled › Ordering - Checkout ${label} starts filled from the user's profile",
-            "tests/ui/ordering.ui.spec.ts:378 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
+            "tests/ui/ordering.ui.spec.ts:352 Checkout form, prefilled › Ordering - Checkout ${label} starts filled from the user's profile",
+            "tests/ui/ordering.ui.spec.ts:371 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
           ]
         },
         {
@@ -637,10 +637,10 @@
             "tests/ui/ordering.ui.spec.ts:244 Orders page with orders › Ordering - Order's total is units times unit price over its lines, shown with two decimals",
             "tests/ui/ordering.ui.spec.ts:255 Orders page with orders › Ordering - Orders page leaves out another user's orders",
             "tests/ui/ordering.ui.spec.ts:267 Orders page with orders › Ordering - Order cancelled through the API shows Cancelled",
-            "tests/ui/ordering.ui.spec.ts:294 Order status over time › Ordering - Order for items in stock becomes Paid by itself",
-            "tests/ui/ordering.ui.spec.ts:304 Order status over time › Ordering - Open orders page shows an order's new status without a reload",
-            "tests/ui/ordering.ui.spec.ts:340 Order status over time, critical › Ordering - Order for more units than in stock is cancelled",
-            "tests/ui/ordering.ui.spec.ts:378 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
+            "tests/ui/ordering.ui.spec.ts:287 Order status over time › Ordering - Order for items in stock becomes Paid by itself",
+            "tests/ui/ordering.ui.spec.ts:297 Order status over time › Ordering - Open orders page shows an order's new status without a reload",
+            "tests/ui/ordering.ui.spec.ts:333 Order status over time, critical › Ordering - Order for more units than in stock is cancelled",
+            "tests/ui/ordering.ui.spec.ts:371 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
           ]
         }
       ],
@@ -709,7 +709,7 @@
             "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
             "tests/api/ordering.api.spec.ts:82 Ordering API, reads › Ordering - GET /api/orders/{orderId} returns 404 for an order that does not exist",
             "tests/api/ordering.api.spec.ts:178 Ordering API, one order › Ordering - GET /api/orders/{orderId} shows the order's status, address, lines and total",
-            "tests/api/ordering.api.spec.ts:418 Ordering API, orders eShop moves on › Ordering - Order cancelled for lack of stock names the products without stock"
+            "tests/api/ordering.api.spec.ts:412 Ordering API, orders eShop moves on › Ordering - Order cancelled for lack of stock names the products without stock"
           ]
         },
         {
@@ -735,7 +735,7 @@
             "tests/api/ordering.api.spec.ts:147 Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted",
             "tests/api/ordering.api.spec.ts:222 Ordering API, one order › Ordering - POST /api/orders merges a product posted twice into one line",
             "tests/api/ordering.api.spec.ts:232 Ordering API, one order › Ordering - POST /api/orders twice with one request id creates one order",
-            "tests/api/ordering.api.spec.ts:574 Ordering API, invalid orders › Ordering - POST /api/orders with a ${digits}-digit card number creates the order",
+            "tests/api/ordering.api.spec.ts:568 Ordering API, invalid orders › Ordering - POST /api/orders with a ${digits}-digit card number creates the order",
             "tests/ui/ordering.ui.spec.ts:150 Placing an order › Ordering - New order starts as Submitted"
           ]
         },
@@ -783,8 +783,8 @@
             "tests/api/ordering.api.spec.ts:119 Ordering API, a buyer of its own › Ordering - PUT /api/orders/cancel with an empty request id returns 400 and leaves the order Submitted",
             "tests/api/ordering.api.spec.ts:246 Ordering API, one order › Ordering - PUT /api/orders/cancel cancels a Submitted order",
             "tests/api/ordering.api.spec.ts:256 Ordering API, one order › Ordering - PUT /api/orders/cancel on a Cancelled order leaves it Cancelled",
-            "tests/api/ordering.api.spec.ts:363 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid",
-            "tests/api/ordering.api.spec.ts:375 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped"
+            "tests/api/ordering.api.spec.ts:357 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid",
+            "tests/api/ordering.api.spec.ts:369 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped"
           ]
         },
         {
@@ -810,7 +810,7 @@
             "tests/api/ordering.api.spec.ts:131 Ordering API, a buyer of its own › Ordering - PUT /api/orders/ship with an empty request id returns 400 and leaves the order Submitted",
             "tests/api/ordering.api.spec.ts:268 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Submitted order, which stays Submitted",
             "tests/api/ordering.api.spec.ts:279 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Cancelled order, which stays Cancelled",
-            "tests/api/ordering.api.spec.ts:352 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/ship ships a Paid order"
+            "tests/api/ordering.api.spec.ts:346 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/ship ships a Paid order"
           ]
         }
       ]
@@ -876,14 +876,14 @@
             "IDN-AUTH-REMEMBER-ME-LIFETIME"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:34 Identity login › Identity - Login rejects an unknown user at the credentials step",
-            "tests/api/identity.api.spec.ts:44 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
-            "tests/api/identity.api.spec.ts:51 Identity login › Identity - Login with the right password signs the user in to the web app as them",
-            "tests/api/identity.api.spec.ts:73 Identity login form over HTTP › Identity - GET /Account/Login serves a form asking for a username and a password, with Remember me and a Login button",
-            "tests/api/identity.api.spec.ts:84 Identity login form over HTTP › Identity - Login with an empty username is refused with The Username field is required. and signs no one in",
-            "tests/api/identity.api.spec.ts:94 Identity login form over HTTP › Identity - Login with an empty password is refused with The Password field is required. and signs no one in",
-            "tests/api/identity.api.spec.ts:135 Identity Remember me over HTTP › Identity - Login with Remember me ticked keeps the user signed in to Identity for 14 days",
-            "tests/api/identity.api.spec.ts:290 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
+            "tests/api/identity.api.spec.ts:39 Identity login › Identity - Login rejects an unknown user at the credentials step",
+            "tests/api/identity.api.spec.ts:49 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
+            "tests/api/identity.api.spec.ts:56 Identity login › Identity - Login with the right password signs the user in to the web app as them",
+            "tests/api/identity.api.spec.ts:78 Identity login form over HTTP › Identity - GET /Account/Login serves a form asking for a username and a password, with Remember me and a Login button",
+            "tests/api/identity.api.spec.ts:89 Identity login form over HTTP › Identity - Login with an empty username is refused with The Username field is required. and signs no one in",
+            "tests/api/identity.api.spec.ts:99 Identity login form over HTTP › Identity - Login with an empty password is refused with The Password field is required. and signs no one in",
+            "tests/api/identity.api.spec.ts:140 Identity Remember me over HTTP › Identity - Login with Remember me ticked keeps the user signed in to Identity for 14 days",
+            "tests/api/identity.api.spec.ts:295 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
             "tests/ui/login.ui.spec.ts:80 Identity login form › Login - Login form asks for a username and a password, with Remember me and a Login button",
             "tests/ui/login.ui.spec.ts:104 Identity login form › Login - Empty username is refused as a required field and signs no one in",
             "tests/ui/login.ui.spec.ts:116 Identity login form › Login - Empty password is refused as a required field and signs no one in",
@@ -905,8 +905,8 @@
             "IDN-UI-LOGGED-OUT-ANONYMOUS"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:157 Identity logout over HTTP › Identity - GET /Account/Logout signs a signed-in user out at once and answers You are now logged out",
-            "tests/api/identity.api.spec.ts:167 Identity logout over HTTP › Identity - GET /Account/Logout with no one signed in answers You are now logged out",
+            "tests/api/identity.api.spec.ts:162 Identity logout over HTTP › Identity - GET /Account/Logout signs a signed-in user out at once and answers You are now logged out",
+            "tests/api/identity.api.spec.ts:172 Identity logout over HTTP › Identity - GET /Account/Logout with no one signed in answers You are now logged out",
             "tests/ui/logout.ui.spec.ts:32 Logging out › Logout - Opening Identity's logout address signs the user out of Identity without asking to confirm",
             "tests/ui/logout.ui.spec.ts:43 Identity's logout address without a user › Logout - Opening Identity's logout address with no one signed in shows You are now logged out"
           ]
@@ -928,10 +928,10 @@
             "IDN-AUTHZ-GRANTS-NEEDS-LOGIN"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:344 Identity grants page sign-in over HTTP › Identity - GET /grants with no sign-in redirects to the login form, and logging in there lands on the grants page",
-            "tests/api/identity.api.spec.ts:367 Identity grants over HTTP › Identity - GET /grants for a user who only logged in to the web app lists no app and says You have not given access to any applications",
-            "tests/api/identity.api.spec.ts:377 Identity grants over HTTP › Identity - GET /grants after a sign-in to the mobile app lists eShop MAUI OpenId Client with its identity and API grants",
-            "tests/api/identity.api.spec.ts:387 Identity grants over HTTP › Identity - POST /Grants/Revoke for the mobile app returns to the grants page, which no longer lists it",
+            "tests/api/identity.api.spec.ts:349 Identity grants page sign-in over HTTP › Identity - GET /grants with no sign-in redirects to the login form, and logging in there lands on the grants page",
+            "tests/api/identity.api.spec.ts:372 Identity grants over HTTP › Identity - GET /grants for a user who only logged in to the web app lists no app and says You have not given access to any applications",
+            "tests/api/identity.api.spec.ts:382 Identity grants over HTTP › Identity - GET /grants after a sign-in to the mobile app lists eShop MAUI OpenId Client with its identity and API grants",
+            "tests/api/identity.api.spec.ts:392 Identity grants over HTTP › Identity - POST /Grants/Revoke for the mobile app returns to the grants page, which no longer lists it",
             "tests/ui/grants.ui.spec.ts:11 Identity's grants page when not signed in › Grants - Grants page with no sign-in shows the login form, and logging in there lands on the grants page",
             "tests/ui/grants.ui.spec.ts:28 Identity's grants page › Grants - A user who only logged in to the web app sees You have not given access to any applications on Identity's grants page",
             "tests/ui/grants.ui.spec.ts:35 Identity's grants page › Grants - After a sign-in to the mobile app, Identity's grants page lists eShop MAUI OpenId Client with its identity and API grants",
@@ -950,12 +950,12 @@
             "IDN-UI-ERROR-PAGE-NO-ERROR"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:205 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from an app Identity doesn't know shows the error page with unauthorized_client",
-            "tests/api/identity.api.spec.ts:215 Identity sign-in requests over HTTP › Identity - GET /connect/authorize for the web app to an unregistered return address shows Invalid redirect_uri and never redirects there",
-            "tests/api/identity.api.spec.ts:225 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
-            "tests/api/identity.api.spec.ts:233 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the mobile app without a PKCE code challenge shows the error page with code challenge required",
-            "tests/api/identity.api.spec.ts:246 Identity error page over HTTP › Identity - GET /home/error with no error id shows only Error and Sorry, there was an error",
-            "tests/api/identity.api.spec.ts:252 Identity error page over HTTP › Identity - GET /home/error with an error id Identity never issued shows only Error and Sorry, there was an error",
+            "tests/api/identity.api.spec.ts:210 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from an app Identity doesn't know shows the error page with unauthorized_client",
+            "tests/api/identity.api.spec.ts:220 Identity sign-in requests over HTTP › Identity - GET /connect/authorize for the web app to an unregistered return address shows Invalid redirect_uri and never redirects there",
+            "tests/api/identity.api.spec.ts:230 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
+            "tests/api/identity.api.spec.ts:238 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the mobile app without a PKCE code challenge shows the error page with code challenge required",
+            "tests/api/identity.api.spec.ts:251 Identity error page over HTTP › Identity - GET /home/error with no error id shows only Error and Sorry, there was an error",
+            "tests/api/identity.api.spec.ts:257 Identity error page over HTTP › Identity - GET /home/error with an error id Identity never issued shows only Error and Sorry, there was an error",
             "tests/ui/identity-error.ui.spec.ts:5 Identity's error page › Identity error page - Opened by its address with no error behind it shows only Error and Sorry, there was an error",
             "tests/ui/sign-in-request.ui.spec.ts:13 Refused sign-in requests › Sign-in request - From an app Identity doesn't know shows the error page with unauthorized_client",
             "tests/ui/sign-in-request.ui.spec.ts:21 Refused sign-in requests › Sign-in request - Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
@@ -1028,7 +1028,7 @@
             "IDN-UI-LOGIN-FORM"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:73 Identity login form over HTTP › Identity - GET /Account/Login serves a form asking for a username and a password, with Remember me and a Login button",
+            "tests/api/identity.api.spec.ts:78 Identity login form over HTTP › Identity - GET /Account/Login serves a form asking for a username and a password, with Remember me and a Login button",
             "tests/ui/login.ui.spec.ts:80 Identity login form › Login - Login form asks for a username and a password, with Remember me and a Login button"
           ]
         },
@@ -1040,8 +1040,8 @@
             "IDN-UI-LOGGED-OUT-ANONYMOUS"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:157 Identity logout over HTTP › Identity - GET /Account/Logout signs a signed-in user out at once and answers You are now logged out",
-            "tests/api/identity.api.spec.ts:167 Identity logout over HTTP › Identity - GET /Account/Logout with no one signed in answers You are now logged out",
+            "tests/api/identity.api.spec.ts:162 Identity logout over HTTP › Identity - GET /Account/Logout signs a signed-in user out at once and answers You are now logged out",
+            "tests/api/identity.api.spec.ts:172 Identity logout over HTTP › Identity - GET /Account/Logout with no one signed in answers You are now logged out",
             "tests/ui/logout.ui.spec.ts:32 Logging out › Logout - Opening Identity's logout address signs the user out of Identity without asking to confirm",
             "tests/ui/logout.ui.spec.ts:43 Identity's logout address without a user › Logout - Opening Identity's logout address with no one signed in shows You are now logged out"
           ]
@@ -1061,9 +1061,9 @@
             "IDN-AUTHZ-GRANTS-NEEDS-LOGIN"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:344 Identity grants page sign-in over HTTP › Identity - GET /grants with no sign-in redirects to the login form, and logging in there lands on the grants page",
-            "tests/api/identity.api.spec.ts:367 Identity grants over HTTP › Identity - GET /grants for a user who only logged in to the web app lists no app and says You have not given access to any applications",
-            "tests/api/identity.api.spec.ts:377 Identity grants over HTTP › Identity - GET /grants after a sign-in to the mobile app lists eShop MAUI OpenId Client with its identity and API grants",
+            "tests/api/identity.api.spec.ts:349 Identity grants page sign-in over HTTP › Identity - GET /grants with no sign-in redirects to the login form, and logging in there lands on the grants page",
+            "tests/api/identity.api.spec.ts:372 Identity grants over HTTP › Identity - GET /grants for a user who only logged in to the web app lists no app and says You have not given access to any applications",
+            "tests/api/identity.api.spec.ts:382 Identity grants over HTTP › Identity - GET /grants after a sign-in to the mobile app lists eShop MAUI OpenId Client with its identity and API grants",
             "tests/ui/grants.ui.spec.ts:11 Identity's grants page when not signed in › Grants - Grants page with no sign-in shows the login form, and logging in there lands on the grants page",
             "tests/ui/grants.ui.spec.ts:28 Identity's grants page › Grants - A user who only logged in to the web app sees You have not given access to any applications on Identity's grants page",
             "tests/ui/grants.ui.spec.ts:35 Identity's grants page › Grants - After a sign-in to the mobile app, Identity's grants page lists eShop MAUI OpenId Client with its identity and API grants"
@@ -1076,8 +1076,8 @@
             "IDN-UI-ERROR-PAGE-NO-ERROR"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:246 Identity error page over HTTP › Identity - GET /home/error with no error id shows only Error and Sorry, there was an error",
-            "tests/api/identity.api.spec.ts:252 Identity error page over HTTP › Identity - GET /home/error with an error id Identity never issued shows only Error and Sorry, there was an error",
+            "tests/api/identity.api.spec.ts:251 Identity error page over HTTP › Identity - GET /home/error with no error id shows only Error and Sorry, there was an error",
+            "tests/api/identity.api.spec.ts:257 Identity error page over HTTP › Identity - GET /home/error with an error id Identity never issued shows only Error and Sorry, there was an error",
             "tests/ui/identity-error.ui.spec.ts:5 Identity's error page › Identity error page - Opened by its address with no error behind it shows only Error and Sorry, there was an error"
           ]
         },
@@ -1092,11 +1092,11 @@
             "IDN-VAL-AUTHORIZE-MOBILE-NEEDS-PKCE"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:197 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the Ordering API's Swagger UI, for its return address and the orders scope, shows the login form",
-            "tests/api/identity.api.spec.ts:205 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from an app Identity doesn't know shows the error page with unauthorized_client",
-            "tests/api/identity.api.spec.ts:215 Identity sign-in requests over HTTP › Identity - GET /connect/authorize for the web app to an unregistered return address shows Invalid redirect_uri and never redirects there",
-            "tests/api/identity.api.spec.ts:225 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
-            "tests/api/identity.api.spec.ts:233 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the mobile app without a PKCE code challenge shows the error page with code challenge required",
+            "tests/api/identity.api.spec.ts:202 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the Ordering API's Swagger UI, for its return address and the orders scope, shows the login form",
+            "tests/api/identity.api.spec.ts:210 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from an app Identity doesn't know shows the error page with unauthorized_client",
+            "tests/api/identity.api.spec.ts:220 Identity sign-in requests over HTTP › Identity - GET /connect/authorize for the web app to an unregistered return address shows Invalid redirect_uri and never redirects there",
+            "tests/api/identity.api.spec.ts:230 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
+            "tests/api/identity.api.spec.ts:238 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the mobile app without a PKCE code challenge shows the error page with code challenge required",
             "tests/ui/sign-in-request.ui.spec.ts:13 Refused sign-in requests › Sign-in request - From an app Identity doesn't know shows the error page with unauthorized_client",
             "tests/ui/sign-in-request.ui.spec.ts:21 Refused sign-in requests › Sign-in request - Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
             "tests/ui/sign-in-request.ui.spec.ts:29 Refused sign-in requests › Sign-in request - From the mobile app without a PKCE code challenge shows the error page with code challenge required",
@@ -1139,19 +1139,19 @@
             "IDN-AUTH-REMEMBER-ME-LIFETIME"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:34 Identity login › Identity - Login rejects an unknown user at the credentials step",
-            "tests/api/identity.api.spec.ts:44 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
-            "tests/api/identity.api.spec.ts:51 Identity login › Identity - Login with the right password signs the user in to the web app as them",
-            "tests/api/identity.api.spec.ts:60 Identity login › Identity - Login with the username in capitals signs in to the same account",
-            "tests/api/identity.api.spec.ts:84 Identity login form over HTTP › Identity - Login with an empty username is refused with The Username field is required. and signs no one in",
-            "tests/api/identity.api.spec.ts:94 Identity login form over HTTP › Identity - Login with an empty password is refused with The Password field is required. and signs no one in",
-            "tests/api/identity.api.spec.ts:104 Identity login form over HTTP › Identity - Login posted without the login form's token is refused with 400 and signs no one in",
-            "tests/api/identity.api.spec.ts:118 Identity login form over HTTP › Identity - Login carrying a return address on another site is refused and does not redirect there",
-            "tests/api/identity.api.spec.ts:135 Identity Remember me over HTTP › Identity - Login with Remember me ticked keeps the user signed in to Identity for 14 days",
-            "tests/api/identity.api.spec.ts:290 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
-            "tests/api/identity.api.spec.ts:299 Identity lockout › Identity - Right password still logs in after 4 wrong passwords in a row",
-            "tests/api/identity.api.spec.ts:308 Identity lockout › Identity - Successful login clears earlier wrong passwords, so 4 before and 4 after it do not lock the account",
-            "tests/api/identity.api.spec.ts:319 Identity lockout › Identity - Locked account logs in again with the right password once the 5-minute lockout has passed",
+            "tests/api/identity.api.spec.ts:39 Identity login › Identity - Login rejects an unknown user at the credentials step",
+            "tests/api/identity.api.spec.ts:49 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
+            "tests/api/identity.api.spec.ts:56 Identity login › Identity - Login with the right password signs the user in to the web app as them",
+            "tests/api/identity.api.spec.ts:65 Identity login › Identity - Login with the username in capitals signs in to the same account",
+            "tests/api/identity.api.spec.ts:89 Identity login form over HTTP › Identity - Login with an empty username is refused with The Username field is required. and signs no one in",
+            "tests/api/identity.api.spec.ts:99 Identity login form over HTTP › Identity - Login with an empty password is refused with The Password field is required. and signs no one in",
+            "tests/api/identity.api.spec.ts:109 Identity login form over HTTP › Identity - Login posted without the login form's token is refused with 400 and signs no one in",
+            "tests/api/identity.api.spec.ts:123 Identity login form over HTTP › Identity - Login carrying a return address on another site is refused and does not redirect there",
+            "tests/api/identity.api.spec.ts:140 Identity Remember me over HTTP › Identity - Login with Remember me ticked keeps the user signed in to Identity for 14 days",
+            "tests/api/identity.api.spec.ts:295 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
+            "tests/api/identity.api.spec.ts:304 Identity lockout › Identity - Right password still logs in after 4 wrong passwords in a row",
+            "tests/api/identity.api.spec.ts:313 Identity lockout › Identity - Successful login clears earlier wrong passwords, so 4 before and 4 after it do not lock the account",
+            "tests/api/identity.api.spec.ts:324 Identity lockout › Identity - Locked account logs in again with the right password once the 5-minute lockout has passed",
             "tests/ui/login.ui.spec.ts:104 Identity login form › Login - Empty username is refused as a required field and signs no one in",
             "tests/ui/login.ui.spec.ts:116 Identity login form › Login - Empty password is refused as a required field and signs no one in",
             "tests/ui/login.ui.spec.ts:127 Identity login form › Login - Unknown username is refused with Invalid username or password",
@@ -1169,8 +1169,8 @@
             "IDN-AUTHZ-LOGOUT-NEEDS-FORM-TOKEN"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:174 Identity logout over HTTP › Identity - POST /Account/Logout with the form token signs the user out and answers You are now logged out",
-            "tests/api/identity.api.spec.ts:185 Identity logout over HTTP › Identity - POST /Account/Logout without the form token is refused with 400 and the user stays signed in"
+            "tests/api/identity.api.spec.ts:179 Identity logout over HTTP › Identity - POST /Account/Logout with the form token signs the user out and answers You are now logged out",
+            "tests/api/identity.api.spec.ts:190 Identity logout over HTTP › Identity - POST /Account/Logout without the form token is refused with 400 and the user stays signed in"
           ]
         },
         {
@@ -1184,11 +1184,11 @@
             "IDN-AUTHZ-GRANTS-REVOKE-NEEDS-FORM-TOKEN"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:387 Identity grants over HTTP › Identity - POST /Grants/Revoke for the mobile app returns to the grants page, which no longer lists it",
-            "tests/api/identity.api.spec.ts:399 Identity grants over HTTP › Identity - POST /Grants/Revoke for the mobile app removes only the signed-in user's grant, not another user's",
-            "tests/api/identity.api.spec.ts:414 Identity grants over HTTP › Identity - POST /Grants/Revoke for an app already revoked returns to the grants page without an error",
-            "tests/api/identity.api.spec.ts:429 Identity grants over HTTP › Identity - POST /Grants/Revoke without the grants page's form token is refused with 400 and the mobile app stays listed",
-            "tests/api/identity.api.spec.ts:441 Identity grants over HTTP › Identity - POST /Grants/Revoke from someone not signed in to Identity is sent to the login form and revokes nothing",
+            "tests/api/identity.api.spec.ts:392 Identity grants over HTTP › Identity - POST /Grants/Revoke for the mobile app returns to the grants page, which no longer lists it",
+            "tests/api/identity.api.spec.ts:404 Identity grants over HTTP › Identity - POST /Grants/Revoke for the mobile app removes only the signed-in user's grant, not another user's",
+            "tests/api/identity.api.spec.ts:419 Identity grants over HTTP › Identity - POST /Grants/Revoke for an app already revoked returns to the grants page without an error",
+            "tests/api/identity.api.spec.ts:434 Identity grants over HTTP › Identity - POST /Grants/Revoke without the grants page's form token is refused with 400 and the mobile app stays listed",
+            "tests/api/identity.api.spec.ts:446 Identity grants over HTTP › Identity - POST /Grants/Revoke from someone not signed in to Identity is sent to the login form and revokes nothing",
             "tests/ui/grants.ui.spec.ts:44 Identity's grants page › Grants - Revoke Access on the mobile app removes it from Identity's grants page"
           ]
         },
@@ -1200,9 +1200,9 @@
             "IDN-VAL-TOKEN-BROWSER-ONLY-APP"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:261 Identity token requests over HTTP › Identity - POST /connect/token from an app Identity doesn't know is refused with invalid_client and issues no token",
-            "tests/api/identity.api.spec.ts:268 Identity token requests over HTTP › Identity - POST /connect/token from the web app with a wrong secret is refused with invalid_client and issues no token",
-            "tests/api/identity.api.spec.ts:279 Identity token requests over HTTP › Identity - POST /connect/token from the Ordering API's Swagger UI is refused with unauthorized_client and issues no token"
+            "tests/api/identity.api.spec.ts:266 Identity token requests over HTTP › Identity - POST /connect/token from an app Identity doesn't know is refused with invalid_client and issues no token",
+            "tests/api/identity.api.spec.ts:273 Identity token requests over HTTP › Identity - POST /connect/token from the web app with a wrong secret is refused with invalid_client and issues no token",
+            "tests/api/identity.api.spec.ts:284 Identity token requests over HTTP › Identity - POST /connect/token from the Ordering API's Swagger UI is refused with unauthorized_client and issues no token"
           ]
         },
         {
@@ -1221,11 +1221,11 @@
         "total": 0
       },
       "endpoints": {
-        "covered": 0,
+        "covered": 4,
         "total": 4
       },
       "scenarios": {
-        "covered": 0,
+        "covered": 29,
         "total": 31
       },
       "ui": {
@@ -1233,39 +1233,126 @@
         "total": 0
       },
       "api": {
-        "covered": 0,
+        "covered": 29,
         "total": 31
       },
       "rows": {
-        "covered": 0,
+        "covered": 29,
         "total": 31
       },
-      "status": "low",
+      "status": "high",
       "screenItems": [],
       "endpointItems": [
         {
           "id": "DELETE /api/webhooks/{id}",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "WHK-AUTH-ANONYMOUS",
+            "WHK-WRITE-DELETE",
+            "WHK-VAL-DELETE-NOT-FOUND",
+            "WHK-AUTHZ-DELETE-OTHER",
+            "WHK-FX-DELETED-STOPS"
+          ],
+          "tests": [
+            "tests/api/webhooks.api.spec.ts:46 Webhooks API, no token › Webhooks - GET /api/webhooks returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:50 Webhooks API, no token › Webhooks - GET /api/webhooks/{id} returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:54 Webhooks API, no token › Webhooks - POST /api/webhooks returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:58 Webhooks API, no token › Webhooks - DELETE /api/webhooks/{id} returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:78 Webhooks API, a subscription that does not exist › Webhooks - DELETE /api/webhooks/{id} returns 404 for a subscription that does not exist",
+            "tests/api/webhooks.api.spec.ts:159 Webhooks API, another user's subscription › Webhooks - DELETE /api/webhooks/{id} returns 404 for another user's subscription and keeps it",
+            "tests/api/webhooks.api.spec.ts:370 Webhooks, order-paid notifications › Webhooks - A deleted subscription receives no more notifications",
+            "tests/api/webhooks.api.spec.ts:434 Webhooks API, deleting › Webhooks - DELETE /api/webhooks/{id} returns 202 and the subscription reads as not found",
+            "tests/api/webhooks.api.spec.ts:443 Webhooks API, deleting › Webhooks - DELETE /api/webhooks/{id} returns 404 for a subscription already deleted"
+          ]
         },
         {
           "id": "GET /api/webhooks",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "WHK-AUTH-ANONYMOUS",
+            "WHK-READ-LIST-EMPTY",
+            "WHK-READ-LIST-OWN"
+          ],
+          "tests": [
+            "tests/api/webhooks.api.spec.ts:46 Webhooks API, no token › Webhooks - GET /api/webhooks returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:50 Webhooks API, no token › Webhooks - GET /api/webhooks/{id} returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:54 Webhooks API, no token › Webhooks - POST /api/webhooks returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:58 Webhooks API, no token › Webhooks - DELETE /api/webhooks/{id} returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:66 Webhooks API, user with no subscriptions › Webhooks - GET /api/webhooks returns an empty list for a user with no subscriptions",
+            "tests/api/webhooks.api.spec.ts:136 Webhooks API, two users subscribed › Webhooks - GET /api/webhooks lists only the caller's subscriptions, not another user's"
+          ]
         },
         {
           "id": "GET /api/webhooks/{id}",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "WHK-AUTH-ANONYMOUS",
+            "WHK-READ-SUBSCRIPTION",
+            "WHK-VAL-READ-NOT-FOUND",
+            "WHK-AUTHZ-READ-OTHER",
+            "WHK-WRITE-SUBSCRIBE"
+          ],
+          "tests": [
+            "tests/api/webhooks.api.spec.ts:46 Webhooks API, no token › Webhooks - GET /api/webhooks returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:50 Webhooks API, no token › Webhooks - GET /api/webhooks/{id} returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:54 Webhooks API, no token › Webhooks - POST /api/webhooks returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:58 Webhooks API, no token › Webhooks - DELETE /api/webhooks/{id} returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:74 Webhooks API, a subscription that does not exist › Webhooks - GET /api/webhooks/{id} returns 404 for a subscription that does not exist",
+            "tests/api/webhooks.api.spec.ts:86 Webhooks API, subscribing › Webhooks - POST /api/webhooks creates a subscription the returned address reads back",
+            "tests/api/webhooks.api.spec.ts:119 Webhooks API, subscribing › Webhooks - GET /api/webhooks/{id} returns the partner address, event type, token and date",
+            "tests/api/webhooks.api.spec.ts:150 Webhooks API, another user's subscription › Webhooks - GET /api/webhooks/{id} returns 404 for another user's subscription"
+          ]
         },
         {
           "id": "POST /api/webhooks",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "WHK-AUTH-ANONYMOUS",
+            "WHK-WRITE-SUBSCRIBE",
+            "WHK-WRITE-GRANT-TOKEN-SENT",
+            "WHK-WRITE-SUBSCRIBE-NO-TOKEN",
+            "WHK-VAL-EVENT-CASE",
+            "WHK-VAL-URL",
+            "WHK-VAL-GRANT-URL",
+            "WHK-VAL-EVENT-UNKNOWN",
+            "WHK-VAL-EMPTY-REQUEST",
+            "WHK-VAL-GRANT-ORIGIN",
+            "WHK-VAL-GRANT-FAILS",
+            "WHK-VAL-GRANT-NO-ECHO",
+            "WHK-VAL-GRANT-WRONG-TOKEN",
+            "WHK-VAL-GRANT-UNREACHABLE",
+            "WHK-FX-ORDER-PAID",
+            "WHK-FX-ORDER-SHIPPED",
+            "WHK-FX-TOKEN",
+            "WHK-FX-NO-TOKEN",
+            "WHK-FX-ONLY-ITS-EVENT",
+            "WHK-FX-ANY-BUYER"
+          ],
+          "tests": [
+            "tests/api/webhooks.api.spec.ts:46 Webhooks API, no token › Webhooks - GET /api/webhooks returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:50 Webhooks API, no token › Webhooks - GET /api/webhooks/{id} returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:54 Webhooks API, no token › Webhooks - POST /api/webhooks returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:58 Webhooks API, no token › Webhooks - DELETE /api/webhooks/{id} returns 401 without a token",
+            "tests/api/webhooks.api.spec.ts:86 Webhooks API, subscribing › Webhooks - POST /api/webhooks creates a subscription the returned address reads back",
+            "tests/api/webhooks.api.spec.ts:94 Webhooks API, subscribing › Webhooks - POST /api/webhooks checks the grant address with the subscription token",
+            "tests/api/webhooks.api.spec.ts:102 Webhooks API, subscribing › Webhooks - POST /api/webhooks without a token subscribes when the grant check echoes no token",
+            "tests/api/webhooks.api.spec.ts:111 Webhooks API, subscribing › Webhooks - POST /api/webhooks accepts the event name in lower case",
+            "tests/api/webhooks.api.spec.ts:174 Webhooks API, partner address check › Webhooks - POST /api/webhooks returns 400 when the grant address is on another ${part} than the hook",
+            "tests/api/webhooks.api.spec.ts:185 Webhooks API, partner address check › Webhooks - POST /api/webhooks returns 400 when the grant check answers 404 echoing the token",
+            "tests/api/webhooks.api.spec.ts:195 Webhooks API, partner address check › Webhooks - POST /api/webhooks with a token returns 400 when the grant check echoes no token",
+            "tests/api/webhooks.api.spec.ts:205 Webhooks API, partner address check › Webhooks - POST /api/webhooks returns 400 when the grant check echoes another token",
+            "tests/api/webhooks.api.spec.ts:215 Webhooks API, partner address check › Webhooks - POST /api/webhooks returns 400 when the grant address can not be reached",
+            "tests/api/webhooks.api.spec.ts:231 Webhooks API, address validation › Webhooks - POST /api/webhooks returns 400 naming the partner address when it is not absolute",
+            "tests/api/webhooks.api.spec.ts:240 Webhooks API, address validation › Webhooks - POST /api/webhooks returns 400 naming the grant address when it is not absolute",
+            "tests/api/webhooks.api.spec.ts:249 Webhooks API, address validation › Webhooks - POST /api/webhooks with an empty request returns 400 naming the partner address, grant address and event",
+            "tests/api/webhooks.api.spec.ts:260 Webhooks API, event validation › Webhooks - POST /api/webhooks returns 400 naming the event for an event name eShop does not have",
+            "tests/api/webhooks.api.spec.ts:300 Webhooks, order-paid notifications, critical › Webhooks - An order-paid subscriber receives OrderPaid with its token, the order number, products and units",
+            "tests/api/webhooks.api.spec.ts:326 Webhooks, order-paid notifications › Webhooks - Each notification carries its own subscription's token",
+            "tests/api/webhooks.api.spec.ts:337 Webhooks, order-paid notifications › Webhooks - A notification for a subscription made without a token carries no token",
+            "tests/api/webhooks.api.spec.ts:346 Webhooks, order-paid notifications › Webhooks - A subscriber is notified of another buyer's paid order",
+            "tests/api/webhooks.api.spec.ts:356 Webhooks, order-paid notifications › Webhooks - An order-shipped subscription receives nothing when an order is paid",
+            "tests/api/webhooks.api.spec.ts:395 Webhooks, order-shipped notifications › Webhooks - An order-shipped subscriber receives OrderShipped with the order number, status Shipped and buyer name"
+          ]
         }
       ]
     },
