@@ -31,6 +31,20 @@ const PASSING_GRANT_ANSWER: GrantAnswer = { status: 200, echo: 'sent' };
  */
 const OTHER_HOST = '127.0.0.1';
 
+/** The parts of an address eShop compares when it checks the hook and grant share an origin. */
+export type OriginPart = 'scheme' | 'host' | 'port';
+
+/**
+ * A host no one can reach: `.invalid` is reserved never to resolve (RFC 6761), so the address
+ * fails at once at name lookup, and no other test's listener can answer it.
+ */
+const UNREACHABLE_ORIGIN = 'http://webhook-partner.invalid';
+
+/** A request subscribing an address no one can reach, with hook and grant on the same origin. */
+export function unreachableSubscriptionRequest(event: string, token?: string): WebhookSubscriptionRequest {
+  return { url: `${UNREACHABLE_ORIGIN}${HOOK_PATH}`, grantUrl: `${UNREACHABLE_ORIGIN}${GRANT_PATH}`, event, ...(token === undefined ? {} : { token }) };
+}
+
 /** A request the partner received from eShop. */
 export interface ReceivedRequest {
   method: string;
@@ -86,12 +100,16 @@ export class WebhookPartner {
   }
 
   /**
-   * Like `subscriptionRequest`, but the hook address names this machine by another host than the
-   * grant address. Both reach this partner, whose grant address would pass the check, so only the
-   * origins differ.
+   * Like `subscriptionRequest`, but the hook address differs from the grant address in one part of
+   * its origin: `https` instead of `http`, the host `127.0.0.1` instead of `localhost`, or the next
+   * port. The grant address is still this partner's and would pass the check, so only the origins
+   * differ. eShop never calls the hook while subscribing, so it needn't be reachable.
    */
-  subscriptionRequestWithHookOnAnotherHost(event: string, token?: string): WebhookSubscriptionRequest {
-    return { ...this.subscriptionRequest(event, token), url: `http://${OTHER_HOST}:${this.port}${HOOK_PATH}` };
+  subscriptionRequestWithHookOnOtherOrigin(part: OriginPart, event: string, token?: string): WebhookSubscriptionRequest {
+    const scheme = part === 'scheme' ? 'https' : 'http';
+    const host = part === 'host' ? OTHER_HOST : 'localhost';
+    const port = part === 'port' ? (this.port === 65_535 ? this.port - 1 : this.port + 1) : this.port;
+    return { ...this.subscriptionRequest(event, token), url: `${scheme}://${host}:${port}${HOOK_PATH}` };
   }
 
   /** From now on, the grant address answers eShop's checks this way instead of passing them. */

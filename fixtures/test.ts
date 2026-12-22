@@ -87,7 +87,8 @@ type ApiFixtures = {
   identityApi: IdentityApiService & { newSession(session?: SessionState): Promise<IdentityApiService> };
   /**
    * A partner of eShop's webhooks, listening on a free port for this test and closed after it: it
-   * passes eShop's check of its grant address and records what eShop sends it.
+   * passes eShop's check of its grant address, unless `webhookPartner.answerGrantChecks()` makes
+   * it answer otherwise, and records what eShop sends it.
    * `webhookPartner.subscriptionRequest('OrderPaid', token)` is the request subscribing it.
    */
   webhookPartner: WebhookPartner;

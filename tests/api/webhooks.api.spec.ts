@@ -1,5 +1,6 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { uniqueName } from '../../helpers/setup/unique';
+import { unreachableSubscriptionRequest } from '../../helpers/setup/webhook-partner';
 
 /** A subscription id no subscription has: eShop's ids are ints counting up from 1. */
 const NO_SUCH_SUBSCRIPTION = 2_147_483_647;
@@ -108,14 +109,17 @@ test.describe('Webhooks API, subscribing', { tag: '@webhooks' }, () => {
 test.describe('Webhooks API, partner address check', { tag: '@webhooks' }, () => {
   test.use({ user: 'new' });
 
-  test('Webhooks - POST /api/webhooks returns 400 when the grant address is on another host than the hook', claims('WHK-VAL-GRANT-ORIGIN', 'api'), async ({ webhooksApi, webhookPartner }) => {
-    const request = webhookPartner.subscriptionRequestWithHookOnAnotherHost('OrderPaid', uniqueName('webhook-token'));
+  for (const part of ['scheme', 'host', 'port'] as const) {
+    test(`Webhooks - POST /api/webhooks returns 400 when the grant address is on another ${part} than the hook`, claims('WHK-VAL-GRANT-ORIGIN', 'api'), async ({ webhooksApi, webhookPartner }) => {
+      const request = webhookPartner.subscriptionRequestWithHookOnOtherOrigin(part, 'OrderPaid', uniqueName('webhook-token'));
 
-    const status = await webhooksApi.createSubscriptionStatus(request);
+      const status = await webhooksApi.createSubscriptionStatus(request);
 
-    expect(status).toBe(400);
-    expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
-  });
+      expect(status).toBe(400);
+      expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
+      expect(webhookPartner.grantChecks(), 'refused before the partner was checked').toEqual([]);
+    });
+  }
 
   test('Webhooks - POST /api/webhooks returns 400 when the grant check answers 404 echoing the token', claims('WHK-VAL-GRANT-FAILS', 'api'), async ({ webhooksApi, webhookPartner }) => {
     webhookPartner.answerGrantChecks({ status: 404, echo: 'sent' });
@@ -124,6 +128,7 @@ test.describe('Webhooks API, partner address check', { tag: '@webhooks' }, () =>
 
     expect(status).toBe(400);
     expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
+    expect(webhookPartner.grantChecks(), 'eShop checked the partner').toEqual([expect.objectContaining({ method: 'OPTIONS' })]);
   });
 
   test('Webhooks - POST /api/webhooks with a token returns 400 when the grant check echoes no token', claims('WHK-VAL-GRANT-NO-ECHO', 'api'), async ({ webhooksApi, webhookPartner }) => {
@@ -133,6 +138,7 @@ test.describe('Webhooks API, partner address check', { tag: '@webhooks' }, () =>
 
     expect(status).toBe(400);
     expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
+    expect(webhookPartner.grantChecks(), 'eShop checked the partner').toEqual([expect.objectContaining({ method: 'OPTIONS' })]);
   });
 
   test('Webhooks - POST /api/webhooks returns 400 when the grant check echoes another token', claims('WHK-VAL-GRANT-WRONG-TOKEN', 'api'), async ({ webhooksApi, webhookPartner }) => {
@@ -142,18 +148,24 @@ test.describe('Webhooks API, partner address check', { tag: '@webhooks' }, () =>
 
     expect(status).toBe(400);
     expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
+    expect(webhookPartner.grantChecks(), 'eShop checked the partner').toEqual([expect.objectContaining({ method: 'OPTIONS' })]);
   });
 
-  test('Webhooks - POST /api/webhooks returns 400 when the grant address can not be reached', claims('WHK-VAL-GRANT-UNREACHABLE', 'api'), async ({ webhooksApi, webhookPartner }) => {
-    const request = webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token'));
-    // Nothing listens on the partner's port once it is closed.
-    await webhookPartner.close();
+  test('Webhooks - POST /api/webhooks returns 400 when the grant address can not be reached', claims('WHK-VAL-GRANT-UNREACHABLE', 'api'), async ({ webhooksApi }) => {
+    // eShop waits for the name lookup of the unreachable host to fail; on Windows that took up to
+    // 11s on top of the new user's setup, so the test gets three times the default timeout.
+    test.slow();
+    const request = unreachableSubscriptionRequest('OrderPaid', uniqueName('webhook-token'));
 
     const status = await webhooksApi.createSubscriptionStatus(request);
 
     expect(status).toBe(400);
     expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
   });
+});
+
+test.describe('Webhooks API, event validation', { tag: '@webhooks' }, () => {
+  test.use({ user: 'new' });
 
   test('Webhooks - POST /api/webhooks returns 400 for an event number eShop does not have', claims('WHK-VAL-EVENT-NUMBER', 'api'), async ({ webhooksApi, webhookPartner }) => {
     const request = webhookPartner.subscriptionRequest(String(NO_SUCH_EVENT_NUMBER), uniqueName('webhook-token'));
