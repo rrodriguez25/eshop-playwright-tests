@@ -1,6 +1,7 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { uniqueName } from '../../helpers/setup/unique';
 import { unreachableSubscriptionRequest } from '../../helpers/api/webhooks';
+import { expectToStay } from '../../helpers/retry-helper';
 
 /** A subscription id no subscription has: eShop's ids are ints counting up from 1. */
 const NO_SUCH_SUBSCRIPTION = 2_147_483_647;
@@ -273,6 +274,95 @@ test.describe('Webhooks API, event validation', { tag: '@webhooks' }, () => {
       expect(result).toEqual({ status: 400, invalidFields: [REQUEST_FIELD.event] });
       expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
     });
+  });
+});
+
+test.describe('Webhooks, order-paid notifications', { tag: ['@webhooks', '@ordering'] }, () => {
+  test.use({ user: 'new' });
+  // An order is paid by eShop on its own: a one-minute grace period checked every 30 s (up to
+  // 90 s), then 10 s per stock and payment step on Ordering's one event queue, shared by every
+  // order in the pipeline. The describes in `tests/api/ordering.api.spec.ts` and
+  // `tests/ui/ordering.ui.spec.ts` that let orders run take 21 steps; these six orders are paid at
+  // 2 steps each, 12 more. A full run starts them all at once: 33 steps, so the last can wait
+  // 90 s + 33 × 10 s = 420 s. eShop posts the notification as soon as Webhooks handles the paid
+  // event, within a second of the status changing.
+  test.describe.configure({ timeout: 540_000 });
+  const NOTIFICATION_TIMEOUT = 450_000;
+  // eShop posts one event's notification to every subscription it selects at once
+  // (`src/Webhooks.API/Services/WebhooksSender.cs:9-10`, Task.WhenAll), so a notification that
+  // shouldn't arrive would come with the one that does. The window covers a local delivery with a
+  // wide margin.
+  const SAME_SEND_WINDOW_MS = 5_000;
+  const poll = { timeout: NOTIFICATION_TIMEOUT, intervals: [1_000] };
+
+  test('Webhooks - An order-paid subscriber receives OrderPaid with the order number, products and units', claims('WHK-FX-ORDER-PAID', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token')));
+
+    const placed = await testData.orders.place();
+
+    const stockItems = placed.lines.map(({ item, quantity }) => ({ ProductId: item.id, Units: quantity }));
+    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber), { ...poll, message: `an OrderPaid notification for order ${placed.orderNumber}` })
+      .toEqual([expect.objectContaining({ type: 'OrderPaid', payload: expect.objectContaining({ OrderId: placed.orderNumber, OrderStockItems: expect.arrayContaining(stockItems) }) })]);
+    const [notification] = webhookPartner.notificationsAboutOrder(placed.orderNumber);
+    expect(notification?.payload['OrderStockItems'], 'only the products the order holds').toHaveLength(stockItems.length);
+  });
+
+  test("Webhooks - A notification carries the subscription's token", claims('WHK-FX-TOKEN', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    const token = uniqueName('webhook-token');
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', token));
+
+    const placed = await testData.orders.place();
+
+    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(notification => notification.token), { ...poll, message: `the token on order ${placed.orderNumber}'s notification` })
+      .toEqual([token]);
+  });
+
+  test('Webhooks - A notification for a subscription made without a token carries no token', claims('WHK-FX-NO-TOKEN', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid'));
+
+    const placed = await testData.orders.place();
+
+    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(notification => ({ type: notification.type, token: notification.token })), { ...poll, message: `order ${placed.orderNumber}'s notification, with no token` })
+      .toEqual([{ type: 'OrderPaid', token: undefined }]);
+  });
+
+  test("Webhooks - A subscriber is notified of another buyer's paid order", claims('WHK-FX-ANY-BUYER', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    const otherBuyer = await testData.users.create();
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token')));
+
+    const placed = await testData.orders.place({ buyer: otherBuyer });
+
+    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(notification => notification.type), { ...poll, message: `the OrderPaid notification for ${otherBuyer.username}'s order ${placed.orderNumber}` })
+      .toEqual(['OrderPaid']);
+  });
+
+  test('Webhooks - An order-shipped subscription receives nothing when an order is paid', claims('WHK-FX-ONLY-ITS-EVENT', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    const shippedToken = uniqueName('webhook-shipped-token');
+    const paidToken = uniqueName('webhook-paid-token');
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderShipped', shippedToken));
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', paidToken));
+
+    const placed = await testData.orders.place();
+
+    const tokensNotified = () => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(notification => notification.token);
+    // Precondition: the order-paid subscription's notification has been sent.
+    await expect.poll(tokensNotified, { ...poll, message: `order ${placed.orderNumber}'s OrderPaid notification` }).toContain(paidToken);
+    await expectToStay(async () => tokensNotified().filter(token => token === shippedToken), [], { forMs: SAME_SEND_WINDOW_MS, message: 'notifications to the order-shipped subscription' });
+  });
+
+  test('Webhooks - A deleted subscription receives no more notifications', claims('WHK-FX-DELETED-STOPS', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    const keptToken = uniqueName('webhook-kept-token');
+    const deletedToken = uniqueName('webhook-deleted-token');
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', keptToken));
+    const deletedId = await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', deletedToken));
+    await webhooksApi.deleteSubscription(deletedId);
+
+    const placed = await testData.orders.place();
+
+    const tokensNotified = () => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(notification => notification.token);
+    // Precondition: the subscription that stayed has been sent the notification.
+    await expect.poll(tokensNotified, { ...poll, message: `order ${placed.orderNumber}'s notification to the subscription that stayed` }).toContain(keptToken);
+    await expectToStay(async () => tokensNotified().filter(token => token === deletedToken), [], { forMs: SAME_SEND_WINDOW_MS, message: 'notifications to the deleted subscription' });
   });
 });
 

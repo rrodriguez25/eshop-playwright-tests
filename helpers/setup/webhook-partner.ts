@@ -44,6 +44,21 @@ export interface ReceivedRequest {
 }
 
 /**
+ * A notification eShop posted to the partner's hook address, read from its body
+ * `{ When, Type, Payload }` (`src/Webhooks.API/Model/WebhookData.cs:5-16`, serialized by
+ * `src/Webhooks.API/Services/WebhooksSender.cs:8`). `Payload` is the integration event, itself
+ * serialized to a JSON string, so it is parsed too.
+ */
+export interface WebhookNotification {
+  /** The event, as `WebhookType` names it: `OrderPaid`, `OrderShipped`, `CatalogItemPriceChange`. */
+  type: string;
+  /** The `X-eshop-whtoken` header: the subscription's token, or `undefined` when it had none. */
+  token: string | undefined;
+  /** The event's own fields, as eShop names them (`OrderId`, `OrderStockItems`, …). */
+  payload: Record<string, unknown>;
+}
+
+/**
  * Stands in for a partner of eShop's webhooks: an HTTP listener on a free port of this machine,
  * which records every request it receives. Its grant address answers eShop's check with 200 and
  * echoes the token it was sent, so eShop accepts a subscription to its hook address
@@ -81,6 +96,18 @@ export class WebhookPartner {
   /** The checks eShop made of the grant address so far, oldest first. */
   grantChecks(): ReceivedRequest[] {
     return this.requests.filter(request => request.path === GRANT_PATH);
+  }
+
+  /**
+   * The notifications eShop posted to the hook address about the order `orderNumber`, oldest first.
+   * Every partner subscribed to an event gets every notification of it, whoever's order it is, so a
+   * test reads only those about its own order.
+   */
+  notificationsAboutOrder(orderNumber: number): WebhookNotification[] {
+    return this.requests
+      .filter(request => request.method === 'POST' && request.path === HOOK_PATH)
+      .map(parseNotification)
+      .filter(notification => notification.payload['OrderId'] === orderNumber);
   }
 
   /** A request subscribing this partner to `event`, with `token` when given. */
@@ -147,4 +174,21 @@ export class WebhookPartner {
     if (echoed !== undefined) response.setHeader(TOKEN_HEADER, echoed);
     response.writeHead(status).end();
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Reads a notification's body; throws naming what is missing when it isn't eShop's shape. */
+function parseNotification(request: ReceivedRequest): WebhookNotification {
+  const body: unknown = JSON.parse(request.body);
+  if (!isRecord(body) || typeof body['Type'] !== 'string' || typeof body['Payload'] !== 'string') {
+    throw new Error(`WebhookPartner: a notification without a string Type and Payload: ${request.body}`);
+  }
+  const payload: unknown = JSON.parse(body['Payload']);
+  if (!isRecord(payload)) {
+    throw new Error(`WebhookPartner: a notification whose Payload is not an object: ${request.body}`);
+  }
+  return { type: body['Type'], token: request.token, payload };
 }
