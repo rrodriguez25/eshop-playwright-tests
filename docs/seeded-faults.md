@@ -26,7 +26,7 @@ The key is for scoring Loop B's triage of a seeded run. Loop B must not read it 
 
 ## Running one
 
-Actions → Regression → Run workflow, on a branch, with **Seed faults** ticked. It:
+Actions → Regression → Run workflow, on `main` or any branch, with **Seed faults** ticked. It:
 
 - checks out `ESHOP_SEEDED_REF` (the head of the fork's `seeded-faults` branch) instead of
   `ESHOP_REF`, both in `.github/workflows/setup-eshop-tests.yml`;
@@ -37,11 +37,13 @@ Actions → Regression → Run workflow, on a branch, with **Seed faults** ticke
 - reads no Allure history, so nothing is marked Flaky and every seeded failure shows as Not yet
   triaged. The summary is titled `Regression with seeded faults on <branch>` and says history is
   off;
-- publishes as a branch run, labelled `regression-seeded-<branch>`, and changes nothing shared:
-  no history, latest, badge or coverage (`docs/reporting.md`, History).
-
-It is refused on `main`: the run fails before any shard starts. A seeded run fails on purpose and
-must never reach main's trend, badge or coverage.
+- publishes only its own run folder, labelled `regression-seeded` on `main` and
+  `regression-seeded-<branch>` elsewhere, and changes nothing shared: no history, latest, badge or
+  coverage, even on `main` (`docs/reporting.md`, History). A seeded run fails on purpose, so it
+  must never reach main's trend, badge or coverage; the report code (`publishPlan`) makes sure it
+  doesn't, whatever branch it ran on;
+- queues apart from other Regression runs on its branch, so on `main` it never cancels the daily
+  scheduled run, nor the other way round.
 
 With no retries an ordinary flaky test can fail too. Compare the failures with the key and name any
 other failure, don't hide it.

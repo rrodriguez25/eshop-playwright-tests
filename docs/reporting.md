@@ -110,13 +110,14 @@ shard reported at all, nothing is published.
 | Scheduled, on `main` | Yes, unless INCOMPLETE | Yes, even when INCOMPLETE | Yes, unless INCOMPLETE |
 | By hand, on `main` | Yes, unless INCOMPLETE | Only with "measure coverage" ticked, even when INCOMPLETE | Yes, unless INCOMPLETE |
 | By hand, on another branch | No | No, even with the box ticked | No: it reads a copy of main's |
-| Seeded faults, by hand on a branch (refused on `main`) | No | No | No: it reads none |
+| Seeded faults, by hand on `main` or a branch | No, even on `main` | No, even on `main` | No: it reads none |
 
 - A branch run is labelled `regression-<branch>` and its summary says "main's trend; this run is not
   in it".
 - A seeded-faults run ([`seeded-faults.md`](seeded-faults.md)) tests an eShop with faults planted
-  on purpose. It is labelled `regression-seeded-<branch>`, titled `Regression with seeded faults on
-  <branch>`, runs without retries, and its summary says "Seeded faults run: no history, so nothing
+  on purpose, on `main` or any branch. It is labelled `regression-seeded` on `main` and
+  `regression-seeded-<branch>` elsewhere, titled `Regression with seeded faults on <branch>`, queues
+  apart so it never cancels main's daily run, runs without retries, and its summary says "Seeded faults run: no history, so nothing
   is marked flaky". Why no history: main's would file some seeded failures as Flaky, and every one
   of them is there to be triaged.
 - Why only main: the trend answers "is main getting better?"; a branch that never merges must not
