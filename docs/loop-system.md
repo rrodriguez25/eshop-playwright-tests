@@ -57,7 +57,10 @@ How an agent is put together, checked with headless calls on Claude Code 2.1.336
   (`Edit(tests/**)` covers Write too), and the deny list. In `dontAsk` mode, anything not allowed
   is refused. Read-only commands (`git log`, `git diff`, `git status`) need no rule, but a
   redirect to a file (`> /tmp/run.txt`) counts as a write and is refused outside the agent's
-  folders; the agent files say so.
+  folders; the agent files say so. The same file sets `attribution` to empty strings, so the
+  agent's commits carry no `Co-Authored-By` trailer: calls read only project settings
+  (`--setting-sources project`), never the person's own, so an attribution setting there doesn't
+  reach them.
 - The seeder and the mapper aren't separate agents. A test's data or page-object needs show up
   while the test is being written, so the writer handles them in the same session.
 - Every agent is denied `git push`, `gh` and anything that changes a remote, by its permissions
