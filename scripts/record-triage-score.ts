@@ -22,6 +22,9 @@ if (!siteDir) throw new Error('usage: record-triage-score.ts <site-dir>');
 const runId = process.env.RUN_ID ?? '';
 if (!/^\d+$/.test(runId)) throw new Error(`record-triage-score: RUN_ID must be a run id, not '${runId}'`);
 
+const prValue = process.env.PR ?? '';
+if (prValue && !prValue.startsWith('https://')) throw new Error(`record-triage-score: PR must start with https://, not '${prValue}'`);
+
 const entry: TriageScoreEntry = {
   date: new Date().toISOString(),
   triagedRun: runId,

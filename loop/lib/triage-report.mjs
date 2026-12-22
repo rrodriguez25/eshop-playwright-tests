@@ -114,14 +114,17 @@ function body(dir) {
 
   const failures = (readJson(join(dir, 'evidence', 'run-results.json'))?.tests ?? [])
     .filter((t) => t.outcome === 'unexpected').map((t) => t.title);
-  const named = new Set(findings.flatMap((f) => f.tests));
+  // A finding may name a test by its short title (after the last " › "), as score.mjs accepts.
+  const short = (title) => String(title).split(' › ').pop().trim();
+  const named = new Set(findings.flatMap((f) => f.tests).map(short));
+  const failedShort = new Set(failures.map(short));
   const attention = [
     ...findings.filter((f) => f.kind === 'environment').map((f) => `Environment: ${f.cause}`),
     ...findings.filter((f) => f.kind !== 'environment' && f.confidence === 'low').map((f) => `Low confidence, check it: ${f.cause}`),
   ];
-  const missing = failures.filter((t) => !named.has(t));
+  const missing = failures.filter((t) => !named.has(short(t)));
   if (missing.length) attention.push(`In no finding, not triaged: ${missing.join('; ')}`);
-  const unknown = [...named].filter((t) => !failures.includes(t));
+  const unknown = findings.flatMap((f) => f.tests).filter((t) => !failedShort.has(short(t)));
   if (unknown.length) attention.push(`Not among the run's failures, though a finding names them: ${unknown.join('; ')}`);
   // Fix rounds resume the writer's session, so its last answer is its current to-do list and
   // checks; earlier answers' would repeat them.
