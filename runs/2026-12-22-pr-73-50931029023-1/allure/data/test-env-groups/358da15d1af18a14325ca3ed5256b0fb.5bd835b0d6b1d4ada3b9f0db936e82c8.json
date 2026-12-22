@@ -1,0 +1,1 @@
+{"id":"358da15d1af18a14325ca3ed5256b0fb.5bd835b0d6b1d4ada3b9f0db936e82c8","fullName":"ui/basket.ui.spec.ts › Shopping bag › Basket - Adding a product already in the bag raises its quantity, not its lines","name":"Basket - Adding a product already in the bag raises its quantity, not its lines","status":"passed","testResultsByEnv":{"default":"4e6741ceeb32f8b33733f36f0ca29f7a"}}
