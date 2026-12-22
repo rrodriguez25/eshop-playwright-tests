@@ -70,6 +70,7 @@ type ApiFixtures = {
   /**
    * The Webhooks API, called as the logged-in user the same way as `orderingApi`:
    * `webhooksApi.as(user)` calls it as another user, `webhooksApi.anonymous()` sends no token.
+   * After the test, every subscription of a non-static user it called the API as is deleted.
    */
   webhooksApi: WebhooksApiService & {
     as(user: Credentials | StaticUserKey): WebhooksApiService;
@@ -268,9 +269,10 @@ export const test = base.extend<
     };
     const as = (who?: Credentials | StaticUserKey) => _webhooksApi.withToken(() => tokenFor(who));
     await use(Object.assign(as(), { as, anonymous: () => _webhooksApi.withToken(undefined) }));
-    // Every subscription of a test-owned user the test called the API as is deleted, so eShop stops
-    // sending their notifications to a partner that is gone. Their token was fetched during the
-    // test, so this works even when the user was deleted first. Static users are never subscribed.
+    // Every subscription of a test-owned user the test called the API as is deleted after the test,
+    // so eShop stops sending notifications to an address that has gone. Their token was fetched
+    // during the test, so this works even when the user was deleted first. Static users are never
+    // subscribed.
     const owned = [...tokens].filter(([username]) => !STATIC_USERNAMES.has(username));
     const results = await Promise.allSettled(owned.map(([username, token]) =>
       deleteAllSubscriptions(_webhooksApi.withToken(() => token), username)));
