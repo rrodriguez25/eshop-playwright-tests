@@ -8,7 +8,7 @@
 // CLAUDE_PROJECT_DIR to the checkout. Exit code 2 refuses the call, with stderr as the reason
 // the agent sees.
 import { readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { posix, win32 } from 'node:path';
 
 const call = JSON.parse(readFileSync(0, 'utf8'));
 const project = normalise(process.env.CLAUDE_PROJECT_DIR ?? '');
@@ -42,8 +42,11 @@ if (process.argv.includes('--blind')) {
   // Paths are resolved first (relative to the session's folder, `..` collapsed, links followed
   // where the path exists), so no path can start in an allowed folder and climb out of it.
   const base = call.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  // Windows paths (C:\x, and /c/x from Git Bash) are resolved as Windows paths on any OS, so the
+  // tests' Windows paths hold on Linux CI too.
+  const windows = /^[a-zA-Z]:[\\/]/.test(String(base));
   const resolved = (p) => {
-    const full = resolve(base, String(p).replace(/^\/([a-zA-Z])\//, '$1:/'));
+    const full = (windows ? win32 : posix).resolve(base, String(p).replace(/^\/([a-zA-Z])\//, '$1:/'));
     try {
       return realpathSync(full);
     } catch {
