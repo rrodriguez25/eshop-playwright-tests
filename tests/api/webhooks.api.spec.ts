@@ -1,6 +1,7 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { uniqueName } from '../../helpers/setup/unique';
 import { unreachableSubscriptionRequest } from '../../helpers/api/webhooks';
+import { ORDER_PIPELINE_TEST_TIMEOUT, ORDER_PIPELINE_TIMEOUT } from '../../helpers/api/ordering';
 import { expectToStay } from '../../helpers/retry-helper';
 
 /** A subscription id no subscription has: eShop's ids are ints counting up from 1. */
@@ -279,15 +280,11 @@ test.describe('Webhooks API, event validation', { tag: '@webhooks' }, () => {
 
 test.describe('Webhooks, order-paid notifications', { tag: ['@webhooks', '@ordering'] }, () => {
   test.use({ user: 'new' });
-  // An order is paid by eShop on its own: a one-minute grace period checked every 30 s (up to
-  // 90 s), then 10 s per stock and payment step on Ordering's one event queue, shared by every
-  // order in the pipeline. The describes in `tests/api/ordering.api.spec.ts` and
-  // `tests/ui/ordering.ui.spec.ts` that let orders run take 21 steps; these six orders are paid at
-  // 2 steps each, 12 more. A full run starts them all at once: 33 steps, so the last can wait
-  // 90 s + 33 × 10 s = 420 s. eShop posts the notification as soon as Webhooks handles the paid
-  // event, within a second of the status changing.
-  test.describe.configure({ timeout: 540_000 });
-  const NOTIFICATION_TIMEOUT = 450_000;
+  // eShop pays each order on its own, on a queue shared with every describe that lets orders run;
+  // the budget and what counts toward it are in `ORDER_PIPELINE_TIMEOUT`. eShop posts the
+  // notification as soon as Webhooks handles the paid event, within a second of the status changing.
+  test.describe.configure({ timeout: ORDER_PIPELINE_TEST_TIMEOUT });
+  const NOTIFICATION_TIMEOUT = ORDER_PIPELINE_TIMEOUT;
   // eShop posts one event's notification to every subscription it selects at once
   // (`src/Webhooks.API/Services/WebhooksSender.cs:9-10`, Task.WhenAll), so a notification that
   // shouldn't arrive would come with the one that does. The window covers a local delivery with a
@@ -307,14 +304,15 @@ test.describe('Webhooks, order-paid notifications', { tag: ['@webhooks', '@order
     expect(notification?.payload['OrderStockItems'], 'only the products the order holds').toHaveLength(stockItems.length);
   });
 
-  test("Webhooks - A notification carries the subscription's token", claims('WHK-FX-TOKEN', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
-    const token = uniqueName('webhook-token');
-    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', token));
+  test("Webhooks - Each notification carries its own subscription's token", claims('WHK-FX-TOKEN', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
+    // Two subscriptions, so a token sent to the wrong one shows.
+    const tokens = [uniqueName('webhook-first-token'), uniqueName('webhook-second-token')].sort();
+    for (const token of tokens) await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', token));
 
     const placed = await testData.orders.place();
 
-    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(notification => notification.token), { ...poll, message: `the token on order ${placed.orderNumber}'s notification` })
-      .toEqual([token]);
+    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(notification => notification.token).sort(), { ...poll, message: `the tokens on order ${placed.orderNumber}'s notifications, one per subscription` })
+      .toEqual(tokens);
   });
 
   test('Webhooks - A notification for a subscription made without a token carries no token', claims('WHK-FX-NO-TOKEN', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {

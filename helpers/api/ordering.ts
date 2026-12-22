@@ -83,6 +83,28 @@ export async function placeOrder(
 }
 
 /**
+ * How long a test waits for eShop to move its orders on, shared by every describe that lets orders
+ * run, so their budgets can't drift apart. Add a describe's steps here when it lets orders run.
+ *
+ * eShop moves an order on by itself: a one-minute grace period checked every 30 s (up to 90 s),
+ * then each stock-confirmed, stock-rejected and paid step takes 10 s on Ordering's one event queue
+ * (`src/Ordering.API/Application/Commands/Set…OrderStatusCommandHandler.cs:22`), shared by every
+ * order in the pipeline. The describes that let orders run, all started at once by a full run:
+ * - `tests/api/ordering.api.spec.ts`: "orders eShop moves on" (9 steps: four paid at 2 each, one
+ *   rejected at 1) and "the last unit" (4 steps: both paid, or one paid and one rejected);
+ * - `tests/ui/ordering.ui.spec.ts`: "Order status over time" with "Order status over time,
+ *   critical" (6 steps together) and "Buying, critical" (2 steps);
+ * - `tests/api/webhooks.api.spec.ts`: "order-paid notifications" (12 steps: six paid at 2 each).
+ *
+ * 33 steps, so the last order can wait 90 s + 33 × 10 s = 420 s. Other tests' orders stay out of
+ * the queue: they are cancelled while still submitted, when their user is cleaned up.
+ */
+export const ORDER_PIPELINE_TIMEOUT = 450_000;
+
+/** A test that waits `ORDER_PIPELINE_TIMEOUT`, plus 90 s for its setup and cleanup. */
+export const ORDER_PIPELINE_TEST_TIMEOUT = ORDER_PIPELINE_TIMEOUT + 90_000;
+
+/**
  * Waits until the order reaches `status`, read through `ordering` (called as the order's buyer),
  * checking every 5 s. eShop moves an order on by itself, through a one-minute grace period and
  * then 10-second steps on one queue shared by every order (see `placeOrder`), so `timeout` must
