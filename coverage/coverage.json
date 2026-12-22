@@ -1,32 +1,32 @@
 {
-  "measuredAt": "2026-12-21T18:57:32.045Z",
-  "commit": "4e26957",
+  "measuredAt": "2026-12-22T16:48:57.402Z",
+  "commit": "62ee685",
   "totals": {
     "screens": {
-      "covered": 8,
+      "covered": 13,
       "total": 15
     },
     "endpoints": {
-      "covered": 24,
+      "covered": 32,
       "total": 44
     },
     "scenarios": {
-      "covered": 193,
+      "covered": 238,
       "total": 294
     },
     "ui": {
-      "covered": 112,
+      "covered": 132,
       "total": 141
     },
     "api": {
-      "covered": 81,
+      "covered": 106,
       "total": 153
     },
     "rows": {
-      "covered": 180,
+      "covered": 211,
       "total": 267
     },
-    "status": "moderate"
+    "status": "high"
   },
   "modules": [
     {
@@ -819,30 +819,30 @@
       "id": "identity",
       "name": "Identity",
       "screens": {
-        "covered": 2,
+        "covered": 7,
         "total": 9
       },
       "endpoints": {
-        "covered": 1,
+        "covered": 9,
         "total": 17
       },
       "scenarios": {
-        "covered": 19,
+        "covered": 64,
         "total": 66
       },
       "ui": {
-        "covered": 11,
+        "covered": 31,
         "total": 33
       },
       "api": {
-        "covered": 8,
+        "covered": 33,
         "total": 33
       },
       "rows": {
-        "covered": 15,
+        "covered": 46,
         "total": 48
       },
-      "status": "low",
+      "status": "high",
       "screenItems": [
         {
           "id": "identity:/",
@@ -852,37 +852,64 @@
         },
         {
           "id": "identity:/account/accessdenied",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-UI-ACCESS-DENIED"
+          ],
+          "tests": [
+            "tests/ui/access-denied.ui.spec.ts:6 Identity's access-denied page › Access denied - Page shows the Access Denied heading and says You do not have access to that resource"
+          ]
         },
         {
           "id": "identity:/account/login",
           "covered": true,
           "rows": [
             "IDN-AUTH-UNKNOWN-USER",
+            "IDN-UI-LOGIN-FORM",
             "IDN-AUTH-LOGIN-SUCCESS",
+            "IDN-VAL-REQUIRED-FIELDS",
             "IDN-AUTH-WRONG-PASSWORD",
             "IDN-VAL-KEEPS-USERNAME",
-            "IDN-AUTH-LOCKOUT"
+            "IDN-AUTH-LOCKOUT",
+            "IDN-AUTH-REMEMBER-ME-RESTART-SKIPS-FORM",
+            "IDN-AUTH-NO-REMEMBER-RESTART-ASKS",
+            "IDN-AUTH-REMEMBER-ME-LIFETIME"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:10 Identity login › Identity - Login rejects an unknown user at the credentials step",
-            "tests/api/identity.api.spec.ts:20 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
-            "tests/api/identity.api.spec.ts:27 Identity login › Identity - Login with the right password signs the user in to the web app as them",
-            "tests/api/identity.api.spec.ts:47 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
-            "tests/ui/login.ui.spec.ts:76 Identity login form › Login - Unknown username is refused with Invalid username or password",
-            "tests/ui/login.ui.spec.ts:85 Identity login form › Login - Wrong password for an existing account is refused with Invalid username or password",
-            "tests/ui/login.ui.spec.ts:94 Identity login form › Login - Right username and password take the user back to the web app logged in as them",
-            "tests/ui/login.ui.spec.ts:107 Identity login form › Login - Locked account is refused with Invalid username or password even with the right password",
-            "tests/ui/login.ui.spec.ts:117 Identity login form › Login - Refused login shows the typed username again with the password box empty"
+            "tests/api/identity.api.spec.ts:34 Identity login › Identity - Login rejects an unknown user at the credentials step",
+            "tests/api/identity.api.spec.ts:44 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
+            "tests/api/identity.api.spec.ts:51 Identity login › Identity - Login with the right password signs the user in to the web app as them",
+            "tests/api/identity.api.spec.ts:73 Identity login form over HTTP › Identity - GET /Account/Login serves a form asking for a username and a password, with Remember me and a Login button",
+            "tests/api/identity.api.spec.ts:84 Identity login form over HTTP › Identity - Login with an empty username is refused with The Username field is required. and signs no one in",
+            "tests/api/identity.api.spec.ts:94 Identity login form over HTTP › Identity - Login with an empty password is refused with The Password field is required. and signs no one in",
+            "tests/api/identity.api.spec.ts:135 Identity Remember me over HTTP › Identity - Login with Remember me ticked keeps the user signed in to Identity for 14 days",
+            "tests/api/identity.api.spec.ts:290 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
+            "tests/ui/login.ui.spec.ts:80 Identity login form › Login - Login form asks for a username and a password, with Remember me and a Login button",
+            "tests/ui/login.ui.spec.ts:104 Identity login form › Login - Empty username is refused as a required field and signs no one in",
+            "tests/ui/login.ui.spec.ts:116 Identity login form › Login - Empty password is refused as a required field and signs no one in",
+            "tests/ui/login.ui.spec.ts:127 Identity login form › Login - Unknown username is refused with Invalid username or password",
+            "tests/ui/login.ui.spec.ts:136 Identity login form › Login - Wrong password for an existing account is refused with Invalid username or password",
+            "tests/ui/login.ui.spec.ts:145 Identity login form › Login - Right username and password take the user back to the web app logged in as them",
+            "tests/ui/login.ui.spec.ts:158 Identity login form › Login - Locked account is refused with Invalid username or password even with the right password",
+            "tests/ui/login.ui.spec.ts:168 Identity login form › Login - Refused login shows the typed username again with the password box empty",
+            "tests/ui/login.ui.spec.ts:244 Remember me › Login - Remember me lets the user sign in again after a browser restart without the login form",
+            "tests/ui/login.ui.spec.ts:259 Remember me › Login - Without Remember me signing in after a browser restart asks for the username and password again",
+            "tests/ui/login.ui.spec.ts:275 Remember me › Login - Remember me keeps the user signed in to Identity for 14 days"
           ]
         },
         {
           "id": "identity:/account/logout",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-AUTH-IDENTITY-LOGOUT-NO-PROMPT",
+            "IDN-UI-LOGGED-OUT-ANONYMOUS"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:157 Identity logout over HTTP › Identity - GET /Account/Logout signs a signed-in user out at once and answers You are now logged out",
+            "tests/api/identity.api.spec.ts:167 Identity logout over HTTP › Identity - GET /Account/Logout with no one signed in answers You are now logged out",
+            "tests/ui/logout.ui.spec.ts:32 Logging out › Logout - Opening Identity's logout address signs the user out of Identity without asking to confirm",
+            "tests/ui/logout.ui.spec.ts:43 Identity's logout address without a user › Logout - Opening Identity's logout address with no one signed in shows You are now logged out"
+          ]
         },
         {
           "id": "identity:/diagnostics",
@@ -892,15 +919,49 @@
         },
         {
           "id": "identity:/grants",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-READ-GRANTS-EMPTY",
+            "IDN-READ-GRANTS-LISTS-APP",
+            "IDN-WRITE-GRANTS-REVOKE",
+            "IDN-WRITE-GRANTS-REVOKE-KEEPS-SIGN-IN",
+            "IDN-AUTHZ-GRANTS-NEEDS-LOGIN"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:344 Identity grants page sign-in over HTTP › Identity - GET /grants with no sign-in redirects to the login form, and logging in there lands on the grants page",
+            "tests/api/identity.api.spec.ts:367 Identity grants over HTTP › Identity - GET /grants for a user who only logged in to the web app lists no app and says You have not given access to any applications",
+            "tests/api/identity.api.spec.ts:377 Identity grants over HTTP › Identity - GET /grants after a sign-in to the mobile app lists eShop MAUI OpenId Client with its identity and API grants",
+            "tests/api/identity.api.spec.ts:387 Identity grants over HTTP › Identity - POST /Grants/Revoke for the mobile app returns to the grants page, which no longer lists it",
+            "tests/ui/grants.ui.spec.ts:11 Identity's grants page when not signed in › Grants - Grants page with no sign-in shows the login form, and logging in there lands on the grants page",
+            "tests/ui/grants.ui.spec.ts:28 Identity's grants page › Grants - A user who only logged in to the web app sees You have not given access to any applications on Identity's grants page",
+            "tests/ui/grants.ui.spec.ts:35 Identity's grants page › Grants - After a sign-in to the mobile app, Identity's grants page lists eShop MAUI OpenId Client with its identity and API grants",
+            "tests/ui/grants.ui.spec.ts:44 Identity's grants page › Grants - Revoke Access on the mobile app removes it from Identity's grants page",
+            "tests/ui/grants.ui.spec.ts:54 Identity's grants page › Grants - Revoking the mobile app keeps the user signed in to Identity and logged in to the web app"
+          ]
         },
         {
           "id": "identity:/home/error",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-VAL-AUTHORIZE-UNKNOWN-APP",
+            "IDN-VAL-AUTHORIZE-UNREGISTERED-RETURN",
+            "IDN-VAL-AUTHORIZE-SCOPE-NOT-ALLOWED",
+            "IDN-VAL-AUTHORIZE-MOBILE-NEEDS-PKCE",
+            "IDN-UI-ERROR-PAGE-NO-ERROR"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:205 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from an app Identity doesn't know shows the error page with unauthorized_client",
+            "tests/api/identity.api.spec.ts:215 Identity sign-in requests over HTTP › Identity - GET /connect/authorize for the web app to an unregistered return address shows Invalid redirect_uri and never redirects there",
+            "tests/api/identity.api.spec.ts:225 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
+            "tests/api/identity.api.spec.ts:233 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the mobile app without a PKCE code challenge shows the error page with code challenge required",
+            "tests/api/identity.api.spec.ts:246 Identity error page over HTTP › Identity - GET /home/error with no error id shows only Error and Sorry, there was an error",
+            "tests/api/identity.api.spec.ts:252 Identity error page over HTTP › Identity - GET /home/error with an error id Identity never issued shows only Error and Sorry, there was an error",
+            "tests/ui/identity-error.ui.spec.ts:5 Identity's error page › Identity error page - Opened by its address with no error behind it shows only Error and Sorry, there was an error",
+            "tests/ui/sign-in-request.ui.spec.ts:13 Refused sign-in requests › Sign-in request - From an app Identity doesn't know shows the error page with unauthorized_client",
+            "tests/ui/sign-in-request.ui.spec.ts:21 Refused sign-in requests › Sign-in request - Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
+            "tests/ui/sign-in-request.ui.spec.ts:29 Refused sign-in requests › Sign-in request - From the mobile app without a PKCE code challenge shows the error page with code challenge required",
+            "tests/ui/sign-in-request.ui.spec.ts:43 Refused sign-in requests while signed in › Sign-in request - For the web app to an unregistered return address shows Invalid redirect_uri and stays on Identity"
+          ]
         },
         {
           "id": "webapp:/user/login",
@@ -911,24 +972,34 @@
             "IDN-ROUTE-RETURN-TO-PAGE",
             "IDN-ROUTE-RETURN-EXTERNAL-HOME",
             "IDN-ROUTE-LOGGED-IN-SKIPS-FORM",
-            "IDN-AUTH-SSO-SKIPS-FORM"
+            "IDN-AUTH-SSO-SKIPS-FORM",
+            "IDN-AUTH-REMEMBER-ME-RESTART-SKIPS-FORM",
+            "IDN-AUTH-NO-REMEMBER-RESTART-ASKS"
           ],
           "tests": [
-            "tests/ui/login.ui.spec.ts:20 Logged-in header as alice › Login - Account menu shows alice when logged in as alice",
-            "tests/ui/login.ui.spec.ts:31 Logged-in header as bob › Login - Account menu shows bob when logged in as bob",
-            "tests/ui/login.ui.spec.ts:42 Logged-in header as a new user › Login - Account menu shows a new user when logged in as them",
-            "tests/ui/login.ui.spec.ts:129 Identity login form › Login - Signing in from an item page lands back on that item page",
-            "tests/ui/login.ui.spec.ts:140 Identity login form › Login - Return address on another site lands on the home page instead",
-            "tests/ui/login.ui.spec.ts:168 Opening the login address as alice › Login - Logged-in user opening the login address goes straight to the page it names",
-            "tests/ui/login.ui.spec.ts:178 Opening the login address as alice › Login - Signing in again while still signed in to Identity skips the login form",
-            "tests/ui/login.ui.spec.ts:190 Header without a user › Login - Header shows Sign in when no one is logged in"
+            "tests/ui/login.ui.spec.ts:25 Logged-in header as alice › Login - Account menu shows alice when logged in as alice",
+            "tests/ui/login.ui.spec.ts:36 Logged-in header as bob › Login - Account menu shows bob when logged in as bob",
+            "tests/ui/login.ui.spec.ts:47 Logged-in header as a new user › Login - Account menu shows a new user when logged in as them",
+            "tests/ui/login.ui.spec.ts:180 Identity login form › Login - Signing in from an item page lands back on that item page",
+            "tests/ui/login.ui.spec.ts:191 Identity login form › Login - Return address on another site lands on the home page instead",
+            "tests/ui/login.ui.spec.ts:219 Opening the login address as alice › Login - Logged-in user opening the login address goes straight to the page it names",
+            "tests/ui/login.ui.spec.ts:229 Opening the login address as alice › Login - Signing in again while still signed in to Identity skips the login form",
+            "tests/ui/login.ui.spec.ts:244 Remember me › Login - Remember me lets the user sign in again after a browser restart without the login form",
+            "tests/ui/login.ui.spec.ts:259 Remember me › Login - Without Remember me signing in after a browser restart asks for the username and password again",
+            "tests/ui/login.ui.spec.ts:293 Header without a user › Login - Header shows Sign in when no one is logged in"
           ]
         },
         {
           "id": "webapp:/user/logout",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-AUTH-LOGOUT",
+            "IDN-AUTH-LOGOUT-ENDS-IDENTITY"
+          ],
+          "tests": [
+            "tests/ui/logout.ui.spec.ts:8 Logging out › Logout - Log out from the account menu lands on the home page with Sign in in the header",
+            "tests/ui/logout.ui.spec.ts:19 Logging out › Logout - Page that needs a login asks for the username and password again after logging out"
+          ]
         }
       ],
       "endpointItems": [
@@ -952,15 +1023,28 @@
         },
         {
           "id": "GET /Account/Login",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-UI-LOGIN-FORM"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:73 Identity login form over HTTP › Identity - GET /Account/Login serves a form asking for a username and a password, with Remember me and a Login button",
+            "tests/ui/login.ui.spec.ts:80 Identity login form › Login - Login form asks for a username and a password, with Remember me and a Login button"
+          ]
         },
         {
           "id": "GET /Account/Logout",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-AUTH-IDENTITY-LOGOUT-NO-PROMPT",
+            "IDN-UI-LOGGED-OUT-ANONYMOUS"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:157 Identity logout over HTTP › Identity - GET /Account/Logout signs a signed-in user out at once and answers You are now logged out",
+            "tests/api/identity.api.spec.ts:167 Identity logout over HTTP › Identity - GET /Account/Logout with no one signed in answers You are now logged out",
+            "tests/ui/logout.ui.spec.ts:32 Logging out › Logout - Opening Identity's logout address signs the user out of Identity without asking to confirm",
+            "tests/ui/logout.ui.spec.ts:43 Identity's logout address without a user › Logout - Opening Identity's logout address with no one signed in shows You are now logged out"
+          ]
         },
         {
           "id": "GET /Diagnostics",
@@ -970,21 +1054,54 @@
         },
         {
           "id": "GET /Grants",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-READ-GRANTS-EMPTY",
+            "IDN-READ-GRANTS-LISTS-APP",
+            "IDN-AUTHZ-GRANTS-NEEDS-LOGIN"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:344 Identity grants page sign-in over HTTP › Identity - GET /grants with no sign-in redirects to the login form, and logging in there lands on the grants page",
+            "tests/api/identity.api.spec.ts:367 Identity grants over HTTP › Identity - GET /grants for a user who only logged in to the web app lists no app and says You have not given access to any applications",
+            "tests/api/identity.api.spec.ts:377 Identity grants over HTTP › Identity - GET /grants after a sign-in to the mobile app lists eShop MAUI OpenId Client with its identity and API grants",
+            "tests/ui/grants.ui.spec.ts:11 Identity's grants page when not signed in › Grants - Grants page with no sign-in shows the login form, and logging in there lands on the grants page",
+            "tests/ui/grants.ui.spec.ts:28 Identity's grants page › Grants - A user who only logged in to the web app sees You have not given access to any applications on Identity's grants page",
+            "tests/ui/grants.ui.spec.ts:35 Identity's grants page › Grants - After a sign-in to the mobile app, Identity's grants page lists eShop MAUI OpenId Client with its identity and API grants"
+          ]
         },
         {
           "id": "GET /Home/Error",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-UI-ERROR-PAGE-NO-ERROR"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:246 Identity error page over HTTP › Identity - GET /home/error with no error id shows only Error and Sorry, there was an error",
+            "tests/api/identity.api.spec.ts:252 Identity error page over HTTP › Identity - GET /home/error with an error id Identity never issued shows only Error and Sorry, there was an error",
+            "tests/ui/identity-error.ui.spec.ts:5 Identity's error page › Identity error page - Opened by its address with no error behind it shows only Error and Sorry, there was an error"
+          ]
         },
         {
           "id": "GET /connect/authorize",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-AUTH-AUTHORIZE-REGISTERED-APP",
+            "IDN-VAL-AUTHORIZE-UNKNOWN-APP",
+            "IDN-VAL-AUTHORIZE-UNREGISTERED-RETURN",
+            "IDN-VAL-AUTHORIZE-SCOPE-NOT-ALLOWED",
+            "IDN-VAL-AUTHORIZE-MOBILE-NEEDS-PKCE"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:197 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the Ordering API's Swagger UI, for its return address and the orders scope, shows the login form",
+            "tests/api/identity.api.spec.ts:205 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from an app Identity doesn't know shows the error page with unauthorized_client",
+            "tests/api/identity.api.spec.ts:215 Identity sign-in requests over HTTP › Identity - GET /connect/authorize for the web app to an unregistered return address shows Invalid redirect_uri and never redirects there",
+            "tests/api/identity.api.spec.ts:225 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
+            "tests/api/identity.api.spec.ts:233 Identity sign-in requests over HTTP › Identity - GET /connect/authorize from the mobile app without a PKCE code challenge shows the error page with code challenge required",
+            "tests/ui/sign-in-request.ui.spec.ts:13 Refused sign-in requests › Sign-in request - From an app Identity doesn't know shows the error page with unauthorized_client",
+            "tests/ui/sign-in-request.ui.spec.ts:21 Refused sign-in requests › Sign-in request - Ordering API's Swagger UI asking for the basket shows the error page with invalid_scope",
+            "tests/ui/sign-in-request.ui.spec.ts:29 Refused sign-in requests › Sign-in request - From the mobile app without a PKCE code challenge shows the error page with code challenge required",
+            "tests/ui/sign-in-request.ui.spec.ts:43 Refused sign-in requests while signed in › Sign-in request - For the web app to an unregistered return address shows Invalid redirect_uri and stays on Identity"
+          ]
         },
         {
           "id": "GET /connect/endsession",
@@ -1010,45 +1127,83 @@
           "rows": [
             "IDN-AUTH-UNKNOWN-USER",
             "IDN-AUTH-LOGIN-SUCCESS",
+            "IDN-VAL-IDENTITY-RETURN-EXTERNAL",
+            "IDN-VAL-REQUIRED-FIELDS",
             "IDN-AUTH-WRONG-PASSWORD",
             "IDN-AUTH-USERNAME-CASE",
             "IDN-AUTH-LOCKOUT",
             "IDN-AUTH-LOCKOUT-BELOW-LIMIT",
             "IDN-AUTH-LOCKOUT-RESET",
-            "IDN-AUTH-LOCKOUT-EXPIRES"
+            "IDN-AUTH-LOCKOUT-EXPIRES",
+            "IDN-AUTHZ-LOGIN-NEEDS-FORM-TOKEN",
+            "IDN-AUTH-REMEMBER-ME-LIFETIME"
           ],
           "tests": [
-            "tests/api/identity.api.spec.ts:10 Identity login › Identity - Login rejects an unknown user at the credentials step",
-            "tests/api/identity.api.spec.ts:20 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
-            "tests/api/identity.api.spec.ts:27 Identity login › Identity - Login with the right password signs the user in to the web app as them",
-            "tests/api/identity.api.spec.ts:36 Identity login › Identity - Login with the username in capitals signs in to the same account",
-            "tests/api/identity.api.spec.ts:47 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
-            "tests/api/identity.api.spec.ts:56 Identity lockout › Identity - Right password still logs in after 4 wrong passwords in a row",
-            "tests/api/identity.api.spec.ts:65 Identity lockout › Identity - Successful login clears earlier wrong passwords, so 4 before and 4 after it do not lock the account",
-            "tests/api/identity.api.spec.ts:76 Identity lockout › Identity - Locked account logs in again with the right password once the 5-minute lockout has passed",
-            "tests/ui/login.ui.spec.ts:76 Identity login form › Login - Unknown username is refused with Invalid username or password",
-            "tests/ui/login.ui.spec.ts:85 Identity login form › Login - Wrong password for an existing account is refused with Invalid username or password",
-            "tests/ui/login.ui.spec.ts:94 Identity login form › Login - Right username and password take the user back to the web app logged in as them",
-            "tests/ui/login.ui.spec.ts:107 Identity login form › Login - Locked account is refused with Invalid username or password even with the right password"
+            "tests/api/identity.api.spec.ts:34 Identity login › Identity - Login rejects an unknown user at the credentials step",
+            "tests/api/identity.api.spec.ts:44 Identity login › Identity - Login rejects a wrong password for an existing account at the credentials step",
+            "tests/api/identity.api.spec.ts:51 Identity login › Identity - Login with the right password signs the user in to the web app as them",
+            "tests/api/identity.api.spec.ts:60 Identity login › Identity - Login with the username in capitals signs in to the same account",
+            "tests/api/identity.api.spec.ts:84 Identity login form over HTTP › Identity - Login with an empty username is refused with The Username field is required. and signs no one in",
+            "tests/api/identity.api.spec.ts:94 Identity login form over HTTP › Identity - Login with an empty password is refused with The Password field is required. and signs no one in",
+            "tests/api/identity.api.spec.ts:104 Identity login form over HTTP › Identity - Login posted without the login form's token is refused with 400 and signs no one in",
+            "tests/api/identity.api.spec.ts:118 Identity login form over HTTP › Identity - Login carrying a return address on another site is refused and does not redirect there",
+            "tests/api/identity.api.spec.ts:135 Identity Remember me over HTTP › Identity - Login with Remember me ticked keeps the user signed in to Identity for 14 days",
+            "tests/api/identity.api.spec.ts:290 Identity lockout › Identity - Right password is refused after 5 wrong passwords in a row",
+            "tests/api/identity.api.spec.ts:299 Identity lockout › Identity - Right password still logs in after 4 wrong passwords in a row",
+            "tests/api/identity.api.spec.ts:308 Identity lockout › Identity - Successful login clears earlier wrong passwords, so 4 before and 4 after it do not lock the account",
+            "tests/api/identity.api.spec.ts:319 Identity lockout › Identity - Locked account logs in again with the right password once the 5-minute lockout has passed",
+            "tests/ui/login.ui.spec.ts:104 Identity login form › Login - Empty username is refused as a required field and signs no one in",
+            "tests/ui/login.ui.spec.ts:116 Identity login form › Login - Empty password is refused as a required field and signs no one in",
+            "tests/ui/login.ui.spec.ts:127 Identity login form › Login - Unknown username is refused with Invalid username or password",
+            "tests/ui/login.ui.spec.ts:136 Identity login form › Login - Wrong password for an existing account is refused with Invalid username or password",
+            "tests/ui/login.ui.spec.ts:145 Identity login form › Login - Right username and password take the user back to the web app logged in as them",
+            "tests/ui/login.ui.spec.ts:158 Identity login form › Login - Locked account is refused with Invalid username or password even with the right password",
+            "tests/ui/login.ui.spec.ts:275 Remember me › Login - Remember me keeps the user signed in to Identity for 14 days"
           ]
         },
         {
           "id": "POST /Account/Logout",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-AUTH-IDENTITY-LOGOUT-POST",
+            "IDN-AUTHZ-LOGOUT-NEEDS-FORM-TOKEN"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:174 Identity logout over HTTP › Identity - POST /Account/Logout with the form token signs the user out and answers You are now logged out",
+            "tests/api/identity.api.spec.ts:185 Identity logout over HTTP › Identity - POST /Account/Logout without the form token is refused with 400 and the user stays signed in"
+          ]
         },
         {
           "id": "POST /Grants/Revoke",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-WRITE-GRANTS-REVOKE",
+            "IDN-WRITE-GRANTS-REVOKE-OWN-ONLY",
+            "IDN-WRITE-GRANTS-REVOKE-ALREADY-GONE",
+            "IDN-AUTHZ-GRANTS-REVOKE-NEEDS-LOGIN",
+            "IDN-AUTHZ-GRANTS-REVOKE-NEEDS-FORM-TOKEN"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:387 Identity grants over HTTP › Identity - POST /Grants/Revoke for the mobile app returns to the grants page, which no longer lists it",
+            "tests/api/identity.api.spec.ts:399 Identity grants over HTTP › Identity - POST /Grants/Revoke for the mobile app removes only the signed-in user's grant, not another user's",
+            "tests/api/identity.api.spec.ts:414 Identity grants over HTTP › Identity - POST /Grants/Revoke for an app already revoked returns to the grants page without an error",
+            "tests/api/identity.api.spec.ts:429 Identity grants over HTTP › Identity - POST /Grants/Revoke without the grants page's form token is refused with 400 and the mobile app stays listed",
+            "tests/api/identity.api.spec.ts:441 Identity grants over HTTP › Identity - POST /Grants/Revoke from someone not signed in to Identity is sent to the login form and revokes nothing",
+            "tests/ui/grants.ui.spec.ts:44 Identity's grants page › Grants - Revoke Access on the mobile app removes it from Identity's grants page"
+          ]
         },
         {
           "id": "POST /connect/token",
-          "covered": false,
-          "rows": [],
-          "tests": []
+          "covered": true,
+          "rows": [
+            "IDN-VAL-TOKEN-UNPROVEN-APP",
+            "IDN-VAL-TOKEN-BROWSER-ONLY-APP"
+          ],
+          "tests": [
+            "tests/api/identity.api.spec.ts:261 Identity token requests over HTTP › Identity - POST /connect/token from an app Identity doesn't know is refused with invalid_client and issues no token",
+            "tests/api/identity.api.spec.ts:268 Identity token requests over HTTP › Identity - POST /connect/token from the web app with a wrong secret is refused with invalid_client and issues no token",
+            "tests/api/identity.api.spec.ts:279 Identity token requests over HTTP › Identity - POST /connect/token from the Ordering API's Swagger UI is refused with unauthorized_client and issues no token"
+          ]
         },
         {
           "id": "POST /signin-oidc",
