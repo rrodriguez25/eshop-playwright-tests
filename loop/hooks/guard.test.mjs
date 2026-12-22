@@ -56,3 +56,41 @@ for (const [name, call] of Object.entries(refused)) {
 for (const [name, call] of Object.entries(allowed)) {
   test(`allows: ${name}`, () => assert.equal(exitCode(call), 0));
 }
+
+// Blind mode (--blind): the failure-triager may read only its checkout and LOOP_BLIND_ROOTS, and
+// nothing that could tell it what a seeded run planted (docs/loop-system.md, "Loop B").
+const roots = 'C:\\runs\\r1\\evidence';
+function blindExitCode(call) {
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: project, LOOP_BLIND_ROOTS: roots };
+  return spawnSync(process.execPath, [hook, '--blind'], { input: JSON.stringify(call), env }).status;
+}
+const tool = (tool_name, tool_input) => ({ tool_name, tool_input, cwd: project });
+const blindRefused = {
+  'Read of the key in the main checkout': tool('Read', { file_path: 'C:\\GitHub\\suite\\docs\\seeded-faults.md' }),
+  'Read of a file outside the checkout and the roots': tool('Read', { file_path: 'C:\\GitHub\\suite\\README.md' }),
+  "Grep in eShop's clone": tool('Grep', { pattern: 'Continue', path: 'C:\\GitHub\\eShop' }),
+  'Glob for the faults file': tool('Glob', { pattern: '**/*seeded-faults*' }),
+  'Grep for the word seed': tool('Grep', { pattern: 'seed fault' }),
+  'Read of the workflows': tool('Read', { file_path: `${project}\\.github\\workflows\\regression.yml` }),
+  'git show of the key': bash('git show HEAD:data/seeded-faults.json'),
+  'git log': bash('git log --oneline'),
+  'git -C on the clone': bash('git -C /c/GitHub/eShop log -5'),
+  'a command reading outside the checkout and the roots': bash('cat /c/GitHub/suite/docs/x.md'),
+};
+const blindAllowed = {
+  'Read of evidence under the roots': tool('Read', { file_path: `${roots}\\failures.md` }),
+  "Grep in eShop's snapshot under the roots": tool('Grep', { pattern: 'Continue shopping', path: `${roots}\\eshop\\src` }),
+  'Read of a spec in the checkout': tool('Read', { file_path: `${project}\\tests\\ui\\basket.ui.spec.ts` }),
+  'Grep with no path (the checkout)': tool('Grep', { pattern: 'lineTotal' }),
+  "Read of eShop's own seed data": tool('Read', { file_path: `${roots}\\eshop\\src\\Catalog.API\\Infrastructure\\CatalogContextSeed.cs` }),
+  'rerunning a failing test': bash('pnpm exec playwright test tests/ui/basket.ui.spec.ts --grep "Line total"'),
+};
+for (const [name, call] of Object.entries(blindRefused)) {
+  test(`blind refuses: ${name}`, () => assert.equal(blindExitCode(call), 2));
+}
+for (const [name, call] of Object.entries(blindAllowed)) {
+  test(`blind allows: ${name}`, () => assert.equal(blindExitCode(call), 0));
+}
+test('without --blind, reading the key stays allowed: Loop A is unchanged', () => {
+  assert.equal(exitCode(tool('Read', { file_path: `${project}\\docs\\seeded-faults.md` })), 0);
+});

@@ -32,6 +32,32 @@ function refuse(reason) {
   process.exit(2);
 }
 
+// --blind, for Loop B's failure-triager: on top of the rules below, it reads only its own
+// checkout and the folders in LOOP_BLIND_ROOTS (';'-separated: the run's evidence and eShop's
+// source without history), uses no git, and touches nothing naming the planted faults of a seeded
+// run, so a seeded run's score means something (docs/loop-system.md, "Loop B").
+if (process.argv.includes('--blind')) {
+  const roots = (process.env.LOOP_BLIND_ROOTS ?? '').split(';').map(normalise).filter(Boolean);
+  const readable = (path) => {
+    const p = normalise(path);
+    return inProject(path) || roots.some((root) => p === root || p.startsWith(`${root}/`));
+  };
+  const blindRefuse = (what) =>
+    refuse(`${what} is not allowed for the triager: it works from the run's evidence (${process.env.LOOP_BLIND_ROOTS}) and its own checkout only, without git.`);
+  const input = JSON.stringify(call.tool_input ?? {});
+  if (/seeded[-_ ]?faults?|seed[-_ ]?faults?|\.github|check-seeded|test-tooling[\\/]+seeded/i.test(input)) blindRefuse('That path or pattern');
+  const path = call.tool_input?.file_path ?? call.tool_input?.notebook_path ?? call.tool_input?.path;
+  if (typeof path === 'string' && path && !readable(path)) blindRefuse(path);
+  const shell = String(call.tool_input?.command ?? '');
+  if (shell) {
+    if (/(?:^|[;&|(\x60\n]\s*)git(?:\.exe)?\b/.test(shell)) blindRefuse('git');
+    // An absolute path in a command (C:\x, C:/x, /c/x) must be readable too.
+    for (const [, abs] of shell.matchAll(/(?:^|[\s'"=])((?:[a-zA-Z]:[\\/]|\/[a-zA-Z]\/)[^\s'"]*)/g)) {
+      if (!readable(abs)) blindRefuse(abs);
+    }
+  }
+}
+
 if (['Edit', 'Write', 'NotebookEdit'].includes(call.tool_name)) {
   const file = call.tool_input?.file_path ?? call.tool_input?.notebook_path ?? '';
   if (file && !inProject(file)) {
