@@ -156,9 +156,9 @@ pnpm test:loop                 # the loop scripts' own tests
   [coverage](https://rrodriguez25.github.io/eshop-playwright-tests/coverage/), as does a run by hand on
   `main` with "measure coverage" ticked. A run on another
   branch publishes its own report and changes none of these. Rules:
-  [`docs/reporting.md`](docs/reporting.md). On a branch, **Seed faults** runs it against our
-  fork's `seeded-faults` branch, with faults planted on purpose, so the report shows real failures
-  to triage, checked against an answer key: [`docs/seeded-faults.md`](docs/seeded-faults.md).
+  [`docs/reporting.md`](docs/reporting.md). **Seed faults** runs it against our fork's
+  `seeded-faults` branch, with faults planted on purpose, so the report shows real failures to
+  triage; on `main` too, without touching main's trend, badge or coverage. Its results are checked against an answer key: [`docs/seeded-faults.md`](docs/seeded-faults.md).
 - **Scoped tests** (`.github/workflows/scoped-tests.yml`): part of the suite.
   - By hand from the Actions tab: tick the tags to run, one checkbox per registered tag: each
     module (`catalog`, `basket`, `ordering`, `identity`, `webhooks`, `assistant-bot`), `suite`,

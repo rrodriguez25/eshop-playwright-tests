@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       seed_faults:
-        description: Seed faults - test the seeded-faults eShop with OrderProcessor stopped, so the report shows real failures to triage (branches only; refused on main; docs/seeded-faults.md)
+        description: Seed faults - test the seeded-faults eShop with OrderProcessor stopped, so the report shows real failures to triage; never changes main's history (docs/seeded-faults.md)
         type: boolean
         default: false
   # Daily at 09:05 UTC: 4:05 am EST (5:05 am during daylight saving; cron is always UTC). Five
@@ -27,24 +27,16 @@ on:
   schedule:
     - cron: '5 9 * * *'
 
+# A newer run cancels an older one on the same branch. Seeded runs queue apart, so a seeded run on
+# main never cancels the daily scheduled run, nor the other way round.
 concurrency:
-  group: regression-${{ github.ref }}
+  group: regression-${{ github.ref }}${{ inputs.seed_faults == true && '-seeded' || '' }}
   cancel-in-progress: true
 
 jobs:
-  # A seeded-faults run fails on purpose, so it never runs on main, whose runs feed the trend, the
-  # badge and coverage. Refused here, before any shard starts eShop.
-  guard:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Refuse seeded faults on main
-        if: ${{ inputs.seed_faults == true && github.ref == 'refs/heads/main' }}
-        run: |
-          echo "::error::Seed faults runs only on a branch: a seeded run fails on purpose and must not reach main's trend, badge or coverage (docs/seeded-faults.md)"
-          exit 1
-
+  # A seeded-faults run may run on main: the report keeps it out of main's trend, latest, badge
+  # and coverage, and gives it no history (publishPlan and site.ts, docs/seeded-faults.md).
   regression:
-    needs: guard
     permissions:
       contents: write # the shared workflow's report job pushes to gh-pages
     uses: ./.github/workflows/setup-eshop-tests.yml
@@ -54,7 +46,7 @@ jobs:
       measure_coverage: ${{ inputs.measure_coverage == true }}
       seed_faults: ${{ inputs.seed_faults == true }}
       # A branch's run is named after the branch, so its report is never taken for main's; a
-      # seeded run says so in its name too.
-      label: ${{ github.ref == 'refs/heads/main' && 'regression' || format('regression-{0}{1}', inputs.seed_faults == true && 'seeded-' || '', github.ref_name) }}
+      # seeded run says so in its name too: regression-seeded on main, regression-seeded-<branch>.
+      label: ${{ format('regression{0}{1}', inputs.seed_faults == true && '-seeded' || '', github.ref != 'refs/heads/main' && format('-{0}', github.ref_name) || '') }}
     secrets:
       USER_PASSWORD: ${{ secrets.USER_PASSWORD }}

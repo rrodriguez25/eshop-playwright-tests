@@ -37,7 +37,7 @@ on:
         type: boolean
         default: false
       seed_faults:
-        description: Test the seeded-faults eShop (ESHOP_SEEDED_REF) with OrderProcessor stopped, no retries and no history (docs/seeded-faults.md). The caller refuses it on main
+        description: Test the seeded-faults eShop (ESHOP_SEEDED_REF) with OrderProcessor stopped, no retries and no history (docs/seeded-faults.md). Changes nothing shared, on main too
         type: boolean
         default: false
     secrets:

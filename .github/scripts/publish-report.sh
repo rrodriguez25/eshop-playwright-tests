@@ -88,8 +88,9 @@ git add -A
 git commit --quiet -m "Report for run ${GITHUB_RUN_ID}, attempt ${GITHUB_RUN_ATTEMPT}"
 # Another run may have pushed in between: replay this commit on top of it and try again. Both
 # runs rewrote index.html, so a clash there is settled with this commit's side (-X theirs, in a
-# rebase) and the index rebuilt from the merged runs/. Main's runs never overlap (the Regression
-# workflow's concurrency group), so history/ has no second writer.
+# rebase) and the index rebuilt from the merged runs/. Main's runs that write history/ never
+# overlap (the Regression workflow's concurrency group); a seeded run on main queues apart but
+# writes only its own run folder, so history/ has no second writer.
 for attempt in 1 2 3 4 5; do
   if git push --quiet origin gh-pages; then break; fi
   if (( attempt == 5 )); then echo "::error::Couldn't push the report to gh-pages"; exit 1; fi
