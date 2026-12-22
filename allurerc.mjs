@@ -21,8 +21,12 @@ export default defineConfig({
   },
   variables,
   // Flaky is Allure's own flag, from a test's history of passing and failing, not a retry that
-  // passed (a retry that passes is a regular pass).
-  flakyDetection: { algorithm: 'retry-failure-rate' },
+  // passed (a retry that passes is a regular pass). status-changes: flaky when the test's result
+  // flipped more than once in its recent runs; a test with no history, or one that always passed
+  // and fails now, isn't. Not retry-failure-rate: it calls a test flaky when over 10% of its
+  // recent attempts failed, so every new failure counted as flaky and none as Not yet triaged
+  // (seen in the seeded-faults run 50908395776: all 13 failures Flaky, with or without history).
+  flakyDetection: { algorithm: 'status-changes' },
   // The same three categories as the summary page, first match wins. Known bug and module labels
   // are added to the results before generating (test-tooling/report/allure-results.ts).
   categories: [

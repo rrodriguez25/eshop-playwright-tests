@@ -69,8 +69,11 @@ with a test in them: a run with no failures shows Known bug alone.
 
 1. **Known bug**: the test's known eShop bug was present. It passed as expected; it counts as a
    failure in health and doesn't block.
-2. **Flaky**: a failure Allure marks flaky from its history (the test's results flip between runs,
-   `retry-failure-rate`). It still counts as failed and blocks.
+2. **Flaky**: a failure Allure marks flaky from its history: the test's result flipped between
+   passing and failing more than once in its recent runs (`status-changes`). A test failing for the
+   first time, or with no history, is not flaky. It still counts as failed and blocks. Why not
+   Allure's `retry-failure-rate`: it calls a test flaky when over 10% of its recent attempts failed,
+   so every new failure was filed as Flaky and none as Not yet triaged.
 3. **Not yet triaged**: every other failure.
 
 - The summary computes the categories from the same flags Allure's categories match
