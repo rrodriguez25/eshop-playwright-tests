@@ -2,7 +2,7 @@ import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { ContractValidator, type OpenApiDocument, type Operation } from './contract';
 import type { components } from './generated/webhooks';
 import webhooksV1 from './generated/webhooks.v1.openapi.json';
-import type { TokenProvider } from './ordering-api-service';
+import type { TokenProvider } from './token';
 
 export type WebhookSubscription = components['schemas']['WebhookSubscription'];
 export type WebhookSubscriptionRequest = components['schemas']['WebhookSubscriptionRequest'];

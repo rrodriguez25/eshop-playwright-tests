@@ -4,7 +4,8 @@ import { claims, expect, test } from '../../fixtures/test';
 const NO_SUCH_SUBSCRIPTION = 2_147_483_647;
 
 test.describe('Webhooks API, no token', { tag: '@webhooks' }, () => {
-  // A well-formed request, so a refusal can only come from the missing token.
+  // A well-formed request, so a refusal can only come from the missing token. eShop refuses it
+  // before reading the body, so these addresses are never called.
   const anySubscription = { url: 'http://localhost:9/hook', grantUrl: 'http://localhost:9/grant', event: 'OrderPaid', token: 'no-token-sent' };
 
   test('Webhooks - GET /api/webhooks returns 401 without a token', claims('WHK-AUTH-ANONYMOUS', 'api'), async ({ webhooksApi }) => {

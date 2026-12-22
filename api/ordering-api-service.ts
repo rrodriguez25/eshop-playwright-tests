@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { ContractValidator, type OpenApiDocument, type Operation } from './contract';
 import type { components } from './generated/ordering';
+import type { TokenProvider } from './token';
 import orderingV1 from './generated/ordering.v1.openapi.json';
 
 export type OrderSummary = components['schemas']['OrderSummary'];
@@ -21,9 +22,6 @@ export const ORDER_STATUS = {
   shipped: 'Shipped',
   cancelled: 'Cancelled',
 } as const;
-
-/** Returns the access token to send, fetching it on first use. */
-export type TokenProvider = () => Promise<string>;
 
 const API_VERSION = '1.0';
 
