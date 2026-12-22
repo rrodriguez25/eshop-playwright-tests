@@ -1,0 +1,1 @@
+{"id":"de187ed853ca43007049f33cd5c3214a.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/ordering.api.spec.ts › Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token","name":"Ordering - PUT /api/orders/ship returns 401 without a token","status":"passed","testResultsByEnv":{"default":"c4b12d54680847a27512efa6982cc97f"}}
