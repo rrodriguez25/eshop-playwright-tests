@@ -1,7 +1,14 @@
 import { claims, expect, test } from '../../fixtures/test';
+import { uniqueName } from '../../helpers/setup/unique';
 
 /** A subscription id no subscription has: eShop's ids are ints counting up from 1. */
 const NO_SUCH_SUBSCRIPTION = 2_147_483_647;
+
+/** How eShop returns event types: their numbers in `src/Webhooks.API/Model/WebhookType.cs`. */
+const WEBHOOK_TYPE = { CatalogItemPriceChange: 1, OrderShipped: 2, OrderPaid: 3 } as const;
+
+/** eShop and the tests run on one machine; the tolerance covers rounding of stored timestamps. */
+const CLOCK_TOLERANCE_MS = 1_000;
 
 test.describe('Webhooks API, no token', { tag: '@webhooks' }, () => {
   // A well-formed request, so a refusal can only come from the missing token. eShop refuses it
@@ -33,10 +40,84 @@ test.describe('Webhooks API, user with no subscriptions', { tag: '@webhooks' }, 
   });
 });
 
-test.describe('Webhooks API, reading', { tag: '@webhooks' }, () => {
+test.describe('Webhooks API, a subscription that does not exist', { tag: '@webhooks' }, () => {
   test.use({ user: 'alice' });
 
   test('Webhooks - GET /api/webhooks/{id} returns 404 for a subscription that does not exist', claims('WHK-VAL-READ-NOT-FOUND', 'api'), async ({ webhooksApi }) => {
     expect(await webhooksApi.getSubscriptionStatus(NO_SUCH_SUBSCRIPTION)).toBe(404);
+  });
+
+  test('Webhooks - DELETE /api/webhooks/{id} returns 404 for a subscription that does not exist', claims('WHK-VAL-DELETE-NOT-FOUND', 'api'), async ({ webhooksApi }) => {
+    expect(await webhooksApi.deleteSubscriptionStatus(NO_SUCH_SUBSCRIPTION)).toBe(404);
+  });
+});
+
+test.describe('Webhooks API, subscribing', { tag: '@webhooks' }, () => {
+  test.use({ user: 'new' });
+
+  test('Webhooks - POST /api/webhooks creates a subscription the returned address reads back', claims('WHK-WRITE-SUBSCRIBE', 'api'), async ({ webhooksApi, webhookPartner }) => {
+    const request = webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token'));
+
+    const id = await webhooksApi.createSubscription(request);
+
+    expect(await webhooksApi.getSubscription(id)).toMatchObject({ id, destUrl: webhookPartner.hookUrl });
+  });
+
+  test('Webhooks - POST /api/webhooks checks the grant address with the subscription token', claims('WHK-WRITE-GRANT-TOKEN-SENT', 'api'), async ({ webhooksApi, webhookPartner }) => {
+    const token = uniqueName('webhook-token');
+
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', token));
+
+    expect(webhookPartner.grantChecks()).toEqual([expect.objectContaining({ method: 'OPTIONS', token })]);
+  });
+
+  test('Webhooks - POST /api/webhooks without a token subscribes when the grant check echoes no token', claims('WHK-WRITE-SUBSCRIBE-NO-TOKEN', 'api'), async ({ webhooksApi, webhookPartner }) => {
+    const request = webhookPartner.subscriptionRequest('OrderPaid');
+
+    const id = await webhooksApi.createSubscription(request);
+
+    expect(webhookPartner.grantChecks(), 'the partner was checked and echoed no token').toEqual([expect.objectContaining({ token: undefined })]);
+    expect(await webhooksApi.getSubscription(id)).toMatchObject({ destUrl: webhookPartner.hookUrl, token: null });
+  });
+
+  test('Webhooks - POST /api/webhooks accepts the event name in lower case', claims('WHK-VAL-EVENT-CASE', 'api'), async ({ webhooksApi, webhookPartner }) => {
+    const request = webhookPartner.subscriptionRequest('orderpaid', uniqueName('webhook-token'));
+
+    const id = await webhooksApi.createSubscription(request);
+
+    expect((await webhooksApi.getSubscription(id)).type, 'the event type OrderPaid').toBe(WEBHOOK_TYPE.OrderPaid);
+  });
+
+  test('Webhooks - GET /api/webhooks/{id} returns the partner address, event type, token and date', claims('WHK-READ-SUBSCRIPTION', 'api'), async ({ webhooksApi, webhookPartner }) => {
+    const token = uniqueName('webhook-token');
+    const before = Date.now();
+    const id = await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderShipped', token));
+    const after = Date.now();
+
+    const subscription = await webhooksApi.getSubscription(id);
+
+    expect(subscription).toMatchObject({ id, destUrl: webhookPartner.hookUrl, type: WEBHOOK_TYPE.OrderShipped, token });
+    expect(Date.parse(subscription.date ?? ''), `date ${subscription.date} is when it was made`).toBeGreaterThanOrEqual(before - CLOCK_TOLERANCE_MS);
+    expect(Date.parse(subscription.date ?? ''), `date ${subscription.date} is when it was made`).toBeLessThanOrEqual(after + CLOCK_TOLERANCE_MS);
+  });
+});
+
+test.describe('Webhooks API, deleting', { tag: '@webhooks' }, () => {
+  test.use({ user: 'new' });
+
+  test('Webhooks - DELETE /api/webhooks/{id} returns 202 and the subscription reads as not found', claims('WHK-WRITE-DELETE', 'api'), async ({ webhooksApi, webhookPartner }) => {
+    const id = await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token')));
+
+    const status = await webhooksApi.deleteSubscriptionStatus(id);
+
+    expect(status).toBe(202);
+    expect(await webhooksApi.getSubscriptionStatus(id), 'reading the deleted subscription').toBe(404);
+  });
+
+  test('Webhooks - DELETE /api/webhooks/{id} returns 404 for a subscription already deleted', claims('WHK-VAL-DELETE-NOT-FOUND', 'api'), async ({ webhooksApi, webhookPartner }) => {
+    const id = await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token')));
+    await webhooksApi.deleteSubscription(id);
+
+    expect(await webhooksApi.deleteSubscriptionStatus(id)).toBe(404);
   });
 });

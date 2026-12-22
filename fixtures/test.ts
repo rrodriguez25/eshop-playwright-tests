@@ -12,7 +12,9 @@ import { TOKEN_CLIENTS } from '../config/token-clients';
 import { createCatalogItem, type CreatedCatalogItem } from '../helpers/api/catalog';
 import { placeOrder, type PlacedOrder } from '../helpers/api/ordering';
 import type { NewCatalogItem } from '../api/catalog-api-service';
-import { staticCredentials, type StaticUserKey } from '../helpers/setup/static-users';
+import { deleteAllSubscriptions } from '../helpers/api/webhooks';
+import { staticCredentials, staticUser, staticUserKeys, type StaticUserKey } from '../helpers/setup/static-users';
+import { WebhookPartner } from '../helpers/setup/webhook-partner';
 import { cancelSubmittedOrders, createTestUser, deleteTestUser, type Address, type TestUser } from '../helpers/setup/test-users';
 import { CartPage } from '../pages/cart-page';
 import { CheckoutPage } from '../pages/checkout-page';
@@ -32,6 +34,9 @@ import { apiServiceFixture, pageFixture } from './factory';
  * gets that old.
  */
 const SESSION_MAX_AGE_MS = 50 * 60 * 1000;
+
+/** Usernames of the static users, whose data the suite never deletes. */
+const STATIC_USERNAMES = new Set(staticUserKeys.map(key => staticUser(key).username));
 
 /** One page object per screen, built on the test's page. */
 type PageFixtures = {
@@ -79,6 +84,12 @@ type ApiFixtures = {
    * browser of a user who logged in to the web app.
    */
   identityApi: IdentityApiService & { newSession(session?: SessionState): Promise<IdentityApiService> };
+  /**
+   * A partner of eShop's webhooks, listening on a free port for this test and closed after it: it
+   * passes eShop's check of its grant address and records what eShop sends it.
+   * `webhookPartner.subscriptionRequest('OrderPaid', token)` is the request subscribing it.
+   */
+  webhookPartner: WebhookPartner;
 };
 
 type ApiWorkerFixtures = {
@@ -257,6 +268,22 @@ export const test = base.extend<
     };
     const as = (who?: Credentials | StaticUserKey) => _webhooksApi.withToken(() => tokenFor(who));
     await use(Object.assign(as(), { as, anonymous: () => _webhooksApi.withToken(undefined) }));
+    // Every subscription of a test-owned user the test called the API as is deleted, so eShop stops
+    // sending their notifications to a partner that is gone. Their token was fetched during the
+    // test, so this works even when the user was deleted first. Static users are never subscribed.
+    const owned = [...tokens].filter(([username]) => !STATIC_USERNAMES.has(username));
+    const results = await Promise.allSettled(owned.map(([username, token]) =>
+      deleteAllSubscriptions(_webhooksApi.withToken(() => token), username)));
+    const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
+    if (errors.length > 0) throw new AggregateError(errors, `webhooksApi: subscriptions of ${errors.length} user(s) not deleted`);
+  },
+  webhookPartner: async ({}, use) => {
+    const partner = await WebhookPartner.start();
+    try {
+      await use(partner);
+    } finally {
+      await partner.close();
+    }
   },
   // Per test, not per worker: the context holds the sign-in a test's login sets. The storage is
   // set empty so a static user's saved Identity cookie never carries over.
