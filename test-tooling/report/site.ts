@@ -32,6 +32,8 @@ export interface SiteInput {
   siteUrl: string;
   runResults: RunResults;
   labels: LabelContext;
+  /** Every catalog row by id, with what the summary's Tests table filters on. */
+  scenarioRows: ReadonlyMap<string, ScenarioFacets>;
   allureResultDirs: string[];
   expectedTests: number;
   shards: number;
@@ -53,6 +55,13 @@ export interface SiteInput {
   coverage: () => CoverageReport;
   /** Where the run-results reporter copied screenshots and traces. */
   evidenceDir?: string;
+}
+
+/** A catalog row's module, kind and source. */
+export interface ScenarioFacets {
+  module: string;
+  kind: string;
+  source: string;
 }
 
 export interface SiteOutcome {
@@ -211,12 +220,21 @@ export function buildSite(input: SiteInput): SiteOutcome {
   };
   const pastTrend = readSummaryHistory(summaryHistoryFile).entries;
   const trend = plan.appendHistory && entry ? [...pastTrend, entry] : pastTrend;
-  const summaryTests: SummaryTest[] = tests.map((test) => ({
-    ...test,
-    area: areaOf(test, labels),
-    category: categorize(test, flakyTitles.has(test.title)),
-    allureLink: `../allure/${testLinks.get(allureFullName(test)) ?? ''}`,
-  }));
+  const summaryTests: SummaryTest[] = tests.map((test) => {
+    const area = areaOf(test, labels);
+    // A row no catalog has (renamed since the run) adds nothing to the filters.
+    const rows = test.claims.flatMap((id) => input.scenarioRows.get(id) ?? []);
+    const unique = (values: string[]) => [...new Set(values)];
+    return {
+      ...test,
+      area,
+      category: categorize(test, flakyTitles.has(test.title)),
+      allureLink: `../allure/${testLinks.get(allureFullName(test)) ?? ''}`,
+      modules: unique([area, ...rows.map((row) => row.module)]),
+      kinds: unique(rows.map((row) => row.kind)),
+      sources: unique(rows.map((row) => row.source)),
+    };
+  });
   const runUrl = `${input.siteUrl}/${input.runFolder}`;
   // Coverage Metrics and Regression runs are main's pages: only a Regression on main links them.
   const onMain = input.isMain && input.isScoped !== true && input.isSeeded !== true;
