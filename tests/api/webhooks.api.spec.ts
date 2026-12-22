@@ -279,31 +279,49 @@ test.describe('Webhooks API, event validation', { tag: '@webhooks' }, () => {
   });
 });
 
-test.describe('Webhooks, order-paid notifications', { tag: ['@webhooks', '@ordering'] }, () => {
-  test.use({ user: 'new' });
-  // eShop pays each order on its own, on a queue shared with every describe that lets orders run;
-  // the budget and what counts toward it are in `ORDER_PIPELINE_TIMEOUT`. eShop posts the
-  // notification as soon as Webhooks handles the paid event, within a second of the status changing.
-  test.describe.configure({ timeout: ORDER_PIPELINE_TEST_TIMEOUT });
-  const NOTIFICATION_TIMEOUT = ORDER_PIPELINE_TIMEOUT;
-  // eShop posts one event's notification to every subscription it selects at once
-  // (`src/Webhooks.API/Services/WebhooksSender.cs:9-10`, Task.WhenAll), so a notification that
-  // shouldn't arrive would come with the one that does. The window covers a local delivery with a
-  // wide margin.
-  const SAME_SEND_WINDOW_MS = 5_000;
-  const poll = { timeout: NOTIFICATION_TIMEOUT, intervals: [1_000] };
+/**
+ * Waits for a notification about an order eShop moves on by itself. eShop pays each order on its
+ * own, on a queue shared with every describe that lets orders run; the budget and what counts
+ * toward it are in `ORDER_PIPELINE_TIMEOUT`. The wait can't end before the grace period (a minute)
+ * and the 30 s checks for due orders, so it checks every 5 s like the suite's other order-pipeline
+ * waits, rather than once a second.
+ */
+const ORDER_NOTIFICATION_POLL = { timeout: ORDER_PIPELINE_TIMEOUT, intervals: [5_000] };
 
-  test('Webhooks - An order-paid subscriber receives OrderPaid with the order number, products and units', claims('WHK-FX-ORDER-PAID', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
-    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token')));
+// The critical flow "A paid order notifies webhook subscribers": a partner subscribes with its
+// token, a buyer's order goes through eShop's whole pipeline (grace period, stock check, payment),
+// and the partner is told the order is paid, with the token that shows it comes from eShop. The
+// order is placed through the Ordering API, the call the web app's checkout makes
+// (`src/WebApp/Services/BasketState.cs:92-107`); the storefront checkout itself is "Buying, critical".
+test.describe('Webhooks, order-paid notifications, critical', { tag: ['@webhooks', '@ordering', '@critical'] }, () => {
+  test.use({ user: 'new' });
+  test.describe.configure({ timeout: ORDER_PIPELINE_TEST_TIMEOUT });
+
+  test('Webhooks - An order-paid subscriber receives OrderPaid with its token, the order number, products and units', claims('WHK-FX-ORDER-PAID', 'api'), async ({ webhooksApi, webhookPartner, orderingApi, testData }) => {
+    const token = uniqueName('webhook-token');
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderPaid', token));
 
     const placed = await testData.orders.place();
 
     // eShop doesn't promise the order of the stock items, so both sides are sorted the same way.
     const sorted = (items: unknown) => (Array.isArray(items) ? [...items].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) : items);
     const stockItems = sorted(placed.lines.map(({ item, quantity }) => ({ ProductId: item.id, Units: quantity })));
-    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(({ type, payload }) => ({ type, orderId: payload['OrderId'], stockItems: sorted(payload['OrderStockItems']) })), { ...poll, message: `one OrderPaid notification for order ${placed.orderNumber}, with exactly its products and units` })
-      .toEqual([{ type: 'OrderPaid', orderId: placed.orderNumber, stockItems }]);
+    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber).map((notification) => ({ type: notification.type, token: notification.token, orderId: notification.payload['OrderId'], stockItems: sorted(notification.payload['OrderStockItems']) })), { ...ORDER_NOTIFICATION_POLL, message: `one OrderPaid notification for order ${placed.orderNumber}, with its token and exactly its products and units` })
+      .toEqual([{ type: 'OrderPaid', token, orderId: placed.orderNumber, stockItems }]);
+    // Webhooks hears of the payment once Ordering has saved it, so what the partner was told is what Ordering records.
+    expect((await orderingApi.getOrder(placed.orderNumber)).status, `order ${placed.orderNumber} in Ordering once the partner is notified`).toBe(ORDER_STATUS.paid);
   });
+});
+
+test.describe('Webhooks, order-paid notifications', { tag: ['@webhooks', '@ordering'] }, () => {
+  test.use({ user: 'new' });
+  test.describe.configure({ timeout: ORDER_PIPELINE_TEST_TIMEOUT });
+  // eShop posts one event's notification to every subscription it selects at once
+  // (`src/Webhooks.API/Services/WebhooksSender.cs:9-10`, Task.WhenAll), so a notification that
+  // shouldn't arrive would come with the one that does. The window covers a local delivery with a
+  // wide margin.
+  const SAME_SEND_WINDOW_MS = 5_000;
+  const poll = ORDER_NOTIFICATION_POLL;
 
   test("Webhooks - Each notification carries its own subscription's token", claims('WHK-FX-TOKEN', 'api'), async ({ webhooksApi, webhookPartner, testData }) => {
     // Two subscriptions, so a token sent to the wrong one shows.
