@@ -15,7 +15,7 @@ in `runs/<date>-<label>-<run id>-<attempt>/`:
 
 | Folder | What it is |
 | --- | --- |
-| `summary/` | The run summary, in light or dark mode (the system's, until the reader picks one with the toggle; the choice is remembered): where it ran (Environment, the `environment` input of Setup eShop tests: `Local`, the eShop each shard starts in its runner, until a QA, Release or Production environment is added), the eShop commit (linked in the repository the run tested, `ESHOP_REPOSITORY` in Setup eShop tests: our fork), the shards and the workers per shard, readiness and health, how the critical flows did (a card counting the `@critical` tests that ran, naming each failure and known bug; left out when none ran, and it blocks nothing the verdict doesn't), the run's numbers (Total, Passed, Failed with its flaky ones, Known bugs, Skipped, Total duration), the trend, hotspots per module (a test counts under the module of the row it claims, so a test tagged with every module it touches counts once), the failures by category, and every test with its error, screenshot, trace and Allure link, in a table that filters by category, module and a search over title, file and claimed rows, and sorts by test, module, category or time. Only a Regression on main has the Coverage Metrics and Regression runs tabs; a branch Regression or Scoped tests run shows its own summary and reports only. |
+| `summary/` | The run summary, in light or dark mode (the system's, until the reader picks one with the toggle; the choice is remembered): where it ran (Environment, the `environment` input of Setup eShop tests: `Local`, the eShop each shard starts in its runner, until a QA, Release or Production environment is added), the eShop commit (linked in the repository the run tested, `ESHOP_REPOSITORY` in Setup eShop tests: our fork), the shards and the workers per shard, readiness and health, how the critical flows did (a card counting the `@critical` tests that ran, naming each failure and known bug, one a line; left out when none ran, and it blocks nothing the verdict doesn't), the run's numbers (Total, Passed, Failed with its flaky ones, Known bugs, Skipped, Total duration), the trend, hotspots per module (a test counts under the module of the row it claims, so a test tagged with every module it touches counts once), the failures by category, and every test with its error, screenshot, trace and Allure link, in a table that filters by category, module, scenario kind, scenario source and a search over title, file and claimed rows (the lists match a test when any row it claims matches: the module list offers its area and each claimed row's module, the kind and source lists its rows' kinds and sources, so a test that claims no row shows only while the kind and source lists are on All), and sorts by test, module, category or time. Only a Regression on main has the Coverage Metrics and Regression runs tabs; a branch Regression or Scoped tests run shows its own summary and reports only. |
 | `allure/` | The full Allure report: every test, step and attachment, grouped by module, with Allure's own history and flaky detection. A test's page gets an "All tests" button back to the list (`allure-page.ts`), since Allure 3 has no setting for one. |
 | `playwright/` | Playwright's HTML report. It opens in light mode, whatever the system's theme, unless the reader picked Dark in its settings: its dark mode greys the tag colours. |
 
@@ -27,7 +27,7 @@ A run on `main` also updates the shared folders:
 | `badge/readiness.svg` | The README's badge: `regression · ready · 95.5% health` in green or `blocked · 82.4% health` in red. |
 | `regressions/` | The Regression runs page: every complete main run in `summary-history.jsonl`, newest first, with its readiness, health, counts, duration and commit, a health bar chart of them all, and links to its summary (only while its folder outlives this publish's `KEEP_DAYS` pruning) and its Actions run. Rebuilt by each run that adds to history. |
 | `coverage/` | The Coverage Metrics page and `coverage.json`, from the last run that measured it: the scheduled run, or one started by hand on main with "measure coverage" ticked. |
-| `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so the 90-day window has data however many runs measured it; `triage-scores.jsonl`, the last 100 Loop B scores. |
+| `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so every window has data however many runs measured it; `triage-scores.jsonl`, the last 100 Loop B scores. |
 | `triage/` | The Loop B triage page: each seeded-faults run Loop B triaged, with its score against the key and its (closed) pull request. Written by the Record triage score workflow, not by a Regression run; linked from the Regression runs page. |
 
 Scoped tests publish the same three folders for their selection: readiness, health and the expected
@@ -146,8 +146,8 @@ shard reported at all, nothing is published.
 - **Modules** and **By module** come next and show the latest measurement only. Modules is ordered
   by scenario coverage, highest first, with modules that have no catalog last; By module keeps the
   module list's order.
-- **Coverage Trend:** a card shows how Scenario Coverage, all modules, moved over the last 7, 30
-  and 90 days. Today's figure is the Scenario Coverage tile, so the card doesn't repeat it; each
+- **Coverage Trend:** a card shows how Scenario Coverage, all modules, moved over the last 3, 7
+  and 15 days. Today's figure is the Scenario Coverage tile, so the card doesn't repeat it; each
   window shows its from → to percents.
   - Each window compares today with the newest day at least that many days earlier. When the
     history is shorter, it compares with the oldest day and says "since <date> (first)". With no
@@ -165,9 +165,9 @@ shard reported at all, nothing is published.
     was recorded, it starts from the first later day that has it and says "since <date>"; when
     that is today, it shows today's figure alone, "(first counted <date>)", with no note. Why:
     old measurements never gain a count, so a window reaching back to one would otherwise show
-    "—" until it slid past it, 90 days for the longest. Today without a count shows "—".
-- **Suite Growth:** one graph, one point per day, of Scenarios Count and Tests count, with a 7, 30
-  or 90 day switch (30 without JavaScript) and a checkbox per line that shows or hides it in every
+    "—" until it slid past it, 15 days for the longest. Today without a count shows "—".
+- **Suite Growth:** one graph, one point per day, of Scenarios Count and Tests count, with a 3, 7
+  or 15 day switch (7 without JavaScript) and a checkbox per line that shows or hides it in every
   range (without JavaScript both lines show). Tests count is the run's expected count, what
   `playwright test --list` printed before the shards started: every project (preflight and
   database checks too), and a test generated in a loop once per value, so it matches the total on

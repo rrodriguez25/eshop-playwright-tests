@@ -9,6 +9,7 @@ import { escapeHtml, formatDuration, renderLayout } from './html';
 import type { RunMetadata } from './metadata';
 import type { CriticalSummary } from './critical';
 import type { TestRecord } from './types';
+import { KINDS, SOURCES } from '../types';
 import { CATEGORY_LABELS, formatRate, healthRate, type Category, type RunCounts, type Verdict } from './verdict';
 
 export interface SummaryTest extends TestRecord {
@@ -16,6 +17,14 @@ export interface SummaryTest extends TestRecord {
   area: string;
   category: Category | null;
   allureLink: string;
+  /**
+   * What the Tests table's lists filter on. A test claiming several rows matches a filter when any
+   * one of them does. `modules`: its area, then the module of each row it claims. `kinds` and
+   * `sources`: its rows' kinds and sources, empty when it claims none.
+   */
+  modules: string[];
+  kinds: string[];
+  sources: string[];
 }
 
 export interface SummaryPageInput {
@@ -82,10 +91,11 @@ function header(input: SummaryPageInput): string {
 function criticalFlows(input: SummaryPageInput): string {
   const c = input.critical;
   if (c === null) return '';
+  // One test a line: a title runs to a sentence, so several on one line are hard to tell apart.
   const failed = c.failed.length === 0 ? ''
-    : `<div class="small">Failed: ${c.failed.map((t) => e(t)).join('; ')}</div>`;
+    : `<div class="small">Failed:<ul>${c.failed.map((t) => `<li>${e(t)}</li>`).join('')}</ul></div>`;
   const bugs = c.knownBugs.length === 0 ? ''
-    : `<div class="small">Known bugs: ${c.knownBugs.map((k) => `${e(k.title)} (<code>${e(k.bug)}</code>)`).join('; ')}</div>`;
+    : `<div class="small">Known bugs:<ul>${c.knownBugs.map((k) => `<li>${e(k.title)} (<code>${e(k.bug)}</code>)</li>`).join('')}</ul></div>`;
   return `<section class="card"><h2>Critical flows: ${c.passed} of ${c.total} critical tests passed</h2>${failed}${bugs}</section>`;
 }
 
@@ -167,6 +177,12 @@ function evidence(test: SummaryTest, links: SummaryPageInput['links']): string {
   return `<div class="evidence">${parts.join('')}</div>`;
 }
 
+/** A catalog value as a list shows it: `business-rule` → "Business rule". */
+function valueLabel(value: string): string {
+  const words = value.replace(/-/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function testsTable(input: SummaryPageInput): string {
   const buttons = FILTERS.map((f, i) => `<button type="button" data-filter="${f.id}" aria-pressed="${i === 0}">${f.label}</button>`).join('');
   let shown = 0;
@@ -177,33 +193,43 @@ function testsTable(input: SummaryPageInput): string {
     if (visible) shown += 1;
     // What the search box matches: title, file and claimed rows, lower case.
     const text = [test.title, test.file, ...test.claims].join(' ').toLowerCase();
-    return `<tr data-module="${e(test.area)}" data-time="${test.durationMs}" data-text="${e(text)}" data-category="${kind}"${visible ? '' : ' hidden'}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
+    // Space-separated and padded, so the script matches a whole value: ' edge ' never matches 'edge-case'.
+    const list = (values: string[]) => e(` ${values.join(' ')} `);
+    return `<tr data-modules="${list(test.modules)}" data-kinds="${list(test.kinds)}" data-sources="${list(test.sources)}" data-time="${test.durationMs}" data-text="${e(text)}" data-category="${kind}"${visible ? '' : ' hidden'}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
 <td>${e(areaName(test.area, input.coverage))}</td><td>${label}</td><td class="small">${test.claims.map(e).join('<br>') || '—'}</td>
 <td class="num">${formatDuration(test.durationMs)}</td></tr>`;
   }).join('');
-  const modules = [...new Set(input.tests.map((t) => t.area))]
+  const modules = [...new Set(input.tests.flatMap((t) => t.modules))]
     .map((area) => ({ area, name: areaName(area, input.coverage) }))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((m) => `<option value="${e(m.area)}">${e(m.name)}</option>`).join('');
+  // The catalog's own order (happy first), keeping only values some test in the run has.
+  const options = (all: readonly string[], present: string[]) =>
+    all.filter((value) => present.includes(value)).map((value) => `<option value="${e(value)}">${e(valueLabel(value))}</option>`).join('');
+  const kinds = options(KINDS, input.tests.flatMap((t) => t.kinds));
+  const sources = options(SOURCES, input.tests.flatMap((t) => t.sources));
   const sortable = (key: string, label: string, className = '') =>
     `<th${className ? ` class="${className}"` : ''} aria-sort="none"><button type="button" data-sort="${key}">${label}</button></th>`;
   return `<section class="card"><h2>Tests</h2><div class="filters" role="group" aria-label="Show">${buttons}</div>
 <div class="table-tools"><input type="search" data-search placeholder="Search tests, files or rows" aria-label="Search tests">
-<select data-module aria-label="Module"><option value="">All modules</option>${modules}</select>
+<select data-list="modules" aria-label="Module"><option value="">All modules</option>${modules}</select>
+<select data-list="kinds" aria-label="Scenario kind"><option value="">All scenario kinds</option>${kinds}</select>
+<select data-list="sources" aria-label="Scenario source"><option value="">All scenario sources</option>${sources}</select>
 <span data-count class="muted small">Showing ${shown} of ${input.tests.length}</span></div>
 <table><thead><tr>${sortable('title', 'Test')}${sortable('module', 'Module')}${sortable('category', 'Category')}<th>Rows claimed</th>${sortable('time', 'Time', 'num')}</tr></thead>
 <tbody data-tests>${rows}</tbody></table></section>`;
 }
 
-// The category buttons, the search box and the module list combine: a row shows when it passes all
-// three. A column header sorts by that column, ascending then descending.
+// The category buttons, the search box and the module, kind and source lists combine: a row shows
+// when it passes all of them. A list matches a test when any of its values (one per claimed row) is
+// the one chosen. A column header sorts by that column, ascending then descending.
 const FILTER_SCRIPT = `
 (function () {
   var body = document.querySelector('tbody[data-tests]');
   if (!body) return;
   var rows = Array.prototype.slice.call(body.querySelectorAll('tr[data-category]'));
   var search = document.querySelector('[data-search]');
-  var module = document.querySelector('select[data-module]');
+  var lists = Array.prototype.slice.call(document.querySelectorAll('select[data-list]'));
   var count = document.querySelector('[data-count]');
   var pressed = document.querySelector('[data-filter][aria-pressed="true"]');
   var category = pressed ? pressed.getAttribute('data-filter') : 'all';
@@ -213,7 +239,9 @@ const FILTER_SCRIPT = `
     rows.forEach(function (row) {
       var text = row.getAttribute('data-text');
       row.hidden = !((category === 'all' || row.getAttribute('data-category') === category)
-        && (!module.value || row.getAttribute('data-module') === module.value)
+        && lists.every(function (list) {
+          return !list.value || row.getAttribute('data-' + list.getAttribute('data-list')).indexOf(' ' + list.value + ' ') !== -1;
+        })
         && words.every(function (word) { return text.indexOf(word) !== -1; }));
       if (!row.hidden) shown += 1;
     });
@@ -227,7 +255,7 @@ const FILTER_SCRIPT = `
     });
   });
   search.addEventListener('input', apply);
-  module.addEventListener('change', apply);
+  lists.forEach(function (list) { list.addEventListener('change', apply); });
   function key(row, by) {
     if (by === 'time') return Number(row.getAttribute('data-time'));
     var cell = by === 'title' ? row.querySelector('summary') : row.cells[by === 'module' ? 1 : 2];

@@ -7,7 +7,8 @@ import path from 'node:path';
 import { REPO_ROOT } from '../config/paths';
 import { isRecord } from '../test-tooling/json';
 import { readModules } from '../test-tooling/modules';
-import { MODULES_FILE, RUN_RESULTS_FILE, TAGS_FILE, repoRelative, SCENARIOS_DIR } from '../test-tooling/paths';
+import { MODULES_FILE, RUN_RESULTS_FILE, SCHEMA_FILE, TAGS_FILE, repoRelative, SCENARIOS_DIR } from '../test-tooling/paths';
+import { loadCatalogs } from '../test-tooling/scenarios/catalog';
 import { addBackButton } from '../test-tooling/report/allure-page';
 import { computeCoverage } from '../test-tooling/report/coverage';
 import type { RunMetadata } from '../test-tooling/report/metadata';
@@ -72,6 +73,12 @@ const { tags, problems: tagProblems } = readTagRegistry(TAGS_FILE, modules);
 const problems = [...moduleProblems, ...tagProblems].filter((p) => p.level === 'error');
 if (problems.length > 0) throw new Error(`build-report-site: ${problems.map((p) => p.message).join('; ')}`);
 
+// The catalogs only feed the summary's filters: a catalog that fails to load leaves its rows out of
+// them, and check:scenarios reports why.
+const { catalogs } = loadCatalogs(SCENARIOS_DIR, SCHEMA_FILE, modules);
+const scenarioRows = new Map(catalogs.flatMap((catalog) =>
+  catalog.scenarios.map((row) => [row.id, { module: catalog.module, kind: row.kind, source: row.source }] as const)));
+
 const resultsRoot = required('ALLURE_RESULTS_DIR');
 const allureResultDirs = existsSync(resultsRoot)
   ? readdirSync(resultsRoot, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => path.join(resultsRoot, d.name))
@@ -94,6 +101,7 @@ const outcome = buildSite({
     moduleByPrefix: new Map(modules.map((m) => [m.prefix, m.id])),
     blobBase: `${server}/${repository}/blob/${sha}/`,
   },
+  scenarioRows,
   allureResultDirs,
   expectedTests: count('EXPECTED_TESTS'),
   shards: count('SHARDS'),

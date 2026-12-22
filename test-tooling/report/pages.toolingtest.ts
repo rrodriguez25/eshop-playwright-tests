@@ -20,7 +20,8 @@ function summaryTest(overrides: Partial<SummaryTest> = {}): SummaryTest {
   return {
     title: `Catalog - Test ${line}`, file: 'tests/api/catalog.api.spec.ts', line, project: 'api', tags: ['@catalog'],
     claims: [], outcome: 'expected', status: 'passed', retries: 0, durationMs: 1000 + line, knownBug: null, error: null,
-    steps: [], evidence: {}, area: 'catalog', category: null, allureLink: `https://site/allure/#${line}`, ...overrides,
+    steps: [], evidence: {}, area: 'catalog', category: null, allureLink: `https://site/allure/#${line}`,
+    modules: [overrides.area ?? 'catalog'], kinds: [], sources: [], ...overrides,
   };
 }
 
@@ -183,13 +184,28 @@ test('Summary page - The Tests table has a search, a module filter and sortable 
   }));
 
   assert.match(html, /<input type="search" data-search placeholder="Search tests, files or rows" aria-label="Search tests">/);
-  assert.match(html, /<select data-module aria-label="Module"><option value="">All modules<\/option><option value="basket">Basket<\/option><option value="catalog">Catalog<\/option><\/select>/);
+  assert.match(html, /<select data-list="modules" aria-label="Module"><option value="">All modules<\/option><option value="basket">Basket<\/option><option value="catalog">Catalog<\/option><\/select>/);
   for (const [key, label] of [['title', 'Test'], ['module', 'Module'], ['category', 'Category'], ['time', 'Time']]) {
     assert.match(html, new RegExp(`<th[^>]*aria-sort="none"[^>]*><button type="button" data-sort="${key}">${label}</button></th>`), key);
   }
-  assert.match(html, /<tr data-module="basket" data-time="2500" data-text="basket - adds &lt;one&gt; tests\/api\/catalog\.api\.spec\.ts bsk-add" data-category=/);
+  assert.match(html, /<tr data-modules=" basket " data-kinds="  " data-sources="  " data-time="2500" data-text="basket - adds &lt;one&gt; tests\/api\/catalog\.api\.spec\.ts bsk-add" data-category=/);
   assert.match(html, /<span data-count[^>]*>Showing 0 of 2<\/span>/, 'the Failed tab starts shown: no failures here');
   assert.match(html, /<script>[\s\S]*data-sort[\s\S]*data-search[\s\S]*<\/script>/);
+});
+
+test('Summary page - Module, kind and source lists offer every value of the tests\' claimed rows, in catalog order', () => {
+  const html = renderSummaryPage(input({
+    tests: [
+      summaryTest({ title: 'Webhooks - Paid', area: 'webhooks', modules: ['webhooks', 'ordering'], kinds: ['happy', 'edge'], sources: ['business-rule', 'bug'] }),
+      summaryTest({ title: 'Catalog - Lists', area: 'catalog', kinds: ['error'], sources: ['screen'] }),
+    ],
+    coverage: COVERAGE,
+  }));
+
+  assert.match(html, /<select data-list="modules" aria-label="Module"><option value="">All modules<\/option><option value="catalog">Catalog<\/option><option value="ordering">Ordering<\/option><option value="webhooks">Webhooks<\/option><\/select>/);
+  assert.match(html, /<select data-list="kinds" aria-label="Scenario kind"><option value="">All scenario kinds<\/option><option value="happy">Happy<\/option><option value="error">Error<\/option><option value="edge">Edge<\/option><\/select>/);
+  assert.match(html, /<select data-list="sources" aria-label="Scenario source"><option value="">All scenario sources<\/option><option value="screen">Screen<\/option><option value="business-rule">Business rule<\/option><option value="bug">Bug<\/option><\/select>/);
+  assert.match(html, /<tr data-modules=" webhooks ordering " data-kinds=" happy edge " data-sources=" business-rule bug " /, 'each value of each claimed row, so any one matches');
 });
 
 test('Summary page - A run off main has no Coverage Metrics or Regression runs tab', () => {
@@ -405,15 +421,15 @@ test('Coverage page - The trend card shows today and a column per window', () =>
   assert.match(card, /<h2>Coverage Trend <span class="muted small">Scenario Coverage · All modules<\/span><\/h2>/);
   assert.doesNotMatch(card, /class="n"/, 'the Scenarios tile above already shows today\'s figure');
   assert.equal(card.match(/40% → 46%/g)?.length, 3, 'each window shows its from → to percents');
-  for (const window of ['Last 7 days', 'Last 30 days', 'Last 90 days']) assert.ok(card.includes(window), window);
+  for (const window of ['Last 3 days', 'Last 7 days', 'Last 15 days']) assert.ok(card.includes(window), window);
   assert.match(card, /<span style="color:var\(--pass\)">\+6 pts<\/span>/);
   assert.match(card, /Tests count 210 → 219 \(\+9\)/);
   assert.doesNotMatch(card, /Tested/);
   assert.match(card, /Scenarios Count 145 → 160 \(\+15\)/);
   assert.doesNotMatch(card, /Covered|Owed/);
   assert.match(card, /more scenarios tested; catalog grew/);
-  assert.equal(card.match(/since 2026-12-01 \(first\)/g)?.length, 2, '30 and 90 days reach past the first measurement');
-  assert.equal(card.match(/vs 2026-12-01/g)?.length, 1, '7 days reaches it');
+  assert.equal(card.match(/since 2026-12-01 \(first\)/g)?.length, 1, '15 days reaches past the first measurement');
+  assert.equal(card.match(/vs 2026-12-01/g)?.length, 2, '3 and 7 days reach it');
   assert.doesNotMatch(card, /[+−-]\d+%/, 'a change is written in pts, never %');
 });
 
@@ -492,13 +508,13 @@ test('Coverage page - One measurement says No earlier measurement', () => {
   assert.equal(card.match(/No earlier measurement/g)?.length, 3);
 });
 
-test('Coverage page - The graph has a 7 / 30 / 90 switch with 30 shown without script', () => {
+test('Coverage page - The graph has a 3 / 7 / 15 switch with 7 shown without script', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
 
-  for (const days of ['7', '30', '90']) assert.match(html, new RegExp(`<button type="button" data-range="${days}" aria-pressed="${days === '30'}">${days} days</button>`));
-  assert.match(html, /<div data-panel="7" hidden>/);
-  assert.match(html, /<div data-panel="30">/);
-  assert.match(html, /<div data-panel="90" hidden>/);
+  for (const days of ['3', '7', '15']) assert.match(html, new RegExp(`<button type="button" data-range="${days}" aria-pressed="${days === '7'}">${days} days</button>`));
+  assert.match(html, /<div data-panel="3" hidden>/);
+  assert.match(html, /<div data-panel="7">/);
+  assert.match(html, /<div data-panel="15" hidden>/);
   assert.match(html, /<script>[\s\S]*data-range[\s\S]*<\/script>/);
 });
 
@@ -514,13 +530,13 @@ test('Coverage page - Suite Growth is the one graph card, with no Coverage Over 
 
 test('Coverage page - Suite Growth counts scenarios and tests, in every range', () => {
   const html = renderCoveragePage(COVERAGE, [coverageEntry('2026-12-01', 0.4, 58, 145, 210), coverageEntry('2026-12-15', 0.46, 74, 160, 219)], LINKS);
-  const panels = [...html.matchAll(/<div data-panel="30">[\s\S]*?<\/svg>/g)].map((m) => m[0]);
+  const panels = [...html.matchAll(/<div data-panel="7">[\s\S]*?<\/svg>/g)].map((m) => m[0]);
 
-  assert.equal(panels.length, 1, 'one count graph for 30 days');
+  assert.equal(panels.length, 1, 'one count graph for 7 days');
   assert.match(panels[0] ?? '', /<title>Scenarios Count 2026-12-15: 160<\/title>/);
   assert.match(panels[0] ?? '', /<title>Tests count 2026-12-15: 219<\/title>/);
   assert.doesNotMatch(panels[0] ?? '', /Tested|74<\/title>/);
-  assert.equal(html.match(/<div data-panel="7" hidden>/g)?.length, 1);
+  assert.equal(html.match(/<div data-panel="3" hidden>/g)?.length, 1);
 });
 
 test('Coverage page - A checkbox per line shows or hides it in every range', () => {
@@ -546,12 +562,12 @@ test('Metadata - Versions read unknown when the packages are not where expected'
 
 test('Summary page - Critical line counts tests and names each failure and known bug', () => {
   const html = renderSummaryPage(input({
-    critical: { total: 3, passed: 1, failed: ['Ordering - Buy <b>now</b>'], knownBugs: [{ title: 'Ordering - Last unit', bug: 'issue-2026-12-18-24858' }] },
+    critical: { total: 4, passed: 1, failed: ['Ordering - Buy <b>now</b>', 'Webhooks - Paid'], knownBugs: [{ title: 'Ordering - Last unit', bug: 'issue-2026-12-18-24858' }] },
   }));
 
-  assert.ok(html.includes('Critical flows: 1 of 3 critical tests passed'));
-  assert.ok(html.includes('Ordering - Buy &lt;b&gt;now&lt;/b&gt;'));
-  assert.ok(html.includes('Ordering - Last unit (<code>issue-2026-12-18-24858</code>)'));
+  assert.ok(html.includes('Critical flows: 1 of 4 critical tests passed'));
+  assert.ok(html.includes('Failed:<ul><li>Ordering - Buy &lt;b&gt;now&lt;/b&gt;</li><li>Webhooks - Paid</li></ul>'), 'one failure a line');
+  assert.ok(html.includes('Known bugs:<ul><li>Ordering - Last unit (<code>issue-2026-12-18-24858</code>)</li></ul>'));
 });
 
 test('Summary page - No critical line when the run has no critical test', () => {

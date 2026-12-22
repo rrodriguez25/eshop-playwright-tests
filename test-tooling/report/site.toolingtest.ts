@@ -44,6 +44,10 @@ function setup(tests: TestRecord[], overrides: Partial<SiteInput> = {}, flaky: s
   const input: SiteInput = {
     siteDir, runFolder: 'runs/2026-12-14-regression-1-1', siteUrl: 'https://o.github.io/r', runResults,
     labels: { areas: new Set(['@catalog', '@ordering', '@suite']), tags: new Set(['@catalog', '@ordering', '@suite']), catalogFiles: new Map(), moduleByPrefix: new Map([['CAT', 'catalog'], ['ORD', 'ordering']]), blobBase: 'https://github.com/o/r/blob/abc/' },
+    scenarioRows: new Map([
+      ['ORD-X', { module: 'ordering', kind: 'happy', source: 'business-rule' }],
+      ['CAT-Y', { module: 'catalog', kind: 'edge', source: 'bug' }],
+    ]),
     allureResultDirs: [resultsDir], expectedTests: tests.length, shards: 1, shardsReported: 1,
     isMain: true, isScheduled: true, env: { GITHUB_RUN_ID: '1', GITHUB_SHA: 'abc' }, evidenceDir,
     generateAllure: (_dirs, output, historyPath) => {
@@ -69,6 +73,17 @@ test("Site - Summary areas file a test under its claimed row's module", () => {
   buildSite(input);
 
   assert.match(read(siteDir, 'history/summary-history.jsonl'), /"areas":\{"suite":\{"passed":1,"failed":0\},"ordering":\{"passed":1,"failed":0\}\}/);
+});
+
+test("Site - Summary filters list a test under every claimed row's module, kind and source", () => {
+  const { input, siteDir } = setup([preflight(), record({ tags: ['@ordering', '@catalog'], claims: ['ORD-X', 'CAT-Y', 'GONE-Z'] })]);
+
+  buildSite(input);
+
+  // GONE-Z is in no catalog: it adds nothing. A test that claims nothing keeps its area only.
+  const html = read(siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html');
+  assert.match(html, /<tr data-modules=" ordering catalog " data-kinds=" happy edge " data-sources=" business-rule bug " /);
+  assert.match(html, /<tr data-modules=" suite " data-kinds="  " data-sources="  " /);
 });
 
 test('Site - A complete main run writes summary, history, latest and badge', () => {

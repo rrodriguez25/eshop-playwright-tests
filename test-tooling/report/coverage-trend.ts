@@ -1,11 +1,11 @@
 /**
- * How scenario coverage moved over the last 7, 30 and 90 days, from the coverage history: one
+ * How scenario coverage moved over the last 3, 7 and 15 days, from the coverage history: one
  * point per day, and per window the change in percentage points, the covered and owed counts
  * before and after, and a note saying which of them moved. Rules: docs/reporting.md, Coverage.
  */
 import type { CoverageHistoryEntry } from './history';
 
-export const WINDOWS = [7, 30, 90] as const;
+export const WINDOWS = [3, 7, 15] as const;
 export type WindowDays = (typeof WINDOWS)[number];
 
 const DAY_MS = 24 * 60 * 60 * 1000;

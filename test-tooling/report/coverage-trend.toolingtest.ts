@@ -27,7 +27,7 @@ test('Coverage trend - A window compares today with the newest day at least N da
 });
 
 test('Coverage trend - A window longer than the history starts at the oldest day, marked sinceFirst', () => {
-  const change = windowChange(dailyPoints([day('2026-12-10', 0.4), day('2026-12-15', 0.46)]), 30);
+  const change = windowChange(dailyPoints([day('2026-12-10', 0.4), day('2026-12-15', 0.46)]), 15);
 
   assert.equal(change?.from.date, '2026-12-10');
   assert.equal(change?.sinceFirst, true);

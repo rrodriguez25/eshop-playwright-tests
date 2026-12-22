@@ -36,7 +36,7 @@ ${tile('kpi', 'Screens', pct(figures.screens), `${figures.screens.covered} of ${
 ${tile('kpi', 'Endpoints', pct(figures.endpoints), `${figures.endpoints.covered} of ${figures.endpoints.total} reached`)}</section>`;
 }
 
-const DEFAULT_RANGE: WindowDays = 30;
+const DEFAULT_RANGE: WindowDays = 7;
 const dayLabel = (entry: CoverageHistoryEntry) => entry.date.slice(0, 10);
 /** A signed whole number with a real minus sign: +16, −5, 0. */
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
@@ -109,7 +109,7 @@ function seriesToggles(lines: Line[], label: string): string {
 
 /**
  * Suite Growth: the catalog's and the suite's size, one point per day, with a window switch
- * (30 days without script) and a checkbox per line.
+ * (7 days without script) and a checkbox per line.
  */
 function suiteGrowth(daily: CoverageHistoryEntry[]): string {
   const title = 'Suite Growth';

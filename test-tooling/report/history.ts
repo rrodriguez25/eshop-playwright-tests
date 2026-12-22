@@ -49,7 +49,7 @@ export interface CoverageHistoryEntry {
   tests?: number;
 }
 
-/** Coverage history is kept by date, so the 90-day window has data however many runs measured it. */
+/** Coverage history is kept by date, so every window has data however many runs measured it, with room for longer windows. */
 export const COVERAGE_HISTORY_DAYS = 120;
 
 const isNumberOrNull = (value: unknown) => value === null || typeof value === 'number';
