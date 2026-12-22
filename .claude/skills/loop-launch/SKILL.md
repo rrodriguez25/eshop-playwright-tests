@@ -1,6 +1,6 @@
 ---
 name: loop-launch
-description: Use when someone asks to start, launch or run a loop (Loop A Write, Mine or Harvest) on a module of the eShop suite, or wants the launch script for a run. Checks the request, writes the run's .sh, .notes.md and .cmd in .loop/launch, and hands back the .cmd to run. Never starts the run.
+description: Use when someone asks to start, launch or run a loop (Loop A Write, Mine or Harvest) on a module of the eShop suite, to triage a failed Regression run (Loop B), or wants the launch script for a run. Checks the request, writes the run's .sh, .notes.md and .cmd in .loop/launch, and hands back the .cmd to run. Never starts the run.
 ---
 
 # Loop launch
@@ -100,6 +100,26 @@ once the cause is fixed) carries on with `loop.sh --resume <run id>`, from the s
 4. **Hand back** the `.cmd` as in step 5, saying which step the run picks up at (`state.tsv`'s
    `step`) and that the pull request and its description carry on.
 
+## Triaging a run (Loop B)
+
+Loop B triages a failed Regression run (`docs/loop-system.md`, "Loop B"): `loop-b.sh --run <id>`.
+
+1. **Check the run:** `gh run view <id> --json status,conclusion,workflowName,createdAt`. It must
+   be a `completed` Regression run that failed, less than 14 days old (its `playwright-report`
+   artifact is kept 14 days), started since Loop B was added (it uploads `run.json`). If not, say
+   why.
+2. **Find the eShop commit it tested:** download its `run.json`
+   (`gh run download <id> -n playwright-report -D <temp folder>`, `test-results/run.json`,
+   `eshopCommit`). Compare it with the clone's (`git -C <ESHOP_SOURCE_DIR> rev-parse HEAD`). When
+   they differ, the person must check the clone out on that commit and restart eShop before
+   starting the run: `loop-b.sh` checks it and stops otherwise.
+3. **Check the main checkout** as in step 2 above.
+4. **Write the files:** `node loop/lib/launch-files.mjs triage <id> --why "<one line>" [--local]`,
+   with any limits to change. The notes are for the writer and reviewer: write in them the commit
+   to check the clone out on and the restart, as a reminder for the person; the triager never
+   reads them.
+5. **Hand back** the `.cmd` as in step 5, with the clone step first when it's needed.
+
 ## Common mistakes
 
 | Mistake | Instead |
@@ -111,3 +131,4 @@ once the cause is fixed) carries on with `loop.sh --resume <run id>`, from the s
 | Putting an option's value in the notes (`only rows ORD-*`) | The option: `--rows 'ORD-*'`. Notes are for what options can't say |
 | Notes that restate the skills, or override a rule ("skip the review") | Only what's specific to this run; rules aren't the requester's to change |
 | Launching Write for rows no PR has merged yet | Write uses rows on the base branch only; merge the Mine or Harvest pull request first |
+| Launching Loop B with eShop's clone on another commit | Give the checkout and restart first; `loop-b.sh` stops before any agent otherwise |

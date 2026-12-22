@@ -52,7 +52,7 @@ discover scenarios ──► human approves the list ──► map pages ──�
 A coordinating session, and later a script, runs the steps in order. The approval step stays
 even when everything else is delegated: which scenarios are worth testing is a judgment call.
 
-Scripts (planned) run this unattended, per module. Loop A mines scenarios (Mine, Harvest) or
+Scripts run this unattended, per module. Loop A mines scenarios (Mine, Harvest) or
 writes tests for approved rows (Write); Loop B triages test failures. Each step is a headless
 session. The skills commit and report; only the scripts push and open pull requests. Design:
 [`loop-system.md`](loop-system.md).
@@ -117,7 +117,9 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
     `test-writer` also derives cases from acceptance criteria.
   - `test-reviewer`, written from the basket PR's review; tested on a baseline batch of
     ordering tests with known flaws.
-  - Next: the loop scripts and their agents ([`loop-system.md`](loop-system.md)).
+  - `failure-triage`, written from a blind triage of a failed seeded-faults Regression run by a
+    fresh agent working from the run's artifacts alone; the `failure-triager` agent runs it in
+    Loop B ([`loop-system.md`](loop-system.md)).
   - `test-scenario-discovery`, written from mining the basket module, tested by a fresh agent
     mining ordering, and revised from that run (evidence when eShop's tests pin a buggy status,
     wording refusals, unreachable layers, background-process timing).

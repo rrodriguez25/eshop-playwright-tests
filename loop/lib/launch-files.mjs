@@ -4,6 +4,9 @@
 //
 //   node loop/lib/launch-files.mjs <mode> <module> --why "<one line>" [options] < notes.md
 //   node loop/lib/launch-files.mjs resume <run id> --why "<one line>" [limits]
+//   node loop/lib/launch-files.mjs triage <Regression run id> --why "<one line>" [options] < notes.md
+//     Loop B (loop/loop-b.sh): files named <date>-b-triage-<run id>; options --local,
+//     --base-branch, --timeout, --max-rounds, --repeat-each, --budget-usd.
 //
 // Options are loop.sh's, passed through: --rows, --timeout, --max-rounds, --max-batches,
 // --repeat-each, --budget-usd, --usage-stop-pct, --base-branch, --local. A resume takes only the
@@ -98,6 +101,49 @@ function resume(runId, options) {
   process.exit(0);
 }
 
+// `triage <run id>`: Loop B's .sh, .notes.md and .cmd, named <date>-b-triage-<run id>. The .sh runs
+// loop/loop-b.sh on the run. Takes --local, --base-branch and the limits Loop B has; no --rows.
+const TRIAGE_NUMBER_OPTIONS = ['timeout', 'max-rounds', 'repeat-each', 'budget-usd'];
+function triage(runId, options) {
+  if (!/^\d+$/.test(runId ?? '')) fail(`triage needs a Regression run's id (the number in its URL), not '${runId ?? ''}'`);
+  const why = options.why?.trim();
+  if (!why || /[\r\n]/.test(why)) fail('--why needs one line saying what was asked for');
+  for (const name of Object.keys(options)) {
+    if (!['why', 'dir', 'date', 'local', 'base-branch', ...TRIAGE_NUMBER_OPTIONS].includes(name)) fail(`--${name} can't be given to triage: Loop B triages a run`);
+  }
+  for (const name of TRIAGE_NUMBER_OPTIONS) {
+    if (name in options && !/^\d+(\.\d+)?$/.test(options[name])) fail(`--${name} must be a number`);
+  }
+  const date = options.date ?? new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail('--date must be YYYY-MM-DD');
+  const dir = options.dir ? resolve(options.dir) : join(mainCheckout(), '.loop', 'launch');
+  const notes = process.stdin.isTTY ? '' : readFileSync(0, 'utf8').replace(/\r\n/g, '\n').trim();
+
+  mkdirSync(dir, { recursive: true });
+  let name = `${date}-b-triage-${runId}`;
+  for (let n = 2; ['.sh', '.cmd', '.notes.md'].some((ext) => existsSync(join(dir, name + ext))); n++) name = `${date}-b-triage-${runId}-${n}`;
+  const title = `Loop B, triage of run ${runId}`;
+  const args = [`loop/loop-b.sh --run ${runId}`];
+  if ('base-branch' in options) args.push(`--base-branch ${quote(options['base-branch'])}`);
+  for (const opt of TRIAGE_NUMBER_OPTIONS) if (opt in options) args.push(`--${opt} ${options[opt]}`);
+  if (options.local) args.push('--local');
+  args.push(`--notes .loop/launch/${name}.notes.md`);
+  const sh = [
+    '#!/usr/bin/env bash',
+    `# ${title}. Asked for on ${date}: ${why}`,
+    '# Run it from your own terminal; loop-b.sh refuses to start from a Claude session.',
+    'set -euo pipefail',
+    'cd "$(git rev-parse --show-toplevel)"',
+    `exec ${args.join(' \\\n  ')}`,
+    '',
+  ].join('\n');
+  writeFileSync(join(dir, `${name}.sh`), sh);
+  writeFileSync(join(dir, `${name}.notes.md`), `${notes || 'No notes: the run triages what its options say.'}\n`);
+  writeFileSync(join(dir, `${name}.cmd`), cmdFile(title));
+  for (const ext of ['.sh', '.notes.md', '.cmd']) console.log(join(dir, name + ext));
+  process.exit(0);
+}
+
 // A value for bash, in single quotes.
 function quote(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`;
@@ -105,6 +151,7 @@ function quote(value) {
 
 const { mode, module, options } = parse(process.argv.slice(2));
 if (mode === 'resume') resume(module, options);
+if (mode === 'triage') triage(module, options);
 if (!MODES.includes(mode)) fail(`mode must be one of ${MODES.join(', ')}, not '${mode ?? ''}'`);
 const why = options.why?.trim();
 if (!why || /[\r\n]/.test(why)) fail('--why needs one line saying what was asked for');

@@ -22,7 +22,8 @@ read it before changing anything.
   `test-tooling/tags/tags.json` and the modules).
 - Seeded faults: `pnpm check:seeded` (the answer key `data/seeded-faults.json` against the
   suite's test titles). Regression's Seed faults box tests the fork's `seeded-faults` branch;
-  rules in `docs/seeded-faults.md`. Loop B must never read the key.
+  rules in `docs/seeded-faults.md`. Loop B's triager must never read the key; only `loop-b.sh`
+  reads it, after the triage, to score it (`docs/loop-system.md`, "Loop B").
 - Scenario catalog: `pnpm check:scenarios`, `pnpm scenarios:report [module] [--unclaimed]`,
   `pnpm inventory:generate` (needs `ESHOP_SOURCE_DIR` in `.env`), `pnpm test:tooling`. Scripts in
   `scripts/*.ts` run with `tsx`.
