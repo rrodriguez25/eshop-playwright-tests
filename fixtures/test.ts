@@ -2,6 +2,7 @@ import { test as base, expect, type APIRequestContext } from '@playwright/test';
 import { CatalogApiService } from '../api/catalog-api-service';
 import { IdentityApiService } from '../api/identity-api-service';
 import { OrderingApiService } from '../api/ordering-api-service';
+import { WebhooksApiService } from '../api/webhooks-api-service';
 import { IdentityClient, type Credentials, type SessionState } from '../auth/identity-client';
 import { SessionStore } from '../auth/session-store';
 import { env } from '../config/env';
@@ -62,6 +63,14 @@ type ApiFixtures = {
     anonymous(): OrderingApiService;
   };
   /**
+   * The Webhooks API, called as the logged-in user the same way as `orderingApi`:
+   * `webhooksApi.as(user)` calls it as another user, `webhooksApi.anonymous()` sends no token.
+   */
+  webhooksApi: WebhooksApiService & {
+    as(user: Credentials | StaticUserKey): WebhooksApiService;
+    anonymous(): WebhooksApiService;
+  };
+  /**
    * Identity's own pages over HTTP, for tests of what Identity answers, and the sign-in requests
    * the apps it registers send. Each test gets a request context of its own, with no cookies at
    * the start, that keeps Identity's cookies between calls. `identityApi.newSession()` gives
@@ -76,6 +85,8 @@ type ApiWorkerFixtures = {
   catalogApi: CatalogApiService;
   /** Internal: the Ordering API with no token, which `orderingApi` binds to a user. Specs use `orderingApi`. */
   _orderingApi: OrderingApiService;
+  /** Internal: the Webhooks API with no token, which `webhooksApi` binds to a user. Specs use `webhooksApi`. */
+  _webhooksApi: WebhooksApiService;
 };
 
 /** eShop's databases. */
@@ -230,6 +241,22 @@ export const test = base.extend<
     };
     const as = (who?: Credentials | StaticUserKey) => _orderingApi.withToken(() => tokenFor(who));
     await use(Object.assign(as(), { as, anonymous: () => _orderingApi.withToken(undefined) }));
+  },
+  _webhooksApi: [apiServiceFixture(WebhooksApiService, env.webhooksApiUrl), { scope: 'worker', box: true }],
+  webhooksApi: async ({ _webhooksApi, identity, user, _newUser }, use) => {
+    // One token per user, fetched on the first call made as them and kept for the test.
+    const tokens = new Map<string, Promise<string>>();
+    const tokenFor = (who?: Credentials | StaticUserKey): Promise<string> => {
+      const credentials = credentialsFor(who, user, _newUser);
+      let token = tokens.get(credentials.username);
+      if (!token) {
+        token = identity.requestAccessToken(credentials, TOKEN_CLIENTS.webhooks);
+        tokens.set(credentials.username, token);
+      }
+      return token;
+    };
+    const as = (who?: Credentials | StaticUserKey) => _webhooksApi.withToken(() => tokenFor(who));
+    await use(Object.assign(as(), { as, anonymous: () => _webhooksApi.withToken(undefined) }));
   },
   // Per test, not per worker: the context holds the sign-in a test's login sets. The storage is
   // set empty so a static user's saved Identity cookie never carries over.
