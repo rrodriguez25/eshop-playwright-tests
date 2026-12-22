@@ -248,5 +248,15 @@
     "expected": "When a catalog item's price changes, every partner subscribed to CatalogItemPriceChange receives a notification for the item (POST /api/webhooks accepts that subscription)",
     "actual": "The subscription is created, the Catalog API publishes the price change, and the partner receives nothing",
     "source": "src/Webhooks.API/IntegrationEvents/ProductPriceChangedIntegrationEventHandler.cs:5-8"
+  },
+  "issue-2026-12-22-73351": {
+    "title": "Cart line total shows the unit price instead of unit price × quantity",
+    "priority": "high",
+    "status": "open",
+    "module": "basket",
+    "found": "writing",
+    "expected": "With 3 units of a $12.50 product in the bag, the line's total shows $37.50 (the summary total already multiplies by quantity)",
+    "actual": "The line's total shows $12.50, the unit price, whatever the quantity",
+    "source": "src/WebApp/Components/Pages/Cart/CartPage.razor:78-80"
   }
 }

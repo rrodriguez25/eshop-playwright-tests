@@ -32,7 +32,7 @@ export class CartPage extends BasePage {
     summaryHeading: 'Your shopping bag',
     total: 'Total',
     checkOut: 'Check out',
-    continueShopping: 'Continue shopping',
+    keepShopping: 'Keep shopping',
   } as const;
 
   readonly URL_PATH = '/cart';
@@ -60,7 +60,7 @@ export class CartPage extends BasePage {
   /** Goes to `/checkout`. */
   readonly checkOutLink: Locator;
   /** Goes to the catalog at `/`. */
-  readonly continueShoppingLink: Locator;
+  readonly keepShoppingLink: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -82,7 +82,7 @@ export class CartPage extends BasePage {
     this.summaryQuantity = this.summary.locator('.filter-badge');
     this.summaryTotal = this.summary.locator('.cart-summary-total').getByText(/^\$[\d,]+\.\d{2}$/);
     this.checkOutLink = this.summary.getByRole('link', { name: CartPage.TEXTS.checkOut });
-    this.continueShoppingLink = this.summary.getByRole('link', { name: CartPage.TEXTS.continueShopping });
+    this.keepShoppingLink = this.summary.getByRole('link', { name: CartPage.TEXTS.keepShopping });
   }
 
   /**

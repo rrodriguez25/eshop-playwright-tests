@@ -291,7 +291,7 @@
     },
     {
       "id": "BSK-ROUTE-CONTINUE",
-      "behaviour": "'Continue shopping' in the bag's summary goes back to the catalog.",
+      "behaviour": "'Keep shopping' in the bag's summary goes back to the catalog.",
       "screens": ["webapp:/cart"],
       "endpoints": [],
       "kind": "happy",
