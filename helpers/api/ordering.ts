@@ -94,9 +94,10 @@ export async function placeOrder(
  *   rejected at 1) and "the last unit" (4 steps: both paid, or one paid and one rejected);
  * - `tests/ui/ordering.ui.spec.ts`: "Order status over time" with "Order status over time,
  *   critical" (6 steps together) and "Buying, critical" (2 steps);
- * - `tests/api/webhooks.api.spec.ts`: "order-paid notifications" (12 steps: six paid at 2 each).
+ * - `tests/api/webhooks.api.spec.ts`: "order-paid notifications" (12 steps: six paid at 2 each)
+ *   and "order-shipped notifications" (2 steps: one paid).
  *
- * 33 steps, so the last order can wait 90 s + 33 × 10 s = 420 s. Other tests' orders stay out of
+ * 35 steps, so the last order can wait 90 s + 35 × 10 s = 440 s. Other tests' orders stay out of
  * the queue: they are cancelled while still submitted, when their user is cleaned up.
  */
 export const ORDER_PIPELINE_TIMEOUT = 450_000;

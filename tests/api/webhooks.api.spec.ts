@@ -1,7 +1,8 @@
 import { claims, expect, knownBug, test } from '../../fixtures/test';
 import { uniqueName } from '../../helpers/setup/unique';
 import { unreachableSubscriptionRequest } from '../../helpers/api/webhooks';
-import { ORDER_PIPELINE_TEST_TIMEOUT, ORDER_PIPELINE_TIMEOUT } from '../../helpers/api/ordering';
+import { ORDER_STATUS } from '../../api/ordering-api-service';
+import { ORDER_PIPELINE_TEST_TIMEOUT, ORDER_PIPELINE_TIMEOUT, waitForOrderStatus } from '../../helpers/api/ordering';
 import { expectToStay } from '../../helpers/retry-helper';
 
 /** A subscription id no subscription has: eShop's ids are ints counting up from 1. */
@@ -361,6 +362,28 @@ test.describe('Webhooks, order-paid notifications', { tag: ['@webhooks', '@order
     // Precondition: the subscription that stayed has been sent the notification.
     await expect.poll(tokensNotified, { ...poll, message: `order ${placed.orderNumber}'s notification to the subscription that stayed` }).toContain(keptToken);
     await expectToStay(async () => tokensNotified().filter(token => token === deletedToken), [], { forMs: SAME_SEND_WINDOW_MS, message: 'notifications to the deleted subscription' });
+  });
+});
+
+test.describe('Webhooks, order-shipped notifications', { tag: ['@webhooks', '@ordering'] }, () => {
+  test.use({ user: 'new' });
+  // An order can be shipped only once paid, which eShop does on a queue shared with every describe
+  // that lets orders run; the budget and what counts toward it are in `ORDER_PIPELINE_TIMEOUT`.
+  test.describe.configure({ timeout: ORDER_PIPELINE_TEST_TIMEOUT });
+  // Shipping publishes the event as the request saves it, and Webhooks posts the notification as
+  // soon as it handles it: seen live within a second. The timeout covers a loaded local eShop.
+  const SHIPPED_NOTIFICATION_TIMEOUT = 30_000;
+
+  test('Webhooks - An order-shipped subscriber receives OrderShipped with the order number, status Shipped and buyer name', claims('WHK-FX-ORDER-SHIPPED', 'api'), async ({ webhooksApi, webhookPartner, orderingApi, testData, loggedInUser }) => {
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('OrderShipped', uniqueName('webhook-token')));
+    const placed = await testData.orders.place();
+    await waitForOrderStatus(orderingApi, placed.orderNumber, ORDER_STATUS.paid, ORDER_PIPELINE_TIMEOUT);
+
+    await orderingApi.shipOrder(placed.orderNumber);
+
+    // The buyer's name is the one the order was placed with: Ordering stores it with the buyer.
+    await expect.poll(() => webhookPartner.notificationsAboutOrder(placed.orderNumber).map(({ type, payload }) => ({ type, orderId: payload['OrderId'], status: payload['OrderStatus'], buyerName: payload['BuyerName'] })), { timeout: SHIPPED_NOTIFICATION_TIMEOUT, intervals: [1_000], message: `one OrderShipped notification for order ${placed.orderNumber}` })
+      .toEqual([{ type: 'OrderShipped', orderId: placed.orderNumber, status: ORDER_STATUS.shipped, buyerName: loggedInUser.username }]);
   });
 });
 
