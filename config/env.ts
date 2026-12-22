@@ -18,6 +18,8 @@ export const env = {
   baseUrl: required('BASE_URL'),
   catalogApiUrl: process.env.API_CATALOG_URL ?? 'http://localhost:5222',
   orderingApiUrl: process.env.API_ORDERING_URL ?? 'http://localhost:5224',
+  /** One address in eShop's local and CI setups: Webhooks.API has a single http endpoint. */
+  webhooksApiUrl: process.env.API_WEBHOOKS_URL ?? 'http://localhost:5227',
   identityUrl: process.env.IDENTITY_URL ?? 'https://localhost:5243',
   /**
    * A Regression run against the seeded-faults eShop (docs/seeded-faults.md): no retries, since the

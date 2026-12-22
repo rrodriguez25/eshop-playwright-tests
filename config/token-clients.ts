@@ -7,8 +7,8 @@ import { env } from './env';
  * address as the redirect target (`src/eShop.AppHost/AppHost.cs:98-100`). If eShop removes a client
  * or the API's address changes, getting a token fails naming the client.
  *
- * Basket (`basketswaggerui`, scope `basket`) and Webhooks (`webhooksswaggerui`, scope `webhooks`)
- * have the same kind of client; they are added here with the first tests that call those APIs.
+ * Basket (`basketswaggerui`, scope `basket`) has the same kind of client; it is added here with
+ * the first tests that call that API.
  */
 export const TOKEN_CLIENTS = {
   ordering: {
@@ -16,6 +16,12 @@ export const TOKEN_CLIENTS = {
     clientId: 'orderingswaggerui',
     scope: 'orders',
     redirectUri: `${env.orderingApiUrl}/swagger/oauth2-redirect.html`,
+  },
+  webhooks: {
+    authority: env.identityUrl,
+    clientId: 'webhooksswaggerui',
+    scope: 'webhooks',
+    redirectUri: `${env.webhooksApiUrl}/swagger/oauth2-redirect.html`,
   },
 } as const satisfies Record<string, TokenClient>;
 
