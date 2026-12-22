@@ -104,10 +104,16 @@ export class WebhookPartner {
    * test reads only those about its own order.
    */
   notificationsAboutOrder(orderNumber: number): WebhookNotification[] {
-    return this.requests
-      .filter(request => request.method === 'POST' && request.path === HOOK_PATH)
-      .map(parseNotification)
-      .filter(notification => notification.payload['OrderId'] === orderNumber);
+    return this.notifications().filter(notification => notification.payload['OrderId'] === orderNumber);
+  }
+
+  /**
+   * The notifications eShop posted to the hook address about the catalog item `itemId`, oldest
+   * first: price changes name the item as `ProductId`
+   * (`src/Webhooks.API/IntegrationEvents/ProductPriceChangedIntegrationEvent.cs`).
+   */
+  notificationsAboutCatalogItem(itemId: number): WebhookNotification[] {
+    return this.notifications().filter(notification => notification.payload['ProductId'] === itemId);
   }
 
   /** A request subscribing this partner to `event`, with `token` when given. */
@@ -141,6 +147,13 @@ export class WebhookPartner {
       server.close(error => (error ? reject(error) : resolve()));
       server.closeAllConnections();
     });
+  }
+
+  /** Every notification eShop posted to the hook address, oldest first. */
+  private notifications(): WebhookNotification[] {
+    return this.requests
+      .filter(request => request.method === 'POST' && request.path === HOOK_PATH)
+      .map(parseNotification);
   }
 
   private async listen(): Promise<void> {

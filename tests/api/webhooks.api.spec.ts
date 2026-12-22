@@ -387,6 +387,29 @@ test.describe('Webhooks, order-shipped notifications', { tag: ['@webhooks', '@or
   });
 });
 
+test.describe('Webhooks, price-change notifications', { tag: ['@webhooks', '@catalog'] }, () => {
+  test.use({ user: 'new' });
+  // The Catalog API publishes the price change as the update request saves it
+  // (`src/Catalog.API/Apis/CatalogApi.cs:396-405`), and Webhooks posts a notification as soon as it
+  // handles an event: seen live within a second for order-shipped. The timeout covers a loaded
+  // local eShop and keeps the test inside the default test timeout.
+  const PRICE_CHANGE_NOTIFICATION_TIMEOUT = 15_000;
+
+  test('Webhooks - A price-change subscriber receives CatalogItemPriceChange with the item and its new price', claims('WHK-FX-PRICE-CHANGE', 'api'), async ({ webhooksApi, webhookPartner, catalogApi, testData }) => {
+    await webhooksApi.createSubscription(webhookPartner.subscriptionRequest('CatalogItemPriceChange', uniqueName('webhook-token')));
+    const item = await testData.catalogItems.create({ price: 23.4 });
+    const newPrice = 27.9;
+
+    await catalogApi.updateItem(item.id, { price: newPrice });
+
+    // Known bug: Webhooks handles the price-change event without notifying anyone.
+    await knownBug('issue-2026-12-21-39963', async () => {
+      await expect.poll(() => webhookPartner.notificationsAboutCatalogItem(item.id).map(({ type, payload }) => ({ type, productId: payload['ProductId'], newPrice: payload['NewPrice'] })), { timeout: PRICE_CHANGE_NOTIFICATION_TIMEOUT, intervals: [1_000], message: `one CatalogItemPriceChange notification for catalog item ${item.id}` })
+        .toEqual([{ type: 'CatalogItemPriceChange', productId: item.id, newPrice }]);
+    });
+  });
+});
+
 test.describe('Webhooks API, deleting', { tag: '@webhooks' }, () => {
   test.use({ user: 'new' });
 
