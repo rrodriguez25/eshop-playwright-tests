@@ -41,6 +41,23 @@ function report(dir) {
 }
 const section = (md, heading) => md.split(/^### /m).find((s) => s.startsWith(heading)) ?? '';
 
+test("after fix rounds, Needs attention and the checks come from the writer's last answer, each once", () => {
+  const write = { status: 'done', summary: 'x', rows: [], added: [], bugs: [], todo: ['Edit the row by hand.'], checks: [{ command: 'pnpm typecheck (round 0)', result: '0 errors' }] };
+  const dir = runDir({ write });
+  writeFileSync(join(dir, 'review-1.answer.json'), JSON.stringify({ status: 'pass', summary: 'ok', findings: [], tests: [], checks: [{ command: 'pnpm check:tags', result: '0 errors' }] }));
+  writeFileSync(join(dir, 'fix-1.answer.json'), JSON.stringify({ ...write, todo: ['Edit the row by hand.', 'Edit the row by hand.', 'Run check:seeded.'], checks: [{ command: 'pnpm typecheck', result: '0 errors' }] }));
+
+  const md = report(dir);
+
+  const attention = section(md, 'Needs attention');
+  assert.equal(attention.match(/Edit the row by hand\./g)?.length, 1);
+  assert.match(attention, /Run check:seeded\./);
+  const checks = section(md, 'Checks and cost');
+  assert.doesNotMatch(checks, /round 0/);
+  assert.match(checks, /`pnpm typecheck`: 0 errors/);
+  assert.match(checks, /`pnpm check:tags`: 0 errors/);
+});
+
 test('names the run triaged, with its eShop commit', () => {
   const md = report(runDir());
 

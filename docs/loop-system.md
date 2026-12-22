@@ -541,7 +541,10 @@ and a test that passed on a retry isn't audited.
 5. **Act**: when a finding is a test issue or an eShop bug, one `test-writer` call with those
    findings, then `test-reviewer`, with fix rounds that resume the writer's session, up to
    `--max-rounds`. A passing review's nits go to the report. Environment findings go straight to
-   the report.
+   the report. On a seeded run the writer and reviewer (never the triager) are told it's seeded:
+   its pull request never merges, so they don't edit the key or the seeded docs, and don't ask
+   for changes that would matter only if it merged. The first run stopped for a person on exactly
+   that, when a retitled test left the key naming its old title.
 6. **Publish**, unless `--local`: push the branch and open a **draft** pull request whose
    description is the report. A seeded run's is titled `Loop B on seeded run <id> (never merge)`
    and closed as soon as it opens: its fixes are right only for the seeded eShop, but the closed

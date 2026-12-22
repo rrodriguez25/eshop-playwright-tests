@@ -123,13 +123,16 @@ function body(dir) {
   if (missing.length) attention.push(`In no finding, not triaged: ${missing.join('; ')}`);
   const unknown = [...named].filter((t) => !failures.includes(t));
   if (unknown.length) attention.push(`Not among the run's failures, though a finding names them: ${unknown.join('; ')}`);
-  for (const answer of writer) attention.push(...(answer.todo ?? []));
+  // Fix rounds resume the writer's session, so its last answer is its current to-do list and
+  // checks; earlier answers' would repeat them.
+  const lastWriter = writer.at(-1);
+  attention.push(...(lastWriter?.todo ?? []));
   const lastReview = reviews.at(-1);
   if (lastReview?.status === 'pass') attention.push(...(lastReview.findings ?? []).filter((f) => f.severity === 'nit').map((f) => `Nit: \`${f.file}\`: ${f.summary}`));
   attention.push(...readLines(join(dir, 'attention.txt')));
-  if (attention.length) out.push('### Needs attention', '', tasks(attention), '');
+  if (attention.length) out.push('### Needs attention', '', tasks([...new Set(attention)]), '');
 
-  const checks = [...writer.flatMap((a) => a.checks ?? []), ...(lastReview?.checks ?? [])].map((c) => `\`${c.command}\`: ${c.result}`);
+  const checks = [...new Set([...(lastWriter?.checks ?? []), ...(lastReview?.checks ?? [])].map((c) => `\`${c.command}\`: ${c.result}`))];
   out.push('### Checks and cost', '');
   if (checks.length) out.push(list(checks), '');
   out.push(...costTable(dir));

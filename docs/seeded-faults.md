@@ -16,11 +16,15 @@ catches bugs it didn't know were coming (fault seeding, the idea behind mutation
 | --- | --- | --- | --- |
 | `seeded-line-total` | eShop bug | The fork's `seeded-faults` branch: the cart's line total shows the unit price, whatever the quantity (`CartPage.razor`) | `Basket - Line total is unit price times quantity` |
 | `seeded-continue-shopping` | Test issue | The same branch: the cart's Continue shopping link is renamed Keep shopping, a deliberate product change, so eShop is right and the test is out of date | `Basket - Continue shopping opens the catalog` |
-| `seeded-order-processor-down` | Environment | The Regression workflow: the step `Stop OrderProcessor (seeded faults)` stops eShop's background service once eShop is up, so no order leaves Submitted. Logins and databases still work, so preflight passes | The 11 ordering tests that wait for an order to move on |
+| `seeded-order-processor-down` | Environment | The Regression workflow: the step `Stop OrderProcessor (seeded faults)` stops eShop's background service once eShop is up, so no order leaves Submitted. Logins and databases still work, so preflight passes | The 11 ordering tests that wait for an order to move on, and the 7 Webhooks tests that wait for an order to be paid or shipped |
 
 `data/seeded-faults.json` is the answer key: each fault's kind, its cause and the exact titles of
 the tests it fails. `pnpm check:seeded` checks it (CI runs it): every listed title must be one test
-in the suite, so renaming a test can't quietly make the key wrong.
+in the suite, so renaming a test can't quietly make the key wrong. It can't see a new test a fault
+also breaks: the first Loop B run found 7 Webhooks tests, written after the key, failing with the
+order processor stopped. So when a seeded run fails a test the key doesn't list, and the test
+depends on what a fault breaks, add it to that fault's tests. The score lists such failures as
+extra, and they keep a fault's grouping from counting as exact.
 
 The key is for scoring Loop B's triage of a seeded run. Loop B must not read it while it triages.
 

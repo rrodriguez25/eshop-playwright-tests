@@ -23,7 +23,10 @@ For each finding:
 
 When "What to do" is wrong once you look at the code, do what the evidence says and explain it in
 `notes`. Run each other changed spec headless with `--repeat-each=2`, run `pnpm typecheck`,
-`pnpm check:scenarios` and `pnpm check:tags`, and commit.
+`pnpm check:scenarios`, `pnpm check:tags` and `pnpm check:seeded`, each as a command of its own,
+and commit.
+
+{{seeded}}
 
 Answer with the JSON this run asks for: `status` (done, or needs-human with a `reason`), a short
 `summary`, `rows` as an empty list (this run writes no new tests), what you `added` or changed, the

@@ -20,4 +20,6 @@ Answer with the JSON this run asks for: `status` (pass, changes-needed, or needs
 `reason`), a short `summary`, your `findings` most severe first, one `tests` entry per changed
 test, and the `checks` you ran with their counts.
 
+{{seeded}}
+
 {{notes}}
