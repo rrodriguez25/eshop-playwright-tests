@@ -49,10 +49,12 @@ says why in the code that makes it:
 - **A body under a media type that isn't JSON** (an item picture, `image/webp`): only the status
   and content type are checked. Its schema is a string of raw bytes, so there is nothing to
   validate; `isJsonMediaType` in `api/contract.ts` decides it.
-- **An undocumented status that is a logged bug** and would hide the behaviour a test is about
-  (a refusal answered with a status the contract doesn't list):
-  - only that status, only on the methods whose tests need it, behind a named constant that
-    cites the bug;
+- **An undocumented status, or an undocumented media type on a documented status, that is a
+  logged bug** and would hide the behaviour a test is about (a refusal answered with a status the
+  contract doesn't list, or with a body type it doesn't list for that status, such as Webhooks'
+  validation refusal, `UNDOCUMENTED_VALIDATION_REFUSAL` in `api/webhooks-api-service.ts`):
+  - only that status, or that status with that media type, only on the methods whose tests need
+    it, behind a named constant that cites the bug;
   - one `@api-contract` test keeps the check on it, inside `knownBug`, so the fix is reported;
   - every test relying on the exception carries a `pending-bug-fix` annotation saying what to
     tighten once the bug is fixed;

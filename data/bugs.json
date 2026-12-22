@@ -218,5 +218,35 @@
     "expected": "One order is paid, the other cancelled for lack of stock",
     "actual": "Both orders are paid; Catalog fails to remove the second unit",
     "source": "src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToAwaitingValidationIntegrationEventHandler.cs:20"
+  },
+  "issue-2026-12-21-46607": {
+    "title": "Webhooks: POST /api/webhooks subscribes to an event number eShop doesn't have",
+    "priority": "low",
+    "status": "open",
+    "module": "webhooks",
+    "found": "writing",
+    "expected": "A subscription to an event number none of eShop's event types has (such as 99) is refused as invalid (400) and nothing is stored, as an unknown event name is",
+    "actual": "201: Enum.TryParse accepts any number, so the subscription is stored with type 99 and can never receive a notification",
+    "source": "src/Webhooks.API/Model/WebhookSubscriptionRequest.cs:22"
+  },
+  "issue-2026-12-21-11876": {
+    "title": "Webhooks: POST /api/webhooks refuses invalid subscription values with a 400 body its OpenAPI document doesn't list",
+    "priority": "low",
+    "status": "open",
+    "module": "webhooks",
+    "found": "writing",
+    "expected": "A refusal of invalid subscription values (an address that isn't absolute, an unknown event, an empty request) answers 400 with a body the OpenAPI document lists for POST /api/webhooks, or the document lists the validation problem eShop sends",
+    "actual": "400 application/problem+json validation problem with an errors map; the document lists 400 only as an application/json string",
+    "source": "src/Webhooks.API/Extensions/RouteHandlerBuilderExtensions.cs:20"
+  },
+  "issue-2026-12-21-39963": {
+    "title": "Webhooks: a price-change subscriber is never notified when a catalog item's price changes",
+    "priority": "medium",
+    "status": "open",
+    "module": "webhooks",
+    "found": "writing",
+    "expected": "When a catalog item's price changes, every partner subscribed to CatalogItemPriceChange receives a notification for the item (POST /api/webhooks accepts that subscription)",
+    "actual": "The subscription is created, the Catalog API publishes the price change, and the partner receives nothing",
+    "source": "src/Webhooks.API/IntegrationEvents/ProductPriceChangedIntegrationEventHandler.cs:5-8"
   }
 }

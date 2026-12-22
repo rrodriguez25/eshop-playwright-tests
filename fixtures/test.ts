@@ -2,6 +2,7 @@ import { test as base, expect, type APIRequestContext } from '@playwright/test';
 import { CatalogApiService } from '../api/catalog-api-service';
 import { IdentityApiService } from '../api/identity-api-service';
 import { OrderingApiService } from '../api/ordering-api-service';
+import { WebhooksApiService } from '../api/webhooks-api-service';
 import { IdentityClient, type Credentials, type SessionState } from '../auth/identity-client';
 import { SessionStore } from '../auth/session-store';
 import { env } from '../config/env';
@@ -11,7 +12,9 @@ import { TOKEN_CLIENTS } from '../config/token-clients';
 import { createCatalogItem, type CreatedCatalogItem } from '../helpers/api/catalog';
 import { placeOrder, type PlacedOrder } from '../helpers/api/ordering';
 import type { NewCatalogItem } from '../api/catalog-api-service';
-import { staticCredentials, type StaticUserKey } from '../helpers/setup/static-users';
+import { deleteAllSubscriptions } from '../helpers/api/webhooks';
+import { staticCredentials, staticUser, staticUserKeys, type StaticUserKey } from '../helpers/setup/static-users';
+import { WebhookPartner } from '../helpers/setup/webhook-partner';
 import { cancelSubmittedOrders, createTestUser, deleteTestUser, type Address, type TestUser } from '../helpers/setup/test-users';
 import { CartPage } from '../pages/cart-page';
 import { CheckoutPage } from '../pages/checkout-page';
@@ -31,6 +34,9 @@ import { apiServiceFixture, pageFixture } from './factory';
  * gets that old.
  */
 const SESSION_MAX_AGE_MS = 50 * 60 * 1000;
+
+/** Usernames of the static users, whose data the suite never deletes. */
+const STATIC_USERNAMES = new Set(staticUserKeys.map(key => staticUser(key).username));
 
 /** One page object per screen, built on the test's page. */
 type PageFixtures = {
@@ -62,6 +68,15 @@ type ApiFixtures = {
     anonymous(): OrderingApiService;
   };
   /**
+   * The Webhooks API, called as the logged-in user the same way as `orderingApi`:
+   * `webhooksApi.as(user)` calls it as another user, `webhooksApi.anonymous()` sends no token.
+   * After the test, every subscription of a non-static user it called the API as is deleted.
+   */
+  webhooksApi: WebhooksApiService & {
+    as(user: Credentials | StaticUserKey): WebhooksApiService;
+    anonymous(): WebhooksApiService;
+  };
+  /**
    * Identity's own pages over HTTP, for tests of what Identity answers, and the sign-in requests
    * the apps it registers send. Each test gets a request context of its own, with no cookies at
    * the start, that keeps Identity's cookies between calls. `identityApi.newSession()` gives
@@ -70,12 +85,21 @@ type ApiFixtures = {
    * browser of a user who logged in to the web app.
    */
   identityApi: IdentityApiService & { newSession(session?: SessionState): Promise<IdentityApiService> };
+  /**
+   * A partner of eShop's webhooks, listening on a free port for this test and closed after it: it
+   * passes eShop's check of its grant address, unless `webhookPartner.answerGrantChecks()` makes
+   * it answer otherwise, and records what eShop sends it.
+   * `webhookPartner.subscriptionRequest('OrderPaid', token)` is the request subscribing it.
+   */
+  webhookPartner: WebhookPartner;
 };
 
 type ApiWorkerFixtures = {
   catalogApi: CatalogApiService;
   /** Internal: the Ordering API with no token, which `orderingApi` binds to a user. Specs use `orderingApi`. */
   _orderingApi: OrderingApiService;
+  /** Internal: the Webhooks API with no token, which `webhooksApi` binds to a user. Specs use `webhooksApi`. */
+  _webhooksApi: WebhooksApiService;
 };
 
 /** eShop's databases. */
@@ -230,6 +254,39 @@ export const test = base.extend<
     };
     const as = (who?: Credentials | StaticUserKey) => _orderingApi.withToken(() => tokenFor(who));
     await use(Object.assign(as(), { as, anonymous: () => _orderingApi.withToken(undefined) }));
+  },
+  _webhooksApi: [apiServiceFixture(WebhooksApiService, env.webhooksApiUrl), { scope: 'worker', box: true }],
+  webhooksApi: async ({ _webhooksApi, identity, user, _newUser }, use) => {
+    // One token per user, fetched on the first call made as them and kept for the test.
+    const tokens = new Map<string, Promise<string>>();
+    const tokenFor = (who?: Credentials | StaticUserKey): Promise<string> => {
+      const credentials = credentialsFor(who, user, _newUser);
+      let token = tokens.get(credentials.username);
+      if (!token) {
+        token = identity.requestAccessToken(credentials, TOKEN_CLIENTS.webhooks);
+        tokens.set(credentials.username, token);
+      }
+      return token;
+    };
+    const as = (who?: Credentials | StaticUserKey) => _webhooksApi.withToken(() => tokenFor(who));
+    await use(Object.assign(as(), { as, anonymous: () => _webhooksApi.withToken(undefined) }));
+    // Every subscription of a test-owned user the test called the API as is deleted after the test,
+    // so eShop stops sending notifications to an address that has gone. Their token was fetched
+    // during the test, so this works even when the user was deleted first. Static users are never
+    // subscribed.
+    const owned = [...tokens].filter(([username]) => !STATIC_USERNAMES.has(username));
+    const results = await Promise.allSettled(owned.map(([username, token]) =>
+      deleteAllSubscriptions(_webhooksApi.withToken(() => token), username)));
+    const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
+    if (errors.length > 0) throw new AggregateError(errors, `webhooksApi: subscriptions of ${errors.length} user(s) not deleted`);
+  },
+  webhookPartner: async ({}, use) => {
+    const partner = await WebhookPartner.start();
+    try {
+      await use(partner);
+    } finally {
+      await partner.close();
+    }
   },
   // Per test, not per worker: the context holds the sign-in a test's login sets. The storage is
   // set empty so a static user's saved Identity cookie never carries over.
