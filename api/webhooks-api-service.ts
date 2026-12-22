@@ -15,17 +15,12 @@ const contract = new ContractValidator('webhooks-v1', webhooksV1 as unknown as O
 /**
  * Known bug issue-2026-12-21-11876: eShop refuses a subscription request with invalid values with a
  * 400 validation problem (`application/problem+json`, `RouteHandlerBuilderExtensions.cs:20`), but
- * its contract lists the 400 only as an `application/json` string. Only `createSubscriptionStatus`
- * and `createSubscriptionInvalidFields` accept that one response unchecked, so their tests can check
- * what the refusal leaves behind; `webhooks-contract.api.spec.ts` keeps the contract check on it.
- * Remove this once the contract lists the body eShop sends.
+ * its contract lists the 400 only as an `application/json` string. Only
+ * `createSubscriptionInvalidFields` accepts that one response unchecked, so its tests can read which
+ * fields were refused; `webhooks-contract.api.spec.ts` keeps the contract check on it. Remove this
+ * once the contract lists the body eShop sends.
  */
 const UNDOCUMENTED_VALIDATION_REFUSAL = { status: 400, contentType: 'application/problem+json' } as const;
-
-/** What a refusal of invalid subscription values may carry: the invalid fields, by eShop's property names. */
-interface ValidationProblem {
-  errors?: Record<string, string[]>;
-}
 
 /**
  * The Webhooks API, called as one user: every request carries that user's access token, from the
@@ -83,12 +78,9 @@ export class WebhooksApiService {
     return Number(id);
   }
 
-  /**
-   * Status of subscribing. A validation refusal's undocumented body is accepted unchecked (see
-   * `UNDOCUMENTED_VALIDATION_REFUSAL`).
-   */
+  /** Status of subscribing. */
   async createSubscriptionStatus(subscription: WebhookSubscriptionRequest): Promise<number> {
-    return (await this.createSubscriptionResponse(subscription, { acceptUndocumentedValidationRefusal: true })).status();
+    return (await this.createSubscriptionResponse(subscription)).status();
   }
 
   /**
@@ -99,8 +91,7 @@ export class WebhooksApiService {
   async createSubscriptionInvalidFields(subscription: WebhookSubscriptionRequest): Promise<{ status: number; invalidFields: string[] }> {
     const response = await this.createSubscriptionResponse(subscription, { acceptUndocumentedValidationRefusal: true });
     if (!isValidationRefusal(response)) return { status: response.status(), invalidFields: [] };
-    const problem = (await response.json()) as ValidationProblem;
-    return { status: response.status(), invalidFields: Object.keys(problem.errors ?? {}) };
+    return { status: response.status(), invalidFields: invalidFieldsOf(await response.json()) };
   }
 
   /**
@@ -175,6 +166,20 @@ export class WebhooksApiService {
 function isValidationRefusal(response: APIResponse): boolean {
   const mediaType = (response.headers()['content-type'] ?? '').split(';')[0]?.trim().toLowerCase();
   return response.status() === UNDOCUMENTED_VALIDATION_REFUSAL.status && mediaType === UNDOCUMENTED_VALIDATION_REFUSAL.contentType;
+}
+
+/**
+ * The field names of a validation problem's `errors` map (`{ "<field>": ["<message>", …] }`).
+ * Throws when the body has no such map: the body skipped the contract check, so its shape is
+ * checked here.
+ */
+function invalidFieldsOf(problem: unknown): string[] {
+  const errors: unknown = typeof problem === 'object' && problem !== null && 'errors' in problem ? problem.errors : undefined;
+  if (typeof errors !== 'object' || errors === null || Array.isArray(errors)
+    || !Object.values(errors).every(messages => Array.isArray(messages) && messages.every(message => typeof message === 'string'))) {
+    throw new Error('POST /api/webhooks -> 400: validation problem has no errors map');
+  }
+  return Object.keys(errors);
 }
 
 function expectStatus(response: APIResponse, status: number, call: string): void {

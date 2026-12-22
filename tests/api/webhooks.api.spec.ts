@@ -263,14 +263,14 @@ test.describe('Webhooks API, event validation', { tag: '@webhooks' }, () => {
     expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
   });
 
-  test('Webhooks - POST /api/webhooks returns 400 for an event number eShop does not have', claims('WHK-VAL-EVENT-NUMBER', 'api'), async ({ webhooksApi, webhookPartner }) => {
+  test('Webhooks - POST /api/webhooks returns 400 naming the event for an event number eShop does not have', claims('WHK-VAL-EVENT-NUMBER', 'api', AWAITING_VALIDATION_BODY_FIX), async ({ webhooksApi, webhookPartner }) => {
     const request = webhookPartner.subscriptionRequest(String(NO_SUCH_EVENT_NUMBER), uniqueName('webhook-token'));
 
-    const status = await webhooksApi.createSubscriptionStatus(request);
+    const result = await webhooksApi.createSubscriptionInvalidFields(request);
 
     // Known bug: an undefined event number passes validation and is subscribed.
     await knownBug('issue-2026-12-21-46607', async () => {
-      expect(status).toBe(400);
+      expect(result).toEqual({ status: 400, invalidFields: [REQUEST_FIELD.event] });
       expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
     });
   });
