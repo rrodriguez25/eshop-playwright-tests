@@ -13,6 +13,21 @@ const API_VERSION = '1.0';
 const contract = new ContractValidator('webhooks-v1', webhooksV1 as unknown as OpenApiDocument);
 
 /**
+ * Known bug issue-2026-12-21-11876: eShop refuses a subscription request with invalid values with a
+ * 400 validation problem (`application/problem+json`, `RouteHandlerBuilderExtensions.cs:20`), but
+ * its contract lists the 400 only as an `application/json` string. Only `createSubscriptionStatus`
+ * and `createSubscriptionInvalidFields` accept that one response unchecked, so their tests can check
+ * what the refusal leaves behind; `webhooks-contract.api.spec.ts` keeps the contract check on it.
+ * Remove this once the contract lists the body eShop sends.
+ */
+const UNDOCUMENTED_VALIDATION_REFUSAL = { status: 400, contentType: 'application/problem+json' } as const;
+
+/** What a refusal of invalid subscription values may carry: the invalid fields, by eShop's property names. */
+interface ValidationProblem {
+  errors?: Record<string, string[]>;
+}
+
+/**
  * The Webhooks API, called as one user: every request carries that user's access token, from the
  * `TokenProvider` it was built with, or none when it has no provider. The API takes the user from
  * the token, so a service only sees its user's subscriptions. Specs get it from the `webhooksApi`
@@ -68,8 +83,31 @@ export class WebhooksApiService {
     return Number(id);
   }
 
-  /** Status of subscribing. */
+  /**
+   * Status of subscribing. A validation refusal's undocumented body is accepted unchecked (see
+   * `UNDOCUMENTED_VALIDATION_REFUSAL`).
+   */
   async createSubscriptionStatus(subscription: WebhookSubscriptionRequest): Promise<number> {
+    return (await this.createSubscriptionResponse(subscription, { acceptUndocumentedValidationRefusal: true })).status();
+  }
+
+  /**
+   * Status of subscribing, and the request fields eShop names as invalid, by its property names
+   * (`Url`, `GrantUrl`, `Event`); none unless it refused the request's values. A validation
+   * refusal's undocumented body is accepted unchecked (see `UNDOCUMENTED_VALIDATION_REFUSAL`).
+   */
+  async createSubscriptionInvalidFields(subscription: WebhookSubscriptionRequest): Promise<{ status: number; invalidFields: string[] }> {
+    const response = await this.createSubscriptionResponse(subscription, { acceptUndocumentedValidationRefusal: true });
+    if (!isValidationRefusal(response)) return { status: response.status(), invalidFields: [] };
+    const problem = (await response.json()) as ValidationProblem;
+    return { status: response.status(), invalidFields: Object.keys(problem.errors ?? {}) };
+  }
+
+  /**
+   * Status of subscribing, with the contract checked on every response: for the contract spec,
+   * which reports issue-2026-12-21-11876 while a validation refusal's body is undocumented.
+   */
+  async createSubscriptionCheckedStatus(subscription: WebhookSubscriptionRequest): Promise<number> {
     return (await this.createSubscriptionResponse(subscription)).status();
   }
 
@@ -88,13 +126,17 @@ export class WebhooksApiService {
       async () => this.request.get(`${this.baseUrl}/api/webhooks/${id}`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
   }
 
-  private async createSubscriptionResponse(subscription: WebhookSubscriptionRequest): Promise<APIResponse> {
+  /** `POST /api/webhooks`; see `send` for `acceptUndocumentedValidationRefusal`. */
+  private async createSubscriptionResponse(
+    subscription: WebhookSubscriptionRequest,
+    options: { acceptUndocumentedValidationRefusal?: boolean } = {},
+  ): Promise<APIResponse> {
     return this.send({ method: 'post', path: '/api/webhooks' },
       async () => this.request.post(`${this.baseUrl}/api/webhooks`, {
         params: { 'api-version': API_VERSION },
         headers: await this.headers(),
         data: subscription,
-      }));
+      }), options);
   }
 
   private async deleteSubscriptionResponse(id: number): Promise<APIResponse> {
@@ -112,12 +154,27 @@ export class WebhooksApiService {
     return this.token ? { Authorization: `Bearer ${await this.token()}` } : {};
   }
 
-  /** Sends a request and validates the response against the contract before anything reads it. */
-  private async send(operation: Operation, request: () => Promise<APIResponse>): Promise<APIResponse> {
+  /**
+   * Sends a request and validates the response against the contract before anything reads it.
+   * `acceptUndocumentedValidationRefusal` skips the check for the one response of a known bug (see
+   * `UNDOCUMENTED_VALIDATION_REFUSAL`); every other response is still checked.
+   */
+  private async send(
+    operation: Operation,
+    request: () => Promise<APIResponse>,
+    { acceptUndocumentedValidationRefusal = false }: { acceptUndocumentedValidationRefusal?: boolean } = {},
+  ): Promise<APIResponse> {
     const response = await request();
+    if (acceptUndocumentedValidationRefusal && isValidationRefusal(response)) return response;
     await contract.validate(response, operation);
     return response;
   }
+}
+
+/** Whether a response is the validation refusal of `UNDOCUMENTED_VALIDATION_REFUSAL`. */
+function isValidationRefusal(response: APIResponse): boolean {
+  const mediaType = (response.headers()['content-type'] ?? '').split(';')[0]?.trim().toLowerCase();
+  return response.status() === UNDOCUMENTED_VALIDATION_REFUSAL.status && mediaType === UNDOCUMENTED_VALIDATION_REFUSAL.contentType;
 }
 
 function expectStatus(response: APIResponse, status: number, call: string): void {

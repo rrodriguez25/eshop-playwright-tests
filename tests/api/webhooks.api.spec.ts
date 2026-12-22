@@ -11,6 +11,27 @@ const WEBHOOK_TYPE = { CatalogItemPriceChange: 1, OrderShipped: 2, OrderPaid: 3 
 /** An event number none of eShop's event types has (see `WEBHOOK_TYPE`). */
 const NO_SUCH_EVENT_NUMBER = 99;
 
+/**
+ * The request fields as eShop names them when it refuses their values: the properties of
+ * `src/Webhooks.API/Model/WebhookSubscriptionRequest.cs`.
+ */
+const REQUEST_FIELD = { url: 'Url', grantUrl: 'GrantUrl', event: 'Event' } as const;
+
+/** An address with no scheme or host: a path only, so not a full absolute address. */
+const RELATIVE_ADDRESS = '/hook';
+
+/**
+ * For tests that rely on `WebhooksApiService` accepting a validation refusal's undocumented body.
+ * Shown in the report, so the tests to tighten are easy to find once the bug is fixed.
+ */
+const AWAITING_VALIDATION_BODY_FIX = {
+  annotation: {
+    type: 'pending-bug-fix',
+    description: 'issue-2026-12-21-11876: once the contract lists the validation refusal eShop sends, ' +
+      'remove UNDOCUMENTED_VALIDATION_REFUSAL from api/webhooks-api-service.ts',
+  },
+};
+
 /** eShop and the tests run on one machine; the tolerance covers rounding of stored timestamps. */
 const CLOCK_TOLERANCE_MS = 1_000;
 
@@ -201,8 +222,46 @@ test.describe('Webhooks API, partner address check', { tag: '@webhooks' }, () =>
   });
 });
 
+test.describe('Webhooks API, address validation', { tag: '@webhooks' }, () => {
+  test.use({ user: 'new' });
+
+  test('Webhooks - POST /api/webhooks returns 400 naming the partner address when it is not absolute', claims('WHK-VAL-URL', 'api', AWAITING_VALIDATION_BODY_FIX), async ({ webhooksApi, webhookPartner }) => {
+    const request = { ...webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token')), url: RELATIVE_ADDRESS };
+
+    const result = await webhooksApi.createSubscriptionInvalidFields(request);
+
+    expect(result).toEqual({ status: 400, invalidFields: [REQUEST_FIELD.url] });
+    expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
+  });
+
+  test('Webhooks - POST /api/webhooks returns 400 naming the grant address when it is not absolute', claims('WHK-VAL-GRANT-URL', 'api', AWAITING_VALIDATION_BODY_FIX), async ({ webhooksApi, webhookPartner }) => {
+    const request = { ...webhookPartner.subscriptionRequest('OrderPaid', uniqueName('webhook-token')), grantUrl: RELATIVE_ADDRESS };
+
+    const result = await webhooksApi.createSubscriptionInvalidFields(request);
+
+    expect(result).toEqual({ status: 400, invalidFields: [REQUEST_FIELD.grantUrl] });
+    expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
+  });
+
+  test('Webhooks - POST /api/webhooks with an empty request returns 400 naming the partner address, grant address and event', claims('WHK-VAL-EMPTY-REQUEST', 'api', AWAITING_VALIDATION_BODY_FIX), async ({ webhooksApi }) => {
+    const result = await webhooksApi.createSubscriptionInvalidFields({});
+
+    expect(result.status).toBe(400);
+    expect(new Set(result.invalidFields)).toEqual(new Set([REQUEST_FIELD.url, REQUEST_FIELD.grantUrl, REQUEST_FIELD.event]));
+  });
+});
+
 test.describe('Webhooks API, event validation', { tag: '@webhooks' }, () => {
   test.use({ user: 'new' });
+
+  test('Webhooks - POST /api/webhooks returns 400 naming the event for an event name eShop does not have', claims('WHK-VAL-EVENT-UNKNOWN', 'api', AWAITING_VALIDATION_BODY_FIX), async ({ webhooksApi, webhookPartner }) => {
+    const request = webhookPartner.subscriptionRequest('OrderDelivered', uniqueName('webhook-token'));
+
+    const result = await webhooksApi.createSubscriptionInvalidFields(request);
+
+    expect(result).toEqual({ status: 400, invalidFields: [REQUEST_FIELD.event] });
+    expect(await webhooksApi.getSubscriptions(), 'no subscription was created').toEqual([]);
+  });
 
   test('Webhooks - POST /api/webhooks returns 400 for an event number eShop does not have', claims('WHK-VAL-EVENT-NUMBER', 'api'), async ({ webhooksApi, webhookPartner }) => {
     const request = webhookPartner.subscriptionRequest(String(NO_SUCH_EVENT_NUMBER), uniqueName('webhook-token'));
