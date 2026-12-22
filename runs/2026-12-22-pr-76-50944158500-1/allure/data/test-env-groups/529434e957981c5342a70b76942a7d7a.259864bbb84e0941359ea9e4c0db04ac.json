@@ -1,0 +1,1 @@
+{"id":"529434e957981c5342a70b76942a7d7a.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/ordering.api.spec.ts › Ordering API, reads › Ordering - PUT /api/orders/cancel refuses an order that does not exist","name":"Ordering - PUT /api/orders/cancel refuses an order that does not exist","status":"passed","testResultsByEnv":{"default":"a39d390ebc866f564104ffad6539e67d"}}
