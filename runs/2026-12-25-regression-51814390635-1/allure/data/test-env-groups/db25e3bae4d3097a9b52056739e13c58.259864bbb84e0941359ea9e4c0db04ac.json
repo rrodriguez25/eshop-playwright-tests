@@ -1,0 +1,1 @@
+{"id":"db25e3bae4d3097a9b52056739e13c58.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/catalog.api.spec.ts › Catalog API › GET /api/catalog/items/by › Catalog - Items by ids with no ids returns an empty list","name":"Catalog - Items by ids with no ids returns an empty list","status":"passed","testResultsByEnv":{"default":"cce8db99e65bb57040a38829022a6875"}}
