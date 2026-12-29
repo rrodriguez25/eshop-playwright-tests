@@ -1,0 +1,1 @@
+{"id":"1193105fcc72533ecc66fa4b5d706033.259864bbb84e0941359ea9e4c0db04ac","fullName":"api/ordering.api.spec.ts › Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token","name":"Ordering - PUT /api/orders/cancel returns 401 without a token","status":"skipped","testResultsByEnv":{"default":"aaf0e3c25d7d2d0e3e97cd0ac6d0f8c0"}}
