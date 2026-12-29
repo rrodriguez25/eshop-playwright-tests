@@ -1,30 +1,30 @@
 {
-  "measuredAt": "2026-12-29T17:15:14.427Z",
-  "commit": "5014644",
+  "measuredAt": "2026-12-29T22:52:21.796Z",
+  "commit": "c27e07e",
   "totals": {
     "screens": {
       "covered": 13,
       "total": 15
     },
     "endpoints": {
-      "covered": 36,
-      "total": 44
+      "covered": 35,
+      "total": 43
     },
     "scenarios": {
-      "covered": 267,
-      "total": 294
+      "covered": 265,
+      "total": 290
     },
     "ui": {
       "covered": 132,
       "total": 141
     },
     "api": {
-      "covered": 135,
-      "total": 153
+      "covered": 133,
+      "total": 149
     },
     "rows": {
-      "covered": 240,
-      "total": 267
+      "covered": 238,
+      "total": 263
     },
     "status": "high"
   },
@@ -383,7 +383,7 @@
             "tests/api/catalog-contract.api.spec.ts:77 Catalog API contract › error responses › Catalog - GET /items/{id} with an invalid id returns the documented 400",
             "tests/api/catalog-contract.api.spec.ts:81 Catalog API contract › error responses › Catalog - GET /items/{id} for a missing item returns the documented 404",
             "tests/api/catalog.api.spec.ts:375 Catalog API › GET /api/catalog/items/:id › Catalog - Item by id returns that item",
-            "tests/api/ordering.api.spec.ts:382 Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product's available stock by the units ordered"
+            "tests/api/ordering.api.spec.ts:371 Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product's available stock by the units ordered"
           ]
         },
         {
@@ -550,24 +550,24 @@
         "total": 2
       },
       "endpoints": {
-        "covered": 7,
-        "total": 7
+        "covered": 6,
+        "total": 6
       },
       "scenarios": {
-        "covered": 49,
-        "total": 61
+        "covered": 47,
+        "total": 57
       },
       "ui": {
         "covered": 22,
         "total": 24
       },
       "api": {
-        "covered": 27,
-        "total": 37
+        "covered": 25,
+        "total": 33
       },
       "rows": {
-        "covered": 46,
-        "total": 58
+        "covered": 44,
+        "total": 54
       },
       "status": "high",
       "screenItems": [
@@ -620,9 +620,9 @@
             "ORD-FX-BUY-PICKED-PAID"
           ],
           "tests": [
-            "tests/api/ordering.api.spec.ts:147 Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted",
-            "tests/api/ordering.api.spec.ts:155 Ordering API, one order › Ordering - GET /api/orders lists each order's number, date, status and total",
-            "tests/api/ordering.api.spec.ts:167 Ordering API, one order › Ordering - GET /api/orders lists only the caller's orders",
+            "tests/api/ordering.api.spec.ts:136 Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted",
+            "tests/api/ordering.api.spec.ts:144 Ordering API, one order › Ordering - GET /api/orders lists each order's number, date, status and total",
+            "tests/api/ordering.api.spec.ts:156 Ordering API, one order › Ordering - GET /api/orders lists only the caller's orders",
             "tests/ui/ordering.ui.spec.ts:22 Orders page › Ordering - Orders page says No orders yet for a user with none",
             "tests/ui/ordering.ui.spec.ts:29 Orders page › Ordering - Empty orders page's Start shopping opens the catalog",
             "tests/ui/ordering.ui.spec.ts:43 User menu › Ordering - User menu's My orders opens the orders page",
@@ -657,37 +657,18 @@
           "tests": [
             "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
             "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:100 Ordering API, a buyer of its own › Ordering - GET /api/orders is empty for a user with no orders",
-            "tests/api/ordering.api.spec.ts:155 Ordering API, one order › Ordering - GET /api/orders lists each order's number, date, status and total",
-            "tests/api/ordering.api.spec.ts:167 Ordering API, one order › Ordering - GET /api/orders lists only the caller's orders",
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:89 Ordering API, a buyer of its own › Ordering - GET /api/orders is empty for a user with no orders",
+            "tests/api/ordering.api.spec.ts:144 Ordering API, one order › Ordering - GET /api/orders lists each order's number, date, status and total",
+            "tests/api/ordering.api.spec.ts:156 Ordering API, one order › Ordering - GET /api/orders lists only the caller's orders",
             "tests/ui/ordering.ui.spec.ts:202 Orders page with orders › Ordering - Orders page lists an order's number",
             "tests/ui/ordering.ui.spec.ts:211 Orders page with orders › Ordering - Orders page shows an order's date",
             "tests/ui/ordering.ui.spec.ts:225 Orders page with orders › Ordering - Orders page shows an order's status",
             "tests/ui/ordering.ui.spec.ts:235 Orders page with orders › Ordering - Orders page shows an order's total",
             "tests/ui/ordering.ui.spec.ts:255 Orders page with orders › Ordering - Orders page leaves out another user's orders"
-          ]
-        },
-        {
-          "id": "GET /api/orders/cardtypes",
-          "covered": true,
-          "rows": [
-            "ORD-READ-CARD-TYPES",
-            "ORD-AUTHZ-API-TOKEN"
-          ],
-          "tests": [
-            "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:75 Ordering API, reads › Ordering - GET /api/orders/cardtypes lists Amex, Visa and MasterCard"
           ]
         },
         {
@@ -702,14 +683,13 @@
           "tests": [
             "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
             "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:82 Ordering API, reads › Ordering - GET /api/orders/{orderId} returns 404 for an order that does not exist",
-            "tests/api/ordering.api.spec.ts:178 Ordering API, one order › Ordering - GET /api/orders/{orderId} shows the order's status, address, lines and total",
-            "tests/api/ordering.api.spec.ts:412 Ordering API, orders eShop moves on › Ordering - Order cancelled for lack of stock names the products without stock"
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:71 Ordering API, reads › Ordering - GET /api/orders/{orderId} returns 404 for an order that does not exist",
+            "tests/api/ordering.api.spec.ts:167 Ordering API, one order › Ordering - GET /api/orders/{orderId} shows the order's status, address, lines and total",
+            "tests/api/ordering.api.spec.ts:401 Ordering API, orders eShop moves on › Ordering - Order cancelled for lack of stock names the products without stock"
           ]
         },
         {
@@ -720,22 +700,19 @@
             "ORD-WRITE-CREATE-SAME-PRODUCT",
             "ORD-WRITE-CREATE-DUPLICATE-REQUEST",
             "ORD-VAL-CREATE-EMPTY-REQUEST-ID",
-            "ORD-VAL-CREATE-CARD-NUMBER-LENGTH",
             "ORD-AUTHZ-API-TOKEN"
           ],
           "tests": [
             "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
             "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:108 Ordering API, a buyer of its own › Ordering - POST /api/orders with an empty request id returns 400 and creates no order",
-            "tests/api/ordering.api.spec.ts:147 Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted",
-            "tests/api/ordering.api.spec.ts:222 Ordering API, one order › Ordering - POST /api/orders merges a product posted twice into one line",
-            "tests/api/ordering.api.spec.ts:232 Ordering API, one order › Ordering - POST /api/orders twice with one request id creates one order",
-            "tests/api/ordering.api.spec.ts:568 Ordering API, invalid orders › Ordering - POST /api/orders with a ${digits}-digit card number creates the order",
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:97 Ordering API, a buyer of its own › Ordering - POST /api/orders with an empty request id returns 400 and creates no order",
+            "tests/api/ordering.api.spec.ts:136 Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted",
+            "tests/api/ordering.api.spec.ts:211 Ordering API, one order › Ordering - POST /api/orders merges a product posted twice into one line",
+            "tests/api/ordering.api.spec.ts:221 Ordering API, one order › Ordering - POST /api/orders twice with one request id creates one order",
             "tests/ui/ordering.ui.spec.ts:150 Placing an order › Ordering - New order starts as Submitted"
           ]
         },
@@ -750,13 +727,12 @@
           "tests": [
             "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
             "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:196 Ordering API, one order › Ordering - POST /api/orders/draft prices one line per product and creates no order",
-            "tests/api/ordering.api.spec.ts:212 Ordering API, one order › Ordering - POST /api/orders/draft merges a product posted twice into one line"
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:185 Ordering API, one order › Ordering - POST /api/orders/draft prices one line per product and creates no order",
+            "tests/api/ordering.api.spec.ts:201 Ordering API, one order › Ordering - POST /api/orders/draft merges a product posted twice into one line"
           ]
         },
         {
@@ -774,17 +750,16 @@
           "tests": [
             "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
             "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:86 Ordering API, reads › Ordering - PUT /api/orders/cancel refuses an order that does not exist",
-            "tests/api/ordering.api.spec.ts:119 Ordering API, a buyer of its own › Ordering - PUT /api/orders/cancel with an empty request id returns 400 and leaves the order Submitted",
-            "tests/api/ordering.api.spec.ts:246 Ordering API, one order › Ordering - PUT /api/orders/cancel cancels a Submitted order",
-            "tests/api/ordering.api.spec.ts:256 Ordering API, one order › Ordering - PUT /api/orders/cancel on a Cancelled order leaves it Cancelled",
-            "tests/api/ordering.api.spec.ts:357 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid",
-            "tests/api/ordering.api.spec.ts:369 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped"
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:75 Ordering API, reads › Ordering - PUT /api/orders/cancel refuses an order that does not exist",
+            "tests/api/ordering.api.spec.ts:108 Ordering API, a buyer of its own › Ordering - PUT /api/orders/cancel with an empty request id returns 400 and leaves the order Submitted",
+            "tests/api/ordering.api.spec.ts:235 Ordering API, one order › Ordering - PUT /api/orders/cancel cancels a Submitted order",
+            "tests/api/ordering.api.spec.ts:245 Ordering API, one order › Ordering - PUT /api/orders/cancel on a Cancelled order leaves it Cancelled",
+            "tests/api/ordering.api.spec.ts:346 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid",
+            "tests/api/ordering.api.spec.ts:358 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped"
           ]
         },
         {
@@ -801,16 +776,15 @@
           "tests": [
             "tests/api/ordering.api.spec.ts:42 Ordering API, no token › Ordering - GET /api/orders returns 401 without a token",
             "tests/api/ordering.api.spec.ts:46 Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - GET /api/orders/cardtypes returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:66 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
-            "tests/api/ordering.api.spec.ts:92 Ordering API, reads › Ordering - PUT /api/orders/ship refuses an order that does not exist",
-            "tests/api/ordering.api.spec.ts:131 Ordering API, a buyer of its own › Ordering - PUT /api/orders/ship with an empty request id returns 400 and leaves the order Submitted",
-            "tests/api/ordering.api.spec.ts:268 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Submitted order, which stays Submitted",
-            "tests/api/ordering.api.spec.ts:279 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Cancelled order, which stays Cancelled",
-            "tests/api/ordering.api.spec.ts:346 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/ship ships a Paid order"
+            "tests/api/ordering.api.spec.ts:50 Ordering API, no token › Ordering - POST /api/orders returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:54 Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:58 Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:62 Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token",
+            "tests/api/ordering.api.spec.ts:81 Ordering API, reads › Ordering - PUT /api/orders/ship refuses an order that does not exist",
+            "tests/api/ordering.api.spec.ts:120 Ordering API, a buyer of its own › Ordering - PUT /api/orders/ship with an empty request id returns 400 and leaves the order Submitted",
+            "tests/api/ordering.api.spec.ts:257 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Submitted order, which stays Submitted",
+            "tests/api/ordering.api.spec.ts:268 Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Cancelled order, which stays Cancelled",
+            "tests/api/ordering.api.spec.ts:335 Ordering API, orders eShop moves on › Ordering - PUT /api/orders/ship ships a Paid order"
           ]
         }
       ]
