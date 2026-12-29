@@ -144,6 +144,15 @@ test("writer lists only test issues and eShop bugs, with the writer's instructio
   assert.match(r.stdout, /test-issue.*Identity - Sign-in link.*Update TEXTS\./s);
 });
 
+test('writer findings give the bugs:add command --found triage', () => {
+  const dir = runDir();
+
+  const r = spawnSync(process.execPath, [script, 'writer', join(dir, 'triage.answer.json')], { encoding: 'utf8' });
+
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Log it: `pnpm bugs:add [^`]*--found triage/);
+});
+
 for (const [what, content] of [['malformed', '{ not json'], ['missing', null]]) {
   test(`writer fails when the triage answer is ${what}, rather than reporting nothing to do`, () => {
     const dir = mkdtempSync(join(tmpdir(), 'triage-writer-'));

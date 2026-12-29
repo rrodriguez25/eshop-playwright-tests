@@ -155,7 +155,7 @@ function writerMarkdown(triage) {
       lines.push(`   - What to do: ${f.writer ?? '(no instruction: work it out from the cause and evidence)'}`);
       if (f.kind === 'eshop-bug' && f.bug) {
         const b = f.bug;
-        const fields = [`--title ${quote(b.title)}`, `--priority ${b.priority}`, b.module ? `--module ${b.module}` : '',
+        const fields = [`--title ${quote(b.title)}`, `--priority ${b.priority}`, b.module ? `--module ${b.module}` : '', '--found triage',
           `--expected ${quote(b.expected)}`, `--actual ${quote(b.actual)}`, `--source ${quote(b.source)}`].filter(Boolean);
         lines.push(`   - Log it: \`pnpm bugs:add ${fields.join(' ')}\``);
       }
