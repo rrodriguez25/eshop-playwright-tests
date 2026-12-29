@@ -47,10 +47,6 @@ test.describe('Ordering API, no token', { tag: '@ordering' }, () => {
     expect(await orderingApi.anonymous().getOrderStatus(1)).toBe(401);
   });
 
-  test('Ordering - GET /api/orders/cardtypes returns 401 without a token', claims('ORD-AUTHZ-API-TOKEN', 'api'), async ({ orderingApi }) => {
-    expect(await orderingApi.anonymous().getCardTypesStatus()).toBe(401);
-  });
-
   test('Ordering - POST /api/orders returns 401 without a token', claims('ORD-AUTHZ-API-TOKEN', 'api'), async ({ orderingApi }) => {
     expect(await orderingApi.anonymous().createOrderStatus(anyOrder, randomUUID())).toBe(401);
   });
@@ -69,15 +65,8 @@ test.describe('Ordering API, no token', { tag: '@ordering' }, () => {
 });
 
 test.describe('Ordering API, reads', { tag: '@ordering' }, () => {
-  // Reading card types and a missing order changes nothing, so a static user will do.
+  // Reading a missing order changes nothing, so a static user will do.
   test.use({ user: 'alice' });
-
-  test('Ordering - GET /api/orders/cardtypes lists Amex, Visa and MasterCard', claims('ORD-READ-CARD-TYPES', 'api'), async ({ orderingApi }) => {
-    const cardTypes = await orderingApi.getCardTypes();
-
-    expect([...cardTypes].sort((a, b) => Number(a.id) - Number(b.id)))
-      .toEqual([{ id: 1, name: 'Amex' }, { id: 2, name: 'Visa' }, { id: 3, name: 'MasterCard' }]);
-  });
 
   test('Ordering - GET /api/orders/{orderId} returns 404 for an order that does not exist', claims('ORD-READ-DETAIL-NOT-FOUND', 'api'), async ({ orderingApi }) => {
     expect(await orderingApi.getOrderStatus(NO_SUCH_ORDER)).toBe(404);
@@ -456,7 +445,7 @@ type InvalidOrder = { what: string; change: (order: CreateOrderRequest) => Creat
  * Invalid orders grouped by the row they break: `claims()` takes literal row ids, so each row gets
  * a loop of its own over its group.
  */
-const INVALID: Record<'noItems' | 'address' | 'cardNumber' | 'expired' | 'securityNumber' | 'units', InvalidOrder[]> = {
+const INVALID: Record<'noItems' | 'address' | 'units', InvalidOrder[]> = {
   noItems: [{ what: 'no items', change: order => ({ ...order, items: [] }) }],
   address: [
     { what: 'an empty street', change: order => ({ ...order, street: '' }) },
@@ -464,15 +453,6 @@ const INVALID: Record<'noItems' | 'address' | 'cardNumber' | 'expired' | 'securi
     { what: 'an empty state', change: order => ({ ...order, state: '' }) },
     { what: 'an empty country', change: order => ({ ...order, country: '' }) },
     { what: 'an empty zip code', change: order => ({ ...order, zipCode: '' }) },
-  ],
-  cardNumber: [
-    { what: 'an 11-digit card number', change: order => ({ ...order, cardNumber: '1'.repeat(11) }) },
-    { what: 'a 20-digit card number', change: order => ({ ...order, cardNumber: '1'.repeat(20) }) },
-  ],
-  expired: [{ what: 'an expired card', change: order => ({ ...order, cardExpiration: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() }) }],
-  securityNumber: [
-    { what: 'a 2-character security number', change: order => ({ ...order, cardSecurityNumber: '12' }) },
-    { what: 'a 4-character security number', change: order => ({ ...order, cardSecurityNumber: '1234' }) },
   ],
   units: [
     { what: 'an item of 0 units', change: order => ({ ...order, items: (order.items ?? []).map(line => ({ ...line, quantity: 0 })) }) },
@@ -518,39 +498,6 @@ test.describe('Ordering API, invalid orders', { tag: '@ordering' }, () => {
       });
     });
   }
-  for (const { what, change } of INVALID.cardNumber) {
-    test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-CARD-NUMBER-LENGTH', 'api'), async ({ orderingApi, testData }) => {
-      const { status, orders } = await postInvalidOrder({ orderingApi, testData }, change);
-
-      expect(orders, 'no order should be created').toEqual([]);
-      // POST /api/orders answers 200 to an invalid order it refuses
-      await knownBug('issue-2026-12-02-05007', async () => {
-        expect(status).toBe(400);
-      });
-    });
-  }
-  for (const { what, change } of INVALID.expired) {
-    test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-CARD-EXPIRED', 'api'), async ({ orderingApi, testData }) => {
-      const { status, orders } = await postInvalidOrder({ orderingApi, testData }, change);
-
-      expect(orders, 'no order should be created').toEqual([]);
-      // POST /api/orders answers 200 to an invalid order it refuses
-      await knownBug('issue-2026-12-02-05007', async () => {
-        expect(status).toBe(400);
-      });
-    });
-  }
-  for (const { what, change } of INVALID.securityNumber) {
-    test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-SECURITY-NUMBER-LENGTH', 'api'), async ({ orderingApi, testData }) => {
-      const { status, orders } = await postInvalidOrder({ orderingApi, testData }, change);
-
-      expect(orders, 'no order should be created').toEqual([]);
-      // POST /api/orders answers 200 to an invalid order it refuses
-      await knownBug('issue-2026-12-02-05007', async () => {
-        expect(status).toBe(400);
-      });
-    });
-  }
   for (const { what, change } of INVALID.units) {
     test(`Ordering - POST /api/orders with ${what} returns 400 and creates no order`, claims('ORD-VAL-CREATE-ZERO-UNITS', 'api'), async ({ orderingApi, testData }) => {
       const { status, orders } = await postInvalidOrder({ orderingApi, testData }, change);
@@ -560,20 +507,6 @@ test.describe('Ordering API, invalid orders', { tag: '@ordering' }, () => {
       await knownBug('issue-2026-12-02-05007', async () => {
         expect(status).toBe(400);
       });
-    });
-  }
-
-  // The other side of the card number's 12-to-19-digit boundary.
-  for (const digits of [12, 19]) {
-    test(`Ordering - POST /api/orders with a ${digits}-digit card number creates the order`, claims('ORD-VAL-CREATE-CARD-NUMBER-LENGTH', 'api'), async ({ orderingApi, testData }) => {
-      const buyer = await testData.users.create();
-      const item = await testData.catalogItems.create();
-      const asBuyer = orderingApi.as(buyer);
-
-      const status = await asBuyer.createOrderStatus({ ...orderRequest(buyer, [{ item, quantity: 1 }]), cardNumber: '4'.repeat(digits) }, randomUUID());
-
-      expect(status).toBe(200);
-      expect(await asBuyer.getOrders()).toHaveLength(1);
     });
   }
 });

@@ -22,13 +22,6 @@ export interface NewIdentityUser {
   state: string;
   country: string;
   zipCode: string;
-  cardHolderName: string;
-  cardNumber: string;
-  /** eShop's card type id; seeded users use 1. */
-  cardType: number;
-  securityNumber: string;
-  /** MM/YY. */
-  expiration: string;
 }
 
 export interface IdentityUserRow {
@@ -47,15 +40,13 @@ export async function insertIdentityUser(db: Queryable, user: NewIdentityUser): 
        "Id", "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "EmailConfirmed",
        "PasswordHash", "SecurityStamp", "ConcurrencyStamp", "PhoneNumber", "PhoneNumberConfirmed",
        "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount",
-       "Name", "LastName", "Street", "City", "State", "Country", "ZipCode",
-       "CardHolderName", "CardNumber", "CardType", "SecurityNumber", "Expiration")
+       "Name", "LastName", "Street", "City", "State", "Country", "ZipCode")
      values ($1, $2, $3, $4, $5, true, $6, $7, $8, $9, false, false, true, 0,
-       $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
+       $10, $11, $12, $13, $14, $15, $16)`,
     [
       user.id, user.userName, normalize(user.userName), user.email, normalize(user.email),
       await hashPassword(user.password), securityStamp(), randomUUID(), user.phoneNumber,
       user.name, user.lastName, user.street, user.city, user.state, user.country, user.zipCode,
-      user.cardHolderName, user.cardNumber, user.cardType, user.securityNumber, user.expiration,
     ],
   );
 }

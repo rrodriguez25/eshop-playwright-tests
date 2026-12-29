@@ -48,11 +48,6 @@ export async function createTestUser(db: Database, address: Partial<Address> = {
     name: 'Test',
     lastName: 'Shopper',
     ...profile,
-    cardHolderName: 'Test Shopper',
-    cardNumber: 'XXXXXXXXXXXX4242',
-    cardType: 1,
-    securityNumber: '123',
-    expiration: cardExpiration(),
   };
   await insertIdentityUser(db, user);
   return {
@@ -97,12 +92,4 @@ export async function cancelSubmittedOrders(orderingDb: Queryable, ordering: Ord
   const results = await Promise.allSettled(orderNumbers.map(orderNumber => ordering.cancelOrder(orderNumber)));
   const errors = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []));
   if (errors.length > 0) throw new AggregateError(errors, `cancelSubmittedOrders: ${errors.length} order(s) of ${user.username} not cancelled`);
-}
-
-/** A card expiry two years from now, as MM/YY. */
-function cardExpiration(): string {
-  const date = new Date();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = String((date.getFullYear() + 2) % 100).padStart(2, '0');
-  return `${month}/${year}`;
 }

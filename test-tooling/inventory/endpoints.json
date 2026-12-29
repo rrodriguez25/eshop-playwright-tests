@@ -273,16 +273,6 @@
       "source": "api/generated/ordering.v1.openapi.json"
     },
     {
-      "id": "GET /api/orders/cardtypes",
-      "method": "GET",
-      "path": "/api/orders/cardtypes",
-      "module": "ordering",
-      "versions": [
-        "1.0"
-      ],
-      "source": "api/generated/ordering.v1.openapi.json"
-    },
-    {
       "id": "GET /api/orders/{orderId}",
       "method": "GET",
       "path": "/api/orders/{orderId}",

@@ -75,7 +75,7 @@
     "status": "open",
     "module": "ordering",
     "found": "writing",
-    "expected": "An order the validator or the domain refuses (no items, empty address field, card number not 12-19 digits, expired card, security number not 3 characters, 0 or fewer units) is answered 400, as the OpenAPI document says",
+    "expected": "An order the validator or the domain refuses (no items, empty address field, 0 or fewer units) is answered 400, as the OpenAPI document says",
     "actual": "200 with no body; no order is created, so the caller can't tell the order failed",
     "source": "src/Ordering.API/Application/Commands/IdentifiedCommandHandler.cs:99-102; src/Ordering.API/Apis/OrdersApi.cs:157-166"
   },

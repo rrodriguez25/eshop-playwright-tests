@@ -99,7 +99,7 @@
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Infrastructure/OrderingContextSeed.cs:19-24; eShop test tests/Ordering.FunctionalTests/OrderingApiTests.cs 'GetAllOrdersCardType' (status only)",
-      "status": "active",
+      "status": "retired",
       "lastUpdated": "2026-11-30"
     },
     {
@@ -385,7 +385,7 @@
       "kind": "edge",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug for the refusals. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:11 (Length(12, 19)); refusals come back 200 as in ORD-VAL-CREATE-NO-ITEMS. Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-02-05007.",
-      "status": "active",
+      "status": "retired",
       "lastUpdated": "2026-11-30"
     },
     {
@@ -396,7 +396,7 @@
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:13,24-27 (message 'Please specify a valid card expiration date'); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS, and eShop's 'AddNewOrder' test posts a 2023 expiry expecting 200. Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-02-05007.",
-      "status": "active",
+      "status": "retired",
       "lastUpdated": "2026-11-30"
     },
     {
@@ -407,7 +407,7 @@
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "Suspected eShop bug. src/Ordering.API/Application/Validations/CreateOrderCommandValidator.cs:14 (Length(3)); refusal comes back 200 as in ORD-VAL-CREATE-NO-ITEMS. Confirmed live: tests/api/ordering.api.spec.ts, bug issue-2026-12-02-05007.",
-      "status": "active",
+      "status": "retired",
       "lastUpdated": "2026-11-30"
     },
     {
@@ -524,7 +524,7 @@
       "id": "ORD-AUTHZ-API-TOKEN",
       "behaviour": "Every order request from a caller who isn't logged in is refused as unauthenticated (401).",
       "screens": [],
-      "endpoints": ["GET /api/orders", "GET /api/orders/{orderId}", "GET /api/orders/cardtypes", "POST /api/orders", "POST /api/orders/draft", "PUT /api/orders/cancel", "PUT /api/orders/ship"],
+      "endpoints": ["GET /api/orders", "GET /api/orders/{orderId}", "POST /api/orders", "POST /api/orders/draft", "PUT /api/orders/cancel", "PUT /api/orders/ship"],
       "kind": "error",
       "source": "business-rule",
       "sourceNote": "src/Ordering.API/Program.cs:21-22 (RequireAuthorization on the whole group); OpenAPI documents 401 on each. tests/api/ordering.api.spec.ts already checks GET /api/orders and GET /api/orders/cardtypes",
