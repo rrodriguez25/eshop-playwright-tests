@@ -1,6 +1,7 @@
 /**
  * The Bugs page: every eShop bug the suite found (`data/bugs.json`), newest first, with what found
- * it and, once fixed, when, by whom and with which change. It also says how far the fork's `main`
+ * it and, once fixed, when, by whom and with which change; once obsolete (eShop removed the behaviour
+ * before it was fixed), when and which change removed it. It also says how far the fork's `main`
  * is ahead of the eShop commit the suite tests. Built by a Regression run on main. Rules:
  * docs/reporting.md, docs/playwright-conventions.md §9.
  */
@@ -30,14 +31,19 @@ function driftNote(drift: EshopDrift): string {
   return `Tested eShop: ${ref}; the fork's <code>main</code> is ${commits} ahead. Catch up after a fork sync (docs/seeded-faults.md, "When ESHOP_REF moves").`;
 }
 
-/** The fix as a link (https only): `PR #n` for a pull request, `commit abc1234` for a commit. */
-function fixCell(fix: string | undefined): string {
-  if (fix === undefined) return '';
-  if (!fix.startsWith('https://')) return `<span class="muted">${e(fix)}</span>`;
-  const pr = fix.match(/\/pull\/(\d+)\/?$/);
-  const commit = fix.match(/\/commit\/([0-9a-f]{7,40})\/?$/i);
+/** A change as a link (https only): `PR #n` for a pull request, `commit abc1234` for a commit. */
+function changeLink(url: string | undefined): string {
+  if (url === undefined) return '';
+  if (!url.startsWith('https://')) return `<span class="muted">${e(url)}</span>`;
+  const pr = url.match(/\/pull\/(\d+)\/?$/);
+  const commit = url.match(/\/commit\/([0-9a-f]{7,40})\/?$/i);
   const label = pr ? `PR #${pr[1]}` : commit?.[1] ? `commit ${commit[1].slice(0, 7)}` : 'link';
-  return `<a href="${e(fix)}">${e(label)}</a>`;
+  return `<a href="${e(url)}">${e(label)}</a>`;
+}
+
+/** The fix, or for an obsolete bug the change that removed the behaviour. */
+function fixCell(bug: BugEntry): string {
+  return bug.status === 'obsolete' ? `removed in ${changeLink(bug.removedBy)}` : changeLink(bug.fix);
 }
 
 function bugCell(bug: BugEntry): string {
@@ -48,7 +54,7 @@ function bugCell(bug: BugEntry): string {
 
 function row([id, bug]: [string, BugEntry]): string {
   const found = id.slice('issue-'.length, 'issue-YYYY-MM-DD'.length);
-  const cells = [found, bugCell(bug), e(bug.module ?? ''), bug.priority, bug.found ?? '<span class="muted">not recorded</span>', bug.status, bug.fixedOn ?? '', bug.fixedBy ?? '', fixCell(bug.fix)];
+  const cells = [found, bugCell(bug), e(bug.module ?? ''), bug.priority, bug.found ?? '<span class="muted">not recorded</span>', bug.status, bug.fixedOn ?? bug.obsoleteOn ?? '', bug.fixedBy ?? '', fixCell(bug)];
   return `<tr data-bug="${e(id)}">${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
 }
 
@@ -56,19 +62,20 @@ export function renderBugsPage(bugs: Record<string, BugEntry>, drift: EshopDrift
   const entries = Object.entries(bugs);
   const count = (keep: (bug: BugEntry) => boolean) => entries.filter(([, bug]) => keep(bug)).length;
   const fixed = count((bug) => bug.status === 'fixed');
+  const obsolete = count((bug) => bug.status === 'obsolete');
   const unrecorded = count((bug) => bug.found === undefined);
   const foundBy = [...(['mining', 'writing', 'triage'] as const).map((step) => `${count((bug) => bug.found === step)} ${step}`),
     ...(unrecorded > 0 ? [`${unrecorded} not recorded`] : [])].join(' · ');
   const open = (['high', 'medium', 'low'] as const).map((priority) => `${count((bug) => bug.status === 'open' && bug.priority === priority)} ${priority}`).join(' · ');
 
-  const intro = `<section class="card"><h1>Bugs</h1><p>${entries.length} found by the suite, ${fixed} fixed</p>
+  const intro = `<section class="card"><h1>Bugs</h1><p>${entries.length} found by the suite, ${fixed} fixed${obsolete > 0 ? `, ${obsolete} obsolete` : ''}</p>
 <p class="small">Found by: ${foundBy}<br>Open: ${open}</p>
-<p class="muted small">Every eShop bug the suite logged, newest first. Found by: the step that logged it (mining scenarios, writing a test, or Loop B triaging a failed run). Fixed by: the issue fixer, or a developer (anyone else, upstream included). ${driftNote(drift)}</p></section>`;
+<p class="muted small">Every eShop bug the suite logged, newest first. Found by: the step that logged it (mining scenarios, writing a test, or Loop B triaging a failed run). Fixed by: the issue fixer, or a developer (anyone else, upstream included). Obsolete: eShop removed the behaviour before the bug was fixed; Closed on and Change say when and which change removed it. ${driftNote(drift)}</p></section>`;
   // Ids start with the date found, so sorting them newest first is by date, then by id.
   const newestFirst = [...entries].sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0));
   const table = entries.length === 0
     ? '<section class="card"><p class="placeholder">No bug found yet</p></section>'
-    : `<section class="card"><table><thead><tr><th>Found</th><th>Bug</th><th>Module</th><th>Priority</th><th>Found by</th><th>Status</th><th>Fixed on</th><th>Fixed by</th><th>Fix</th></tr></thead>
+    : `<section class="card"><table><thead><tr><th>Found</th><th>Bug</th><th>Module</th><th>Priority</th><th>Found by</th><th>Status</th><th>Closed on</th><th>Fixed by</th><th>Change</th></tr></thead>
 <tbody>${newestFirst.map(row).join('\n')}</tbody></table></section>`;
   return renderLayout({
     title: 'Bugs',

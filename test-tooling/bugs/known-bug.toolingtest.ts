@@ -91,3 +91,11 @@ test('Known bug - Soft failure inside the callback counts as the bug being prese
   assert.equal(status, 'expected');
   assert.deepEqual(annotations, ['probe-open: present']);
 });
+
+test('Known bug - Wrapper of an obsolete bug fails the test and says to retire it', () => {
+  const { status, errors, annotations } = result('an obsolete bug');
+
+  assert.equal(status, 'unexpected');
+  assert.match(errors.join('\n'), /probe-obsolete is obsolete: eShop removed the behaviour \(https:\/\/github\.com\/dotnet\/eShop\/pull\/994\)\. Retire the test and its row/);
+  assert.deepEqual(annotations, []);
+});
