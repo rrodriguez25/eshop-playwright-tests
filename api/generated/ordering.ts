@@ -296,58 +296,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/orders/cardtypes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query: {
-                    /** @description The API version, in the format 'major.minor'. */
-                    "api-version": "1.0";
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CardType"][];
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/orders/draft": {
         parameters: {
             query?: never;
@@ -425,11 +373,6 @@ export interface components {
             /** Format: int32 */
             orderNumber: number | string;
         };
-        CardType: {
-            /** Format: int32 */
-            id?: number | string;
-            name?: null | string;
-        };
         CreateOrderDraftCommand: {
             buyerId: null | string;
             items: null | components["schemas"]["BasketItem"][];
@@ -442,13 +385,7 @@ export interface components {
             state: null | string;
             country: null | string;
             zipCode: null | string;
-            cardNumber: null | string;
-            cardHolderName: null | string;
-            /** Format: date-time */
-            cardExpiration: string;
-            cardSecurityNumber: null | string;
-            /** Format: int32 */
-            cardTypeId: number | string;
+            paymentToken: null | string;
             buyer: null | string;
             items: null | components["schemas"]["BasketItem"][];
         };

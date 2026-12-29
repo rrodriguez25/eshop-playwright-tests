@@ -32,18 +32,13 @@ export interface PlacedOrder {
   lines: OrderedLine[];
 }
 
-/** The card details eShop's own checkout sends (`src/WebApp/Services/BasketState.cs:92-97`). */
-const CHECKOUT_CARD = {
-  cardNumber: '1111222233334444',
-  cardHolderName: 'TESTUSER',
-  cardSecurityNumber: '111',
-  cardTypeId: 1,
-} as const;
+/** The payment token eShop's own checkout sends (`src/WebApp/Services/BasketState.cs:100`); eShop stores no card details. */
+const CHECKOUT_PAYMENT_TOKEN = 'pm_sample_visa';
 
 /**
  * Places an order for `buyer` through `ordering`, which must be called as the buyer
  * (`orderingApi.as(buyer)`). The order is built as the web app's checkout builds it
- * (`src/WebApp/Services/BasketState.cs:78-109`).
+ * (`src/WebApp/Services/BasketState.cs:78-105`).
  *
  * The API returns no order number, and 200 even when the order isn't created, so the new order is
  * found by listing the buyer's orders before and after; exactly one must have appeared. Calls for
@@ -126,11 +121,9 @@ export type OrderBuyer = Pick<TestUser, 'id' | 'username' | 'street' | 'city' | 
 
 /**
  * The body of `POST /api/orders` for `buyer`, built as the web app's checkout builds it
- * (`src/WebApp/Services/BasketState.cs:78-109`): eShop's test card, expiring a year from now.
+ * (`src/WebApp/Services/BasketState.cs:92-102`), with its sample payment token.
  */
 export function orderRequest(buyer: OrderBuyer, lines: OrderedLine[]): CreateOrderRequest {
-  const cardExpiration = new Date();
-  cardExpiration.setFullYear(cardExpiration.getFullYear() + 1);
   return {
     userId: buyer.id,
     userName: buyer.username,
@@ -140,8 +133,7 @@ export function orderRequest(buyer: OrderBuyer, lines: OrderedLine[]): CreateOrd
     state: buyer.state,
     country: buyer.country,
     zipCode: buyer.zipCode,
-    ...CHECKOUT_CARD,
-    cardExpiration: cardExpiration.toISOString(),
+    paymentToken: CHECKOUT_PAYMENT_TOKEN,
     items: lines.map(({ item, quantity }) => ({
       id: randomUUID(),
       productId: item.id,

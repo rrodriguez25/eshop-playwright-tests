@@ -9,7 +9,6 @@ export type OrderSummary = components['schemas']['OrderSummary'];
 export type Order = components['schemas']['Order'];
 export type CreateOrderRequest = components['schemas']['CreateOrderRequest'];
 export type OrderLine = components['schemas']['BasketItem'];
-export type CardType = components['schemas']['CardType'];
 export type OrderDraftRequest = components['schemas']['CreateOrderDraftCommand'];
 export type OrderDraft = components['schemas']['OrderDraftDTO'];
 
@@ -101,13 +100,6 @@ export class OrderingApiService {
     expectStatus(response, 200, `PUT /api/orders/ship (order ${orderNumber})`);
   }
 
-  /** The card types an order can be paid with. */
-  async getCardTypes(): Promise<CardType[]> {
-    const response = await this.getCardTypesResponse();
-    expectStatus(response, 200, 'GET /api/orders/cardtypes');
-    return response.json() as Promise<CardType[]>;
-  }
-
   /** Prices an order without placing it: its lines and total. */
   async createDraft(draft: OrderDraftRequest): Promise<OrderDraft> {
     const response = await this.createDraftResponse(draft);
@@ -127,11 +119,6 @@ export class OrderingApiService {
     const response = await this.send({ method: 'get', path: '/api/orders/{orderId}' },
       async () => this.request.get(`${this.baseUrl}/api/orders/${orderId}`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
     return response.status();
-  }
-
-  /** Status of listing card types. */
-  async getCardTypesStatus(): Promise<number> {
-    return (await this.getCardTypesResponse()).status();
   }
 
   /** Status of placing an order. `requestId` is sent as given, so a test can send an empty one. */
@@ -193,11 +180,6 @@ export class OrderingApiService {
         headers: await this.headers({ 'x-requestid': requestId }),
         data: { orderNumber },
       }), options);
-  }
-
-  private async getCardTypesResponse(): Promise<APIResponse> {
-    return this.send({ method: 'get', path: '/api/orders/cardtypes' },
-      async () => this.request.get(`${this.baseUrl}/api/orders/cardtypes`, { params: { 'api-version': API_VERSION }, headers: await this.headers() }));
   }
 
   private async createDraftResponse(draft: OrderDraftRequest): Promise<APIResponse> {
