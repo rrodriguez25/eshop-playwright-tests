@@ -17,7 +17,7 @@ For each finding:
 - **test-issue, branch not given**: decide from the cause and evidence which of the two it is, and
   say which in `notes`.
 - **eshop-bug**: eShop does the wrong thing. Log it with the `pnpm bugs:add` command given (add
-  `--module` if it's missing), then wrap only the step where the bug shows in
+  `--module` if it's missing, and keep its `--found triage`: Loop B found it), then wrap only the step where the bug shows in
   `knownBug('<the id it prints>', async () => { … })`, with a one-line comment naming the bug, as
   the conventions say. Never change eShop.
 

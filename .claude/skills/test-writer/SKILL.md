@@ -110,7 +110,8 @@ written like any other row.
    generic status says so. A row without one is reported for retiring, not logged as a bug. Only
    when the test is right and eShop isn't:
    - `pnpm bugs:add --title "…" --priority <…> --module <module> --found writing --expected "…"
-     --actual "…" --source "<file:line>"`; it prints the id.
+     --actual "…" --source "<file:line>"`; it prints the id. A bug logged from a Loop B triage
+     finding uses `--found triage` instead (the command the triage gives has it).
    - Wrap only the steps where the bug shows in `knownBug('<id>', …)`, with a one-line comment
      naming the bug, last in the test. Include the navigation when the bug can surface while the
      page loads (a hang, an empty 4xx).

@@ -60,7 +60,8 @@ passes.
   it's still filed as Flaky so the reader knows it may only need a rerun. Why: there's no
   quarantine yet, and calling a failure flaky doesn't make the build work.
 - A known bug whose steps passed (`looks-fixed`) doesn't block; the banner lists it under
-  "Looks fixed, needs review" until `pnpm bugs:sync` and a person settle it.
+  "Looks fixed, needs review" until the fix is confirmed (the issue fixer, or Loop B for a fix made
+  elsewhere) and marked with `pnpm bugs:fix`.
 - The summary's banner shows readiness and health (`Ready · 95.5% health`, "No new failures");
   how they're counted is here, not on the page.
 - The suite computes both itself (`verdict.ts`); Allure has no quality gate. The summary page,

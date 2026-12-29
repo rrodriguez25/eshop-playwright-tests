@@ -1,6 +1,6 @@
 /**
  * The shape of `data/bugs.json`, its validation, and new entries. Pure: used by
- * `knownBug`, the reporter, `pnpm bugs:add` and `pnpm bugs:sync`.
+ * `knownBug`, the reporter, `pnpm bugs:add`, `pnpm bugs:sync` and `pnpm bugs:fix`.
  */
 import { randomInt } from 'node:crypto';
 
@@ -106,7 +106,7 @@ export function parseBugs(raw: unknown): Record<string, BugEntry> {
 const KNOWN_FIELDS: readonly (keyof BugEntry)[] = ['title', 'priority', 'status', 'found', ...OPTIONAL_TEXT, 'fixedOn', 'fixedBy', 'fix'];
 
 /**
- * The entry with its fields in the order the file has them, so writing it back (`bugs:sync --apply`)
+ * The entry with its fields in the order the file has them, so writing it back (`bugs:sync --apply`, `bugs:fix`)
  * changes only what it means to. Rejects fields it doesn't know, which writing back would drop.
  */
 function inFileOrder(id: string, entry: BugEntry, fileKeys: string[]): BugEntry {
