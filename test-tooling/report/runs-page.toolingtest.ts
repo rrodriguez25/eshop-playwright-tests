@@ -3,7 +3,11 @@ import { test } from 'node:test';
 import type { SummaryHistoryEntry } from './history';
 import { renderRunsPage, type RunRow } from './runs-page';
 
-const LINKS = { summary: 'https://site/latest/summary/', coverage: 'https://site/coverage/', triage: 'https://site/triage/', keepDays: 14 };
+const LINKS = { summary: 'https://site/latest/summary/', coverage: 'https://site/coverage/', triage: 'https://site/triage/', bugs: 'https://site/bugs/', keepDays: 14 };
+
+test('Runs page - Links the Bugs page', () => {
+  assert.match(renderRunsPage([], LINKS), /<a href="https:\/\/site\/bugs\/">Bugs<\/a>/);
+});
 
 test('Runs page - Has a Loop B triage tab', () => {
   assert.match(renderRunsPage([], LINKS), /<a href="https:\/\/site\/triage\/">Loop B triage<\/a>/);

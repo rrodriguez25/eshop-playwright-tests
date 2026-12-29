@@ -6,12 +6,14 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { BugEntry } from '../bugs/bug-list';
 import { isRecord } from '../json';
 import { EVIDENCE_DIR } from '../paths';
 import { labelAllureResults, type LabelContext } from './allure-results';
 import { testArea } from './area';
 import { summarizeCritical } from './critical';
 import { renderBadge } from './badge';
+import { parseDrift, renderBugsPage } from './bugs-page';
 import { percent, type CoverageReport } from './coverage';
 import { renderCoveragePage } from './coverage-page';
 import { renderRunsPage } from './runs-page';
@@ -53,6 +55,8 @@ export interface SiteInput {
   /** Runs `allure generate`; the history file is the one Allure reads and appends to. */
   generateAllure: (dirs: string[], output: string, historyPath: string, metadata: RunMetadata) => void;
   coverage: () => CoverageReport;
+  /** `data/bugs.json` at the tested suite commit, for the Bugs page a Regression on main writes. */
+  bugs: Record<string, BugEntry>;
   /** Where the run-results reporter copied screenshots and traces. */
   evidenceDir?: string;
 }
@@ -262,7 +266,15 @@ export function buildSite(input: SiteInput): SiteOutcome {
       entry: run,
       summaryHref: run.runFolder !== undefined && kept(run.runFolder) ? `../${run.runFolder}/summary/` : null,
     }));
-    write('regressions/index.html', renderRunsPage(rows, { summary: `${input.siteUrl}/latest/summary/`, coverage: `${input.siteUrl}/coverage/`, triage: `${input.siteUrl}/triage/`, keepDays }));
+    write('regressions/index.html', renderRunsPage(rows, { summary: `${input.siteUrl}/latest/summary/`, coverage: `${input.siteUrl}/coverage/`, triage: `${input.siteUrl}/triage/`, bugs: `${input.siteUrl}/bugs/`, keepDays }));
+  }
+
+  // 7b. The Bugs page: main's record of what the suite found and what got fixed.
+  if (onMain) {
+    write('bugs/index.html', renderBugsPage(input.bugs, parseDrift(input.env), {
+      summary: `${input.siteUrl}/latest/summary/`, coverage: `${input.siteUrl}/coverage/`,
+      regressions: `${input.siteUrl}/regressions/`, triage: `${input.siteUrl}/triage/`,
+    }));
   }
 
   // 8. Latest: a full copy, so it never depends on a run folder that is later pruned.

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { parseTriageScores, renderTriagePage, type TriageScoreEntry } from './triage-page';
 
-const LINKS = { summary: 'https://site/latest/summary/', coverage: 'https://site/coverage/', regressions: 'https://site/regressions/' };
+const LINKS = { summary: 'https://site/latest/summary/', coverage: 'https://site/coverage/', regressions: 'https://site/regressions/', bugs: 'https://site/bugs/' };
 
 function entry(overrides: Partial<TriageScoreEntry> = {}): TriageScoreEntry {
   return {
@@ -57,6 +57,10 @@ test('Triage page - Is a tab beside the other pages, marked current', () => {
 
   assert.match(html, /<a href="https:\/\/site\/regressions\/">Regression runs<\/a>/);
   assert.match(html, /<a href="\.\/" aria-current="page">Loop B triage<\/a>/);
+});
+
+test('Triage page - Links the Bugs page', () => {
+  assert.match(renderTriagePage([], LINKS), /<a href="https:\/\/site\/bugs\/">Bugs<\/a>/);
 });
 
 test('Triage page - Escapes what it shows', () => {

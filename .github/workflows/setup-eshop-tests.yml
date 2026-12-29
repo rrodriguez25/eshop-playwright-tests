@@ -267,11 +267,22 @@ jobs:
           echo "Expected tests: ${expected:?playwright test --list printed no total}"
           echo "expected=$expected" >> "$GITHUB_OUTPUT"
 
+      # How many commits the fork's main has past ESHOP_REF, for the Bugs page's drift note. A
+      # failure leaves the count empty, and the page says it couldn't check.
+      - name: Count the fork's commits past ESHOP_REF
+        id: drift
+        if: ${{ inputs.allure }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "ahead=$(gh api "repos/$ESHOP_REPOSITORY/compare/$ESHOP_REF...main" --jq .ahead_by)" >> "$GITHUB_OUTPUT"
+
       # The link is on the run's summary page.
       - name: Publish report to GitHub Pages
         if: ${{ hashFiles('playwright-report/index.html') != '' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          ESHOP_MAIN_AHEAD: ${{ steps.drift.outputs.ahead }}
           REPORT_LABEL: ${{ inputs.label }}
           ALLURE: ${{ inputs.allure }}
           MEASURE_COVERAGE: ${{ inputs.measure_coverage }}
