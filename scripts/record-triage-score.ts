@@ -41,5 +41,5 @@ appendJsonLine(historyFile, entry);
 const entries = parseTriageScores(existsSync(historyFile) ? readFileSync(historyFile, 'utf8') : '');
 mkdirSync(path.join(siteDir, 'triage'), { recursive: true });
 writeFileSync(path.join(siteDir, 'triage', 'index.html'),
-  renderTriagePage(entries, { summary: '../latest/summary/', coverage: '../coverage/', regressions: '../regressions/' }));
+  renderTriagePage(entries, { summary: '../latest/summary/', coverage: '../coverage/', regressions: '../regressions/', bugs: '../bugs/' }));
 console.log(`Recorded run ${runId}: kinds ${entry.kindsRight}/${entry.showed}, grouping ${entry.exact}/${entry.showed}`);

@@ -60,6 +60,7 @@ function setup(tests: TestRecord[], overrides: Partial<SiteInput> = {}, flaky: s
       writeFileSync(historyPath, `${existsSync(historyPath) ? readFileSync(historyPath, 'utf8') : ''}{"allure":"run"}\n`);
     },
     coverage: () => COVERAGE,
+    bugs: {},
     ...overrides,
   };
   return { input, siteDir, historyPaths };
@@ -176,6 +177,33 @@ test('Site - Only a Regression on main links Coverage Metrics and Regression run
     const summary = read(siteDir, `${input.runFolder}/summary/index.html`);
     assert.equal(summary.includes('>Coverage Metrics</a>'), tabs, `${name}: Coverage Metrics tab`);
     assert.equal(summary.includes('>Regression runs</a>'), tabs, `${name}: Regression runs tab`);
+  }
+});
+
+test('Site - A Regression on main writes the Bugs page with the drift from ESHOP_MAIN_AHEAD', () => {
+  const { input, siteDir } = setup([preflight(), record()], {
+    bugs: { 'issue-2026-12-01-00001': { title: 'Price filter ignores price', priority: 'high', status: 'open', found: 'writing' } },
+    env: { GITHUB_RUN_ID: '1', GITHUB_SHA: 'abc', ESHOP_REF: 'ab10e4c68fd26369578ebfb3fd1ccf3b867d0444', ESHOP_MAIN_AHEAD: '5' },
+  });
+
+  const outcome = buildSite(input);
+
+  const page = read(siteDir, 'bugs/index.html');
+  assert.ok(outcome.written.includes('bugs/index.html'));
+  assert.match(page, /Price filter ignores price/);
+  assert.match(page, /5 commits ahead/);
+});
+
+test('Site - A branch, Scoped or seeded run writes no Bugs page', () => {
+  const runs: [string, Partial<SiteInput>][] = [
+    ['branch', { isMain: false, isScheduled: false }],
+    ['scoped', { isMain: false, isScheduled: false, isScoped: true }],
+    ['seeded, even on main', { isSeeded: true }],
+  ];
+  for (const [name, overrides] of runs) {
+    const { input, siteDir } = setup([preflight(), record()], overrides);
+    buildSite(input);
+    assert.equal(existsSync(path.join(siteDir, 'bugs', 'index.html')), false, name);
   }
 });
 

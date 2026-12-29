@@ -5,9 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { REPO_ROOT } from '../config/paths';
+import { parseBugs } from '../test-tooling/bugs/bug-list';
 import { isRecord } from '../test-tooling/json';
 import { readModules } from '../test-tooling/modules';
-import { MODULES_FILE, RUN_RESULTS_FILE, SCHEMA_FILE, TAGS_FILE, repoRelative, SCENARIOS_DIR } from '../test-tooling/paths';
+import { BUGS_FILE, MODULES_FILE, RUN_RESULTS_FILE, SCHEMA_FILE, TAGS_FILE, repoRelative, SCENARIOS_DIR } from '../test-tooling/paths';
 import { loadCatalogs } from '../test-tooling/scenarios/catalog';
 import { addBackButton } from '../test-tooling/report/allure-page';
 import { computeCoverage } from '../test-tooling/report/coverage';
@@ -113,6 +114,7 @@ const outcome = buildSite({
   coverageRequested: process.env.MEASURE_COVERAGE === 'true',
   env: process.env,
   generateAllure,
+  bugs: parseBugs(JSON.parse(readFileSync(BUGS_FILE, 'utf8'))),
   coverage: () => computeCoverage(checkRepository(), new Date().toISOString(), sha.slice(0, 7)),
 });
 

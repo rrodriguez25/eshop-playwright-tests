@@ -389,7 +389,7 @@ export class CheckoutPage extends BasePage {
   rows for the catalog. Rules: [`scenario-catalog.md`](scenario-catalog.md).
 - No `test.only`. `test.skip` and `test.fixme` include a reason.
 - A known eShop bug is logged in `data/bugs.json` first, with
-  `pnpm bugs:add --title "…" --priority <high|medium|low> [--module …] [--found <mining|writing>]
+  `pnpm bugs:add --title "…" --priority <high|medium|low> [--module …] [--found <mining|writing|triage>]
   [--expected …] [--actual …] [--source …]`, which prints its id. The test then wraps only the
   steps where the bug shows: `await knownBug('<bug id>', async () => { … })`. Usually that is one
   assertion, but a bug can surface at a different step depending on the run: an empty 404 makes
@@ -398,7 +398,8 @@ export class CheckoutPage extends BasePage {
   committing it.
   - `--found` names the step that logged the bug, not where it was first suspected: `mining` when
     it is logged while mining scenarios, `writing` when a test written for a catalog row fails on
-    it (a row marked 'Suspected eShop bug.' included).
+    it (a row marked 'Suspected eShop bug.' included), `triage` when Loop B's writer logs it from
+    a failed Regression run.
   - The id is `issue-<year>-<month>-<day>-<5 random digits>`: the date the bug was logged, such as
     `issue-2026-11-25-49350`. `bugs:add` makes it; never write one by hand. Loading `bugs.json`
     rejects any other id. Ids carry no meaning, so put a one-line comment naming the bug above
@@ -414,13 +415,17 @@ export class CheckoutPage extends BasePage {
     fails after a present bug is reported as expected too. One more reason for a test of its own.
   - Once a bug is `fixed` and a run reports its wrapper `stale`, remove the wrapper.
   - A run started with `--reporter=…` replaces the configured reporters and writes no summary.
-  - After a run, `pnpm bugs:sync` suggests status changes and `pnpm bugs:sync --apply` writes
-    them. Review the diff of `data/bugs.json` like any other change. Tests never write to it.
+  - After a run, `pnpm bugs:sync` suggests status changes. `pnpm bugs:sync --apply` reopens a
+    fixed bug a test sees again, and drops its `fixedOn`, `fixedBy` and `fix`. It never marks a
+    bug fixed: a run can't know who fixed it or with what. A looks-fixed bug is confirmed first
+    (the issue fixer's suite pull request, or Loop B for a fix made elsewhere), then marked with
+    `pnpm bugs:fix <id> --by <issue-fixer|developer> --fix <link>`. Review the diff of
+    `data/bugs.json` like any other change. Tests never write to it.
   - A bug stays in `data/bugs.json` once fixed, so the file is the history of what was fixed.
     The suite tests our fork of eShop (`rrodriguez25/eShop`), where bugs are fixed through pull
-    requests: the bug's `fix` holds the link to its pull request, set when the fix is opened.
-    `bugs:sync --apply` sets `fixedOn` to the day it marks the bug fixed, and drops `fixedOn` and
-    `fix` if it reopens it. `fixedOn` is allowed only on a fixed bug.
+    requests: the bug's `fix` holds the link to its pull request (or, for a fix made elsewhere,
+    the commit). A fixed bug has `fixedOn` (the day `bugs:fix` marked it), `fixedBy` and `fix`;
+    `fixedOn` and `fixedBy` are allowed only on a fixed bug.
 
 ## 10. File organization and naming
 

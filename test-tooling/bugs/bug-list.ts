@@ -1,6 +1,6 @@
 /**
  * The shape of `data/bugs.json`, its validation, and new entries. Pure: used by
- * `knownBug`, the reporter, `pnpm bugs:add` and `pnpm bugs:sync`.
+ * `knownBug`, the reporter, `pnpm bugs:add`, `pnpm bugs:sync` and `pnpm bugs:fix`.
  */
 import { randomInt } from 'node:crypto';
 
@@ -10,12 +10,14 @@ export interface BugEntry {
   priority: 'high' | 'medium' | 'low';
   status: 'open' | 'fixed';
   module?: string;
-  found?: 'mining' | 'writing';
+  found?: 'mining' | 'writing' | 'triage';
   expected?: string;
   actual?: string;
   source?: string;
   /** The date the bug was marked fixed, `YYYY-MM-DD`. Only on a fixed bug. */
   fixedOn?: string;
+  /** Who fixed it: the issue fixer, or a developer (anyone else, upstream included). Only on a fixed bug. */
+  fixedBy?: 'issue-fixer' | 'developer';
   /** The fork's pull request that fixes it. On an open bug, a fix no run has confirmed yet. */
   fix?: string;
 }
@@ -30,7 +32,8 @@ const BUG_ID = /^issue-\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])-\d{5}$/;
 
 const PRIORITIES = ['high', 'medium', 'low'] as const;
 const STATUSES = ['open', 'fixed'] as const;
-const FOUND = ['mining', 'writing'] as const;
+const FOUND = ['mining', 'writing', 'triage'] as const;
+export const FIXED_BY = ['issue-fixer', 'developer'] as const;
 const OPTIONAL_TEXT = ['module', 'expected', 'actual', 'source'] as const;
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
@@ -76,21 +79,34 @@ export function parseBugs(raw: unknown): Record<string, BugEntry> {
       }
       entry.fixedOn = value.fixedOn;
     }
+    if (value.fixedBy !== undefined) {
+      entry.fixedBy = oneOf(id, 'fixedBy', value.fixedBy, FIXED_BY);
+      if (entry.status !== 'fixed') {
+        throw new Error(`bugs.json: "${id}".fixedBy is allowed only on a fixed bug`);
+      }
+    }
     if (value.fix !== undefined) {
       if (typeof value.fix !== 'string' || !value.fix.startsWith('https://')) {
         throw new Error(`bugs.json: "${id}".fix must be a link starting https://`);
       }
       entry.fix = value.fix;
     }
+    if (entry.status === 'fixed') {
+      const missing = (['fixedOn', 'fixedBy', 'fix'] as const).filter(field => entry[field] === undefined);
+      if (missing.length > 0) {
+        const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`;
+        throw new Error(`bugs.json: "${id}" is fixed, so it needs ${list}`);
+      }
+    }
     bugs[id] = inFileOrder(id, entry, Object.keys(value));
   }
   return bugs;
 }
 
-const KNOWN_FIELDS: readonly (keyof BugEntry)[] = ['title', 'priority', 'status', 'found', ...OPTIONAL_TEXT, 'fixedOn', 'fix'];
+const KNOWN_FIELDS: readonly (keyof BugEntry)[] = ['title', 'priority', 'status', 'found', ...OPTIONAL_TEXT, 'fixedOn', 'fixedBy', 'fix'];
 
 /**
- * The entry with its fields in the order the file has them, so writing it back (`bugs:sync --apply`)
+ * The entry with its fields in the order the file has them, so writing it back (`bugs:sync --apply`, `bugs:fix`)
  * changes only what it means to. Rejects fields it doesn't know, which writing back would drop.
  */
 function inFileOrder(id: string, entry: BugEntry, fileKeys: string[]): BugEntry {
@@ -147,6 +163,30 @@ export function addBug(bugs: Record<string, BugEntry>, id: string, bug: NewBug |
     throw new Error(`bugs.json: "${id}" could not be added`);
   }
   return { ...bugs, [id]: entry };
+}
+
+/**
+ * A copy of `bugs` with bug `id` marked fixed: `status`, `fixedOn`, `fixedBy` and `fix` set, every
+ * other field and bug as it was, key order kept (a `fix` already there is replaced in place).
+ * Throws for an unknown id, a bug already fixed, or a value `bugs.json` would reject.
+ */
+export function markFixed(bugs: Record<string, BugEntry>, id: string, change: { fixedBy: string; fix: string; fixedOn: string }): Record<string, BugEntry> {
+  const entry = bugs[id];
+  if (entry === undefined) {
+    throw new Error(`no bug "${id}" in bugs.json`);
+  }
+  if (entry.status === 'fixed') {
+    throw new Error(`bugs.json: "${id}" is already fixed`);
+  }
+  // An open bug has no fixedOn or fixedBy; a fix it already has keeps its place when overwritten.
+  const raw = { ...entry, status: 'fixed', fixedOn: change.fixedOn, fixedBy: change.fixedBy, fix: change.fix };
+  const fixed = parseBugs({ [id]: raw })[id];
+  if (fixed === undefined) {
+    throw new Error(`bugs.json: "${id}" could not be marked fixed`);
+  }
+  const updated: Record<string, BugEntry> = {};
+  for (const [key, value] of Object.entries(bugs)) updated[key] = key === id ? fixed : { ...value };
+  return updated;
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

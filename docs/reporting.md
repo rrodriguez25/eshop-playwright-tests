@@ -29,6 +29,7 @@ A run on `main` also updates the shared folders:
 | `coverage/` | The Coverage Metrics page and `coverage.json`, from the last run that measured it: the scheduled run, or one started by hand on main with "measure coverage" ticked. |
 | `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so every window has data however many runs measured it; `triage-scores.jsonl`, the last 100 Loop B scores. |
 | `triage/` | The Loop B triage page: each seeded-faults run Loop B triaged, with its score against the key and its (closed) pull request. Written by the Record triage score workflow, not by a Regression run; linked from the Regression runs page. |
+| `bugs/` | The Bugs page: every eShop bug in `data/bugs.json` at the run's commit, newest first, with what found it (mining, writing or Loop B's triage) and, once fixed, when, by whom (the issue fixer or a developer) and the link to the fix. It also notes how many commits the fork's `main` is ahead of `ESHOP_REF`, counted by the workflow's drift step (`ESHOP_MAIN_AHEAD`); when that count fails, the page says it couldn't check. Rebuilt by each Regression on main; linked from the Regression runs and Loop B triage pages. |
 
 Scoped tests publish the same three folders for their selection: readiness, health and the expected
 count cover only the tests they selected, and the page is titled `Scoped tests on <branch>`. A
@@ -59,7 +60,8 @@ passes.
   it's still filed as Flaky so the reader knows it may only need a rerun. Why: there's no
   quarantine yet, and calling a failure flaky doesn't make the build work.
 - A known bug whose steps passed (`looks-fixed`) doesn't block; the banner lists it under
-  "Looks fixed, needs review" until `pnpm bugs:sync` and a person settle it.
+  "Looks fixed, needs review" until the fix is confirmed (the issue fixer, or Loop B for a fix made
+  elsewhere) and marked with `pnpm bugs:fix`.
 - The summary's banner shows readiness and health (`Ready · 95.5% health`, "No new failures");
   how they're counted is here, not on the page.
 - The suite computes both itself (`verdict.ts`); Allure has no quality gate. The summary page,

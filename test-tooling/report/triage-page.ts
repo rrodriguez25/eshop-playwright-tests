@@ -48,7 +48,7 @@ function row(entry: TriageScoreEntry): string {
 }
 
 /** `entries` oldest first, as the history file keeps them; the table lists them newest first. */
-export function renderTriagePage(entries: TriageScoreEntry[], links: { summary: string; coverage: string; regressions: string }): string {
+export function renderTriagePage(entries: TriageScoreEntry[], links: { summary: string; coverage: string; regressions: string; bugs: string }): string {
   const intro = `<section class="card"><h1>Loop B triage</h1><p class="muted small">Each Regression run with seeded faults that Loop B triaged, newest first.
 The triager works blind; the score compares its findings with the faults' answer key. Kinds: faults whose failed tests it filed under the right kind. Grouping: faults it held in exactly one finding. Each counts only the faults that made tests fail. A seeded run's pull request is closed as soon as it opens: it never merges.</p></section>`;
   const body = entries.length === 0
@@ -62,6 +62,7 @@ The triager works blind; the score compares its findings with the faults' answer
       { label: 'Coverage Metrics', href: links.coverage },
       { label: 'Regression runs', href: links.regressions },
       { label: 'Loop B triage', href: './', current: true },
+      { label: 'Bugs', href: links.bugs },
     ],
     body,
   });

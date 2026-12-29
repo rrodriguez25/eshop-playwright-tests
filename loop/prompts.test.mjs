@@ -87,3 +87,11 @@ test("the triager's agent and skill never say seed", () => {
     assert.doesNotMatch(readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8'), /seed/i, file);
   }
 });
+
+// A bug Loop B's writer logs is found by triage, whether it copies the triage's command or writes
+// its own from the test-writer skill (the Bugs page counts what found each bug).
+test('triage-writer.md and the test-writer skill log a Loop B bug with --found triage', () => {
+  for (const file of ['prompts/triage-writer.md', '../.claude/skills/test-writer/SKILL.md']) {
+    assert.match(readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8'), /--found triage/, file);
+  }
+});
