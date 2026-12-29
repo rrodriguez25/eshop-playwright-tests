@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SummaryHistoryEntry } from './history';
-import { renderRunsPage, type RunRow } from './runs-page';
+import { renderRunsPage, type IncompleteRow, type RunRow } from './runs-page';
 
 const LINKS = { summary: 'https://site/latest/summary/', coverage: 'https://site/coverage/', triage: 'https://site/triage/', bugs: 'https://site/bugs/', keepDays: 14 };
 
@@ -51,10 +51,39 @@ test('Runs page - Shows a health chart of every run, and a placeholder with no h
   const html = renderRunsPage([row({ runId: '1' }), row({ runId: '2', verdict: 'BLOCKED', health: 0.8 })], LINKS);
   const empty = renderRunsPage([], LINKS);
 
-  assert.match(html, /<h2>Health of every run<\/h2>[\s\S]*?<svg/);
+  assert.match(html, /<h2>Health of every complete run<\/h2>[\s\S]*?<svg/);
   assert.equal(html.match(/<rect /g)?.length, 2);
   assert.ok(empty.includes('No runs yet'));
   assert.ok(!empty.includes('<table'));
+});
+
+test('Runs page - An INCOMPLETE run is listed among the others by date, with its reasons and no health, and stays out of the chart', () => {
+  const incomplete: IncompleteRow = {
+    entry: {
+      runId: '3', runUrl: 'https://github.com/o/r/actions/runs/3', date: '2026-12-17T03:00:00Z', commit: 'fedcba9876543',
+      reasons: ['Preflight failed: 1 check(s) failed', '1 of 2 shard(s) produced no results'],
+      counts: { total: 10, passed: 6, failed: 4, knownBugs: 0, flaky: 0, skipped: 0 }, durationMs: 60_000, runFolder: 'runs/2026-12-17-regression-3-1',
+    },
+    summaryHref: '../runs/2026-12-17-regression-3-1/summary/',
+  };
+  const html = renderRunsPage([row({ runId: '1', date: '2026-12-16T09:05:00Z' }), row({ runId: '2', date: '2026-12-18T09:05:00Z' })], LINKS, [incomplete]);
+  const rows = [...html.matchAll(/<tr data-run="(\d+)">([\s\S]*?)<\/tr>/g)];
+
+  assert.deepEqual(rows.map((m) => m[1]), ['2', '3', '1']);
+  assert.match(rows[1]?.[2] ?? '', /<td>2026-12-17<\/td><td><span class="pill incomplete">Incomplete<\/span><div class="muted small">Preflight failed: 1 check\(s\) failed<br>1 of 2 shard\(s\) produced no results<\/div><\/td><td class="num">—<\/td>/);
+  assert.match(rows[1]?.[2] ?? '', /<a href="\.\.\/runs\/2026-12-17-regression-3-1\/summary\/">summary<\/a> · <a href="https:\/\/github\.com\/o\/r\/actions\/runs\/3">Actions<\/a>/);
+  assert.equal(html.match(/<rect /g)?.length, 2, 'the chart has the complete runs only');
+});
+
+test('Runs page - Only INCOMPLETE runs: a table and no chart', () => {
+  const html = renderRunsPage([], LINKS, [{
+    entry: { runId: '3', runUrl: 'u', date: '2026-12-17T03:00:00Z', commit: 'c', reasons: ['Preflight did not run'], counts: { total: 0, passed: 0, failed: 0, knownBugs: 0, flaky: 0, skipped: 0 }, durationMs: 0, runFolder: 'runs/x' },
+    summaryHref: null,
+  }]);
+
+  assert.ok(html.includes('<table'));
+  assert.ok(!html.includes('Health of every complete run'));
+  assert.ok(!html.includes('No runs yet'));
 });
 
 test('Runs page - Escapes run text and has the report tabs, Regression runs current', () => {

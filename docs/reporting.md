@@ -25,9 +25,9 @@ A run on `main` also updates the shared folders:
 | --- | --- |
 | `latest/` | A full copy of the last complete main run's folder: `latest/summary/` is the link to share. |
 | `badge/readiness.svg` | The README's badge: `regression · ready · 95.5% health` in green or `blocked · 82.4% health` in red. |
-| `regressions/` | The Regression runs page: every complete main run in `summary-history.jsonl`, newest first, with its readiness, health, counts, duration and commit, a health bar chart of them all, and links to its summary (only while its folder outlives this publish's `KEEP_DAYS` pruning) and its Actions run. Rebuilt by each run that adds to history. |
+| `regressions/` | The Regression runs page: every main run in `summary-history.jsonl` and `incomplete-runs.jsonl`, newest first, with its readiness, health (none for an INCOMPLETE run, which shows its reasons instead), counts, duration and commit, a health bar chart of the complete ones, and links to its summary (only while its folder outlives this publish's `KEEP_DAYS` pruning) and its Actions run. Rebuilt by each main run that adds to either file. |
 | `coverage/` | The Coverage Metrics page and `coverage.json`, from the last run that measured it: the scheduled run, or one started by hand on main with "measure coverage" ticked. |
-| `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so every window has data however many runs measured it; `triage-scores.jsonl`, the last 100 Loop B scores. |
+| `history/` | `summary-history.jsonl` (the trend) and Allure's `history.jsonl`, the last 100 runs each; `coverage-history.jsonl`, the last 120 days, so every window has data however many runs measured it; `incomplete-runs.jsonl`, the last 100 INCOMPLETE main runs, read only by the Regression runs page; `triage-scores.jsonl`, the last 100 Loop B scores. |
 | `triage/` | The Loop B triage page: each seeded-faults run Loop B triaged, with its score against the key and its (closed) pull request. Written by the Record triage score workflow, not by a Regression run; linked from the Regression runs page. |
 | `bugs/` | The Bugs page: every eShop bug in `data/bugs.json` at the run's commit, newest first, with what found it (mining, writing or Loop B's triage) and, once fixed, when, by whom (the issue fixer or a developer) and the link to the fix. It also notes how many commits the fork's `main` is ahead of `ESHOP_REF`, counted by the workflow's drift step (`ESHOP_MAIN_AHEAD`); when that count fails, the page says it couldn't check. Rebuilt by each Regression on main; linked from the Regression runs and Loop B triage pages. |
 
@@ -106,10 +106,18 @@ A run that didn't test what it should shows INCOMPLETE instead of Ready or Block
 - `<got> of <expected> tests reported`: fewer tests than `playwright test --list` counts.
 - `No results to measure`: everything was skipped.
 
-An INCOMPLETE run publishes its own folder but adds nothing to history, latest or the badge. When no
-shard reported at all, nothing is published.
+An INCOMPLETE run publishes its own folder but adds nothing to the trend's history, latest or the
+badge. When no shard reported at all, nothing is published.
 
 - Why: a half-run that happens to pass would otherwise turn the badge green.
+
+An INCOMPLETE Regression on `main` (not a Scoped tests or seeded-faults run) is still listed on the
+Regression runs page: it goes in `history/incomplete-runs.jsonl`, which only that page reads, and
+shows among the other runs by date with an Incomplete pill, its reasons, its counts and no health.
+It stays out of the page's health chart.
+
+- Why: a run that broke halfway is the one worth finding, and leaving it out made the page look as
+  if it never ran.
 
 ## History
 

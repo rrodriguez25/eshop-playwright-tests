@@ -31,6 +31,30 @@ export interface SummaryHistoryEntry {
   areas: Record<string, { passed: number; failed: number }>;
 }
 
+/**
+ * A Regression on main that came out INCOMPLETE, in `incomplete-runs.jsonl`. Kept apart from the
+ * summary history so it lists the run on the Regression runs page without reaching the trend,
+ * latest, the badge or the flaky counts.
+ */
+export interface IncompleteRunEntry {
+  runId: string;
+  runUrl: string;
+  date: string;
+  commit: string;
+  /** Why the run was INCOMPLETE, as its summary's banner says. */
+  reasons: string[];
+  counts: RunCounts;
+  durationMs: number;
+  runFolder: string;
+}
+
+export function isIncompleteRunEntry(value: unknown): value is IncompleteRunEntry {
+  return isRecord(value) && typeof value.runId === 'string' && typeof value.runUrl === 'string'
+    && typeof value.date === 'string' && typeof value.commit === 'string'
+    && Array.isArray(value.reasons) && value.reasons.every((reason) => typeof reason === 'string')
+    && toRunCounts(value.counts) !== null && typeof value.durationMs === 'number' && typeof value.runFolder === 'string';
+}
+
 export interface CoverageHistoryEntry {
   date: string;
   commit: string;

@@ -278,6 +278,32 @@ test('Site - An INCOMPLETE scheduled main run measures coverage but appends no t
   assert.ok(read(siteDir, `${input.runFolder}/summary/index.html`).includes('Preflight did not run'));
 });
 
+test('Site - An INCOMPLETE main run is listed on the Regression runs page with its reasons, beside the complete runs', () => {
+  const complete = setup([preflight(), record()], { isScheduled: false });
+  buildSite(complete.input);
+  const { input } = setup([record()], { siteDir: complete.siteDir, runFolder: 'runs/2026-12-15-regression-2-1', env: { GITHUB_RUN_ID: '2', GITHUB_SHA: 'def' }, isScheduled: false });
+  const siteDir = complete.siteDir;
+
+  buildSite(input);
+
+  assert.match(read(siteDir, 'history/incomplete-runs.jsonl'), /"runId":"2".*"reasons":\["Preflight did not run"\].*"runFolder":"runs\/2026-12-15-regression-2-1"/);
+  assert.equal(read(siteDir, 'history/summary-history.jsonl').trim().split('\n').length, 1, 'the trend keeps the complete run only');
+  const page = read(siteDir, 'regressions/index.html');
+  assert.match(page, /<tr data-run="2">[\s\S]*?<span class="pill incomplete">Incomplete<\/span><div class="muted small">Preflight did not run<\/div>/);
+  assert.match(page, /<tr data-run="1">/);
+});
+
+test('Site - An INCOMPLETE run off main, scoped or seeded is not listed', () => {
+  for (const overrides of [{ isMain: false }, { isScoped: true }, { isSeeded: true }]) {
+    const { input, siteDir } = setup([record()], overrides);
+
+    buildSite(input);
+
+    assert.equal(existsSync(path.join(siteDir, 'history/incomplete-runs.jsonl')), false, JSON.stringify(overrides));
+    assert.equal(existsSync(path.join(siteDir, 'regressions')), false, JSON.stringify(overrides));
+  }
+});
+
 test('Site - First run on an empty site works', () => {
   const { input, siteDir } = setup([preflight(), record()], { isScheduled: false });
 
