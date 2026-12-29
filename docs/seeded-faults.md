@@ -69,6 +69,11 @@ A fault never changes a test: the suite as it stands must catch it.
 
 The seeded branch sits on `ESHOP_REF`. When that moves (a merged fix, an update from upstream):
 
+Upstream changes reach the fork only when it is synced with `dotnet/eShop`. Every sync is followed
+by a catch-up: one suite pull request that moves `ESHOP_REF` to the fork's `main` and does the
+steps below, with a Regression run and a seeded Regression run on its branch. Until then the
+suite tests the old commit, and the Bugs page says how many commits the fork's `main` is ahead.
+
 1. Rebase `seeded-faults` onto the new `ESHOP_REF` in the fork clone and push it
    (`git push --force-with-lease origin seeded-faults`: this branch only, never `main`).
 2. Move `ESHOP_SEEDED_REF` to its new head. The key names commits by subject, so it stays as it is.
