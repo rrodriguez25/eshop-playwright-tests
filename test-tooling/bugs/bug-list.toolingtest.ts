@@ -6,7 +6,7 @@ const ID = 'issue-2026-11-25-00001';
 
 const existing: Record<string, BugEntry> = {
   'issue-2026-11-25-49350': { title: 'First', priority: 'medium', status: 'open' },
-  'issue-2026-11-25-35712': { title: 'Second', priority: 'low', status: 'fixed' },
+  'issue-2026-11-25-35712': { title: 'Second', priority: 'low', status: 'fixed', fixedOn: '2026-12-21', fixedBy: 'developer', fix: 'https://github.com/rrodriguez25/eShop/pull/2' },
 };
 
 test('Bug list - parseBugs rejects an id that is not issue-<year>-<month>-<day>-<5 digits>', () => {
@@ -71,12 +71,12 @@ test('Bug list - addBug rejects an entry bugs.json would reject', () => {
 
 const FIX_URL = 'https://github.com/rrodriguez25/eShop/pull/1';
 
-test('Bug list - parseBugs keeps fixedOn and fix on a fixed bug, in file order', () => {
-  const parsed = parseBugs({ [ID]: { title: 't', priority: 'low', status: 'fixed', fixedOn: '2026-12-21', fix: FIX_URL } });
+test('Bug list - parseBugs keeps fixedOn, fixedBy and fix on a fixed bug, in file order', () => {
+  const parsed = parseBugs({ [ID]: { title: 't', priority: 'low', status: 'fixed', fixedOn: '2026-12-21', fixedBy: 'issue-fixer', fix: FIX_URL } });
 
   assert.equal(parsed[ID]?.fixedOn, '2026-12-21');
   assert.equal(parsed[ID]?.fix, FIX_URL);
-  assert.deepEqual(Object.keys(parsed[ID] ?? {}), ['title', 'priority', 'status', 'fixedOn', 'fix']);
+  assert.deepEqual(Object.keys(parsed[ID] ?? {}), ['title', 'priority', 'status', 'fixedOn', 'fixedBy', 'fix']);
 });
 
 test('Bug list - parseBugs keeps fix on an open bug, a fix no run has confirmed yet', () => {
@@ -98,4 +98,23 @@ test('Bug list - parseBugs rejects a fix that is not an https:// link', () => {
 test('Bug list - parseBugs rejects fixedOn on an open bug', () => {
   assert.throws(() => parseBugs({ [ID]: { title: 't', priority: 'low', status: 'open', fixedOn: '2026-12-21' } }),
     { message: `bugs.json: "${ID}".fixedOn is allowed only on a fixed bug` });
+});
+
+test('Bug list - parseBugs accepts found triage', () => {
+  const bugs = parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'open', found: 'triage' } });
+
+  assert.equal(bugs[ID]?.found, 'triage');
+});
+
+test('Bug list - parseBugs rejects a fixedBy other than issue-fixer or developer', () => {
+  assert.throws(() => parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'fixed', fixedOn: '2026-12-29', fixedBy: 'robot', fix: FIX_URL } }), /fixedBy/);
+});
+
+test('Bug list - parseBugs rejects fixedBy on an open bug', () => {
+  assert.throws(() => parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'open', fixedBy: 'developer' } }), /fixedBy is allowed only on a fixed bug/);
+});
+
+test('Bug list - parseBugs rejects a fixed bug without fixedOn, fixedBy and fix, naming what is missing', () => {
+  assert.throws(() => parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'fixed', fixedOn: '2026-12-29' } }),
+    new RegExp(`"${ID}" is fixed, so it needs fixedBy and fix`));
 });
