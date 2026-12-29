@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addBug, newBugId, parseBugs, type BugEntry } from './bug-list';
+import { addBug, markFixed, newBugId, parseBugs, type BugEntry } from './bug-list';
 
 const ID = 'issue-2026-11-25-00001';
 
@@ -117,4 +117,56 @@ test('Bug list - parseBugs rejects fixedBy on an open bug', () => {
 test('Bug list - parseBugs rejects a fixed bug without fixedOn, fixedBy and fix, naming what is missing', () => {
   assert.throws(() => parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'fixed', fixedOn: '2026-12-29' } }),
     new RegExp(`"${ID}" is fixed, so it needs fixedBy and fix`));
+});
+
+const OPEN_A = 'issue-2026-12-01-11111';
+const OPEN_B = 'issue-2026-12-02-22222';
+const openBugs = (): Record<string, BugEntry> => ({
+  [OPEN_A]: { title: 'A', priority: 'high', status: 'open', module: 'ordering' },
+  [OPEN_B]: { title: 'B', priority: 'low', status: 'open' },
+});
+const FIXED = { fixedBy: 'issue-fixer', fix: FIX_URL, fixedOn: '2026-12-29' };
+
+test('Bug list - markFixed sets status, fixedOn, fixedBy and fix and keeps the other bugs as they are', () => {
+  const bugs = markFixed(openBugs(), OPEN_A, FIXED);
+
+  assert.deepEqual(bugs[OPEN_A], { title: 'A', priority: 'high', status: 'fixed', module: 'ordering', fixedOn: '2026-12-29', fixedBy: 'issue-fixer', fix: FIX_URL });
+  assert.deepEqual(bugs[OPEN_B], openBugs()[OPEN_B]);
+  assert.deepEqual(Object.keys(bugs), [OPEN_A, OPEN_B]);
+});
+
+test('Bug list - markFixed replaces a fix already on the open bug', () => {
+  const given = openBugs();
+  given[OPEN_B] = { title: 'B', priority: 'low', status: 'open', fix: 'https://github.com/rrodriguez25/eShop/pull/9' };
+
+  const bugs = markFixed(given, OPEN_B, { ...FIXED, fixedBy: 'developer' });
+
+  assert.equal(bugs[OPEN_B]?.fix, FIX_URL);
+  assert.deepEqual(Object.keys(bugs[OPEN_B] ?? {}), ['title', 'priority', 'status', 'fix', 'fixedOn', 'fixedBy']);
+});
+
+test('Bug list - markFixed refuses an unknown id', () => {
+  assert.throws(() => markFixed(openBugs(), 'issue-2026-12-29-99999', FIXED), /no bug "issue-2026-12-29-99999" in bugs\.json/);
+});
+
+test('Bug list - markFixed refuses a bug already fixed', () => {
+  const fixed = markFixed(openBugs(), OPEN_A, FIXED);
+
+  assert.throws(() => markFixed(fixed, OPEN_A, FIXED), /is already fixed/);
+});
+
+test('Bug list - markFixed refuses a fixedBy other than issue-fixer or developer', () => {
+  assert.throws(() => markFixed(openBugs(), OPEN_A, { ...FIXED, fixedBy: 'robot' }), /fixedBy/);
+});
+
+test('Bug list - markFixed refuses a fix that is not an https link', () => {
+  assert.throws(() => markFixed(openBugs(), OPEN_A, { ...FIXED, fix: 'http://example.com/pull/1' }), /https/);
+});
+
+test('Bug list - markFixed leaves the bugs it was given unchanged', () => {
+  const given = openBugs();
+
+  markFixed(given, OPEN_A, FIXED);
+
+  assert.deepEqual(given, openBugs());
 });

@@ -165,6 +165,30 @@ export function addBug(bugs: Record<string, BugEntry>, id: string, bug: NewBug |
   return { ...bugs, [id]: entry };
 }
 
+/**
+ * A copy of `bugs` with bug `id` marked fixed: `status`, `fixedOn`, `fixedBy` and `fix` set, every
+ * other field and bug as it was, key order kept (a `fix` already there is replaced in place).
+ * Throws for an unknown id, a bug already fixed, or a value `bugs.json` would reject.
+ */
+export function markFixed(bugs: Record<string, BugEntry>, id: string, change: { fixedBy: string; fix: string; fixedOn: string }): Record<string, BugEntry> {
+  const entry = bugs[id];
+  if (entry === undefined) {
+    throw new Error(`no bug "${id}" in bugs.json`);
+  }
+  if (entry.status === 'fixed') {
+    throw new Error(`bugs.json: "${id}" is already fixed`);
+  }
+  // An open bug has no fixedOn or fixedBy; a fix it already has keeps its place when overwritten.
+  const raw = { ...entry, status: 'fixed', fixedOn: change.fixedOn, fixedBy: change.fixedBy, fix: change.fix };
+  const fixed = parseBugs({ [id]: raw })[id];
+  if (fixed === undefined) {
+    throw new Error(`bugs.json: "${id}" could not be marked fixed`);
+  }
+  const updated: Record<string, BugEntry> = {};
+  for (const [key, value] of Object.entries(bugs)) updated[key] = key === id ? fixed : { ...value };
+  return updated;
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

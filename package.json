@@ -16,6 +16,7 @@
     "test:preflight": "playwright test --project=preflight",
     "bugs:sync": "tsx scripts/sync-bugs.ts",
     "bugs:add": "tsx scripts/add-bug.ts",
+    "bugs:fix": "tsx scripts/fix-bug.ts",
     "test:contract": "playwright test --project=api --grep @api-contract",
     "test:headed": "playwright test --project=chromium --headed",
     "typecheck": "tsc --noEmit",
