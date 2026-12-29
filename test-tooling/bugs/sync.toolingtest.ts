@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { BugEntry } from './bug-list';
+import { parseBugs, type BugEntry } from './bug-list';
 import type { KnownBugRecord } from './summary';
 import { applyBugUpdates, parseKnownBugsReport, suggestBugUpdates } from './sync';
 
@@ -14,11 +14,12 @@ const bugs: Record<string, BugEntry> = {
 const record = (bugId: string, outcome: KnownBugRecord['outcome'], testTitle = 'T'): KnownBugRecord =>
   ({ bugId, outcome, test: testTitle });
 
-test('Bugs sync - Open bug every test sees fixed is suggested as fixed', () => {
+test('Bugs sync - A bug every test sees fixed is suggested for confirming, with what to run', () => {
   const suggestions = suggestBugUpdates([record('o1', 'looks-fixed', 'A'), record('o1', 'looks-fixed', 'B')], bugs);
 
   assert.equal(suggestions.length, 1);
-  assert.equal(suggestions[0]?.action, 'mark-fixed');
+  assert.equal(suggestions[0]?.action, 'confirm-fixed');
+  assert.match(suggestions[0]?.reason ?? '', /pnpm bugs:fix/);
   assert.deepEqual(suggestions[0]?.tests, ['A', 'B']);
 });
 
@@ -46,36 +47,36 @@ test('Bugs sync - Bugs the run did not reach get no suggestion', () => {
   assert.deepEqual(suggestBugUpdates([record('o1', 'present'), record('unknown', 'looks-fixed')], bugs), []);
 });
 
-test('Bugs sync - Applying suggestions changes only statuses', () => {
+test('Bugs sync - Applying suggestions only reopens', () => {
   const before = structuredClone(bugs);
   const suggestions = suggestBugUpdates([record('o1', 'looks-fixed'), record('f1', 'regressed'), record('f2', 'stale')], bugs);
 
-  const after = applyBugUpdates(bugs, suggestions, TODAY);
+  const after = applyBugUpdates(bugs, suggestions);
 
-  assert.equal(after.o1?.status, 'fixed');
+  assert.deepEqual(after.o1, bugs.o1);
   assert.equal(after.f1?.status, 'open');
   assert.deepEqual(after.f2, bugs.f2);
   assert.deepEqual(Object.keys(after), Object.keys(bugs));
   assert.deepEqual(bugs, before, 'the input is not mutated');
 });
 
-const TODAY = '2026-12-21';
 const FIX_URL = 'https://github.com/rrodriguez25/eShop/pull/1';
 
-test('Bugs sync - Marking a bug fixed records today as fixedOn and keeps its fix link', () => {
+test('Bugs sync - applyBugUpdates leaves a looks-fixed bug open', () => {
   const linked: Record<string, BugEntry> = { o1: { title: 'Open one', priority: 'low', status: 'open', fix: FIX_URL } };
 
-  const after = applyBugUpdates(linked, suggestBugUpdates([record('o1', 'looks-fixed')], linked), TODAY);
+  const after = applyBugUpdates(linked, suggestBugUpdates([record('o1', 'looks-fixed')], linked));
 
-  assert.deepEqual(after.o1, { title: 'Open one', priority: 'low', status: 'fixed', fix: FIX_URL, fixedOn: TODAY });
+  assert.deepEqual(after.o1, linked.o1);
 });
 
-test('Bugs sync - Reopening a bug drops its fixedOn and fix', () => {
-  const fixed: Record<string, BugEntry> = { f1: { title: 'Fixed one', priority: 'low', status: 'fixed', fixedOn: '2026-12-01', fix: FIX_URL } };
+test('Bugs sync - Reopening drops fixedOn, fixedBy and fix', () => {
+  const fixed: Record<string, BugEntry> = { 'issue-2026-12-01-00001': { title: 'Fixed one', priority: 'low', status: 'fixed', fixedOn: '2026-12-01', fixedBy: 'developer', fix: FIX_URL } };
 
-  const after = applyBugUpdates(fixed, suggestBugUpdates([record('f1', 'regressed')], fixed), TODAY);
+  const after = applyBugUpdates(fixed, suggestBugUpdates([record('issue-2026-12-01-00001', 'regressed')], fixed));
 
-  assert.deepEqual(after.f1, { title: 'Fixed one', priority: 'low', status: 'open' });
+  assert.deepEqual(after['issue-2026-12-01-00001'], { title: 'Fixed one', priority: 'low', status: 'open' });
+  assert.doesNotThrow(() => parseBugs(after));
 });
 
 test('Bugs sync - Report parser reads a known-bugs report', () => {

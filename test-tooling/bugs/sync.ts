@@ -20,7 +20,7 @@ export function parseKnownBugsReport(raw: unknown): { status: string; records: K
 
 export type BugSuggestion = {
   bugId: string;
-  action: 'mark-fixed' | 'reopen' | 'remove-wrapper' | 'conflict';
+  action: 'confirm-fixed' | 'reopen' | 'remove-wrapper' | 'conflict';
   reason: string;
   tests: string[];
 };
@@ -42,7 +42,7 @@ export function suggestBugUpdates(records: KnownBugRecord[], bugs: Record<string
     const outcomes = new Set(bugRecords.map(record => record.outcome));
     if (status === 'open' && outcomes.has('looks-fixed')) {
       suggestions.push(outcomes.size === 1
-        ? { bugId, action: 'mark-fixed', reason: 'every test that checks it sees it fixed', tests }
+        ? { bugId, action: 'confirm-fixed', reason: 'every test that checks it sees it fixed: confirm it, then pnpm bugs:fix', tests }
         : { bugId, action: 'conflict', reason: 'some tests see it fixed, others still see it', tests });
     } else if (status === 'fixed' && outcomes.has('regressed')) {
       suggestions.push({ bugId, action: 'reopen', reason: 'marked fixed, but a test sees it again', tests });
@@ -54,18 +54,16 @@ export function suggestBugUpdates(records: KnownBugRecord[], bugs: Record<string
 }
 
 /**
- * A copy of `bugs` with the status changes applied: `mark-fixed` and `reopen` only. Key order is kept.
- * Marking fixed records `today` (`YYYY-MM-DD`) as `fixedOn`; reopening drops `fixedOn` and `fix`,
- * since that fix didn't hold.
+ * A copy of `bugs` with its reopenings applied; key order is kept. Reopening drops `fixedOn`, `fixedBy`
+ * and `fix`, since that fix didn't hold. A run never marks a bug fixed: it can't know who fixed it or
+ * with what, so a looks-fixed bug is confirmed first, then marked with `pnpm bugs:fix`.
  */
-export function applyBugUpdates(bugs: Record<string, BugEntry>, suggestions: BugSuggestion[], today: string): Record<string, BugEntry> {
+export function applyBugUpdates(bugs: Record<string, BugEntry>, suggestions: BugSuggestion[]): Record<string, BugEntry> {
   const updated: Record<string, BugEntry> = {};
   for (const [bugId, entry] of Object.entries(bugs)) {
     const suggestion = suggestions.find(candidate => candidate.bugId === bugId);
-    if (suggestion?.action === 'mark-fixed') {
-      updated[bugId] = { ...entry, status: 'fixed', fixedOn: today };
-    } else if (suggestion?.action === 'reopen') {
-      const { fixedOn: _fixedOn, fix: _fix, ...rest } = entry;
+    if (suggestion?.action === 'reopen') {
+      const { fixedOn: _fixedOn, fixedBy: _fixedBy, fix: _fix, ...rest } = entry;
       updated[bugId] = { ...rest, status: 'open' };
     } else {
       updated[bugId] = { ...entry };
