@@ -18,8 +18,8 @@ import { percent, type CoverageReport } from './coverage';
 import { renderCoveragePage } from './coverage-page';
 import { renderRunsPage } from './runs-page';
 import {
-  appendJsonLine, appendJsonLineWithinDays, COVERAGE_HISTORY_DAYS, isCoverageHistoryEntry, pruneJsonLines, readJsonLines, readSummaryHistory,
-  type CoverageHistoryEntry, type SummaryHistoryEntry,
+  appendJsonLine, appendJsonLineWithinDays, COVERAGE_HISTORY_DAYS, isCoverageHistoryEntry, isIncompleteRunEntry, pruneJsonLines, readJsonLines, readSummaryHistory,
+  type CoverageHistoryEntry, type IncompleteRunEntry, type SummaryHistoryEntry,
 } from './history';
 import { collectMetadata, type RunMetadata } from './metadata';
 import { renderSummaryPage, type SummaryTest } from './summary-page';
@@ -256,17 +256,36 @@ export function buildSite(input: SiteInput): SiteOutcome {
   // 7. History, and the Regression runs page built from it. A run's summary is linked only while
   //    its folder exists and survives this publish: publish-report.sh deletes folders dated before
   //    KEEP_DAYS ago after this build, by the same rule.
+  //    An INCOMPLETE run on main is listed too, from a file of its own that nothing else reads, so
+  //    it never reaches the trend, latest or the badge.
+  const incompleteRunsFile = path.join(siteDir, 'history', 'incomplete-runs.jsonl');
+  const recordIncomplete = onMain && verdict.kind === 'INCOMPLETE';
+  if (recordIncomplete) {
+    const incompleteEntry: IncompleteRunEntry = {
+      runId: input.env.GITHUB_RUN_ID ?? input.runFolder,
+      runUrl: metadata.runUrl,
+      date: runResults.startTime,
+      commit: input.env.GITHUB_SHA ?? 'local',
+      reasons: verdict.reasons,
+      counts,
+      durationMs: runResults.durationMs,
+      runFolder: input.runFolder,
+    };
+    appendJsonLine(incompleteRunsFile, incompleteEntry);
+    written.push('history/incomplete-runs.jsonl');
+  }
   if (plan.appendHistory && entry) {
     appendJsonLine(summaryHistoryFile, entry);
     written.push('history/summary-history.jsonl');
+  }
+  if ((plan.appendHistory && entry) || recordIncomplete) {
     const keepDays = keptDays(input.env.KEEP_DAYS);
     const cutoff = new Date((input.now ?? new Date()).getTime() - keepDays * 86_400_000).toISOString().slice(0, 10);
     const kept = (folder: string) => path.posix.basename(folder).slice(0, 10) >= cutoff && existsSync(path.join(siteDir, folder, 'summary'));
-    const rows = readSummaryHistory(summaryHistoryFile).entries.map((run) => ({
-      entry: run,
-      summaryHref: run.runFolder !== undefined && kept(run.runFolder) ? `../${run.runFolder}/summary/` : null,
-    }));
-    write('regressions/index.html', renderRunsPage(rows, { summary: `${input.siteUrl}/latest/summary/`, coverage: `${input.siteUrl}/coverage/`, triage: `${input.siteUrl}/triage/`, bugs: `${input.siteUrl}/bugs/`, keepDays }));
+    const href = (folder: string | undefined) => (folder !== undefined && kept(folder) ? `../${folder}/summary/` : null);
+    const rows = readSummaryHistory(summaryHistoryFile).entries.map((run) => ({ entry: run, summaryHref: href(run.runFolder) }));
+    const incomplete = readJsonLines(incompleteRunsFile, isIncompleteRunEntry).entries.map((run) => ({ entry: run, summaryHref: href(run.runFolder) }));
+    write('regressions/index.html', renderRunsPage(rows, { summary: `${input.siteUrl}/latest/summary/`, coverage: `${input.siteUrl}/coverage/`, triage: `${input.siteUrl}/triage/`, bugs: `${input.siteUrl}/bugs/`, keepDays }, incomplete));
   }
 
   // 7b. The Bugs page: main's record of what the suite found and what got fixed.
