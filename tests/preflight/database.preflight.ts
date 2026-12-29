@@ -6,11 +6,11 @@ import { countRows, currentDatabase, migrationCount } from '../../helpers/db/hea
 // Runs before the UI and API tests: if the suite can't reach eShop's databases, every test that
 // creates data would fail for that one reason.
 
-/** For each database, a table eShop always fills on startup, or none if it starts empty. */
+/** For each database, a table eShop always fills on startup, or none if it starts empty (ordering seeds nothing since eShop stopped storing card types). */
 const seededTables: Record<DatabaseKey, { schema: string; table: string } | undefined> = {
   catalog: { schema: 'public', table: 'Catalog' },
   identity: { schema: 'public', table: 'AspNetUsers' },
-  ordering: { schema: 'ordering', table: 'cardtypes' },
+  ordering: undefined,
   webhooks: undefined,
 };
 
