@@ -83,8 +83,9 @@ table.bugs summary::before{content:"▸";flex:none;color:var(--ink-soft)}table.b
 table.bugs .pill.status-open{background:#c62828}table.bugs .pill.status-fixed{background:#2e7d32}table.bugs .pill.status-obsolete{background:#616161}
 table.bugs tr.status-open>td:first-child{box-shadow:inset 4px 0 0 #c62828}table.bugs tr.status-fixed>td:first-child{box-shadow:inset 4px 0 0 #2e7d32}table.bugs tr.status-obsolete>td:first-child{box-shadow:inset 4px 0 0 #616161}
 table.bugs td:first-child{padding-left:14px}
-table.bugs .pill.medium{background:#b26a00}
-table.bugs .pill.high{background:#c62828}table.bugs .pill.low{background:#1565c0}
+table.bugs td.priority.high{--c:#c62828}table.bugs td.priority.medium{--c:#b26a00}table.bugs td.priority.low{--c:#1565c0}
+svg.arrow{color:var(--c);vertical-align:-2px;margin-right:4px}
+.filters button.chip[aria-pressed=true] svg.arrow{color:#fff}
 .filters button.chip{--c:var(--ink);border-color:var(--c);color:var(--ink);font-weight:600}
 .filters button.chip .n{display:inline-block;min-width:1.6em;margin-left:4px;padding:0 6px;border-radius:10px;background:var(--c);color:#fff;font-size:12px;text-align:center}
 .filters button.chip.all .n{color:var(--surface)}
@@ -95,52 +96,57 @@ table.bugs .pill.high{background:#c62828}table.bugs .pill.low{background:#1565c0
 a.kpi{text-decoration:none;color:inherit}a.kpi:hover{border-color:var(--ink-soft)}
 .kpi.alert{border-color:#c62828}.kpi.alert .n{color:#c62828}
 table.flows th.status,table.flows td.status{text-align:right;white-space:nowrap;width:1%}
-table.flows td:first-child{width:45%}
-table.flows summary{font-weight:600}
-.flow-details{display:grid;gap:4px;padding:6px 0 2px 16px}
-.flow-note{color:#c62828;margin-top:2px}
+table.flows td:first-child{white-space:nowrap;font-weight:600}table.flows td.behaviour{color:var(--ink-soft);font-size:13px}
+.paths-head{display:flex;align-items:center;gap:28px;margin:4px 0 12px}
+.paths-stat .n{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.paths-stat .l{color:var(--ink-soft)}
+.paths-facts{list-style:none;margin:0;padding:0;display:grid;gap:2px;color:var(--ink-soft)}
+.risks{margin-top:16px}.risks h3{font-size:15px;margin:0 0 8px}
+details.risk{border:1px solid var(--line);border-left:4px solid #c62828;border-radius:8px;padding:8px 12px;margin-bottom:8px}
+details.risk>summary{cursor:pointer;font-weight:600}details.risk>p{margin:8px 0 0}
 .trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .trend-grid .small{font-variant-numeric:tabular-nums}
 </style></head>
 <body><nav class="tabs" aria-label="Report"><a href="https://rrodriguez25.github.io/eshop-playwright-tests/latest/summary/">Run summary</a><a href="https://rrodriguez25.github.io/eshop-playwright-tests/coverage/">Coverage Metrics</a><a href="./" aria-current="page">Regression runs</a><a href="https://rrodriguez25.github.io/eshop-playwright-tests/triage/">Loop B triage</a><a href="https://rrodriguez25.github.io/eshop-playwright-tests/bugs/">Bugs</a><button type="button" id="theme-toggle" aria-pressed="false">☾ Dark mode</button></nav><main><section class="card"><h1>Regression runs</h1><p class="muted small">Every Regression run on main, newest first.
 Ready: no new failures. Health counts known eShop bugs as failures. Incomplete: the run didn't test everything (the reasons are under it), so it has no health and stays out of the chart, the trend and the badge.
-A run's summary stays published for 14 days; its Actions run is always linked.</p></section><section class="card"><h2>Health of every complete run</h2><svg viewBox="0 0 800 130" width="100%" role="img" aria-label="Regression health of the last 27 runs">
+A run's summary stays published for 14 days; its Actions run is always linked.</p></section><section class="card"><h2>Health of every complete run</h2><svg viewBox="0 0 800 130" width="100%" role="img" aria-label="Regression health of the last 28 runs">
 <line x1="0" x2="800" y1="110" y2="110" style="stroke:var(--line)"/>
-<rect x="5.8" y="20.4" width="18.0" height="89.6" rx="2" style="fill:var(--s1)">
-<title>2026-12-15: Ready 87.8% health (215 tests)</title></rect><rect x="35.4" y="21.2" width="18.0" height="88.8" rx="2" style="fill:var(--s1)">
-<title>2026-12-15: Ready 87% health (249 tests)</title></rect><rect x="65.1" y="21.2" width="18.0" height="88.8" rx="2" style="fill:var(--s1)">
-<title>2026-12-15: Ready 87% health (249 tests)</title></rect><rect x="94.7" y="21.2" width="18.0" height="88.8" rx="2" style="fill:var(--s1)">
-<title>2026-12-15: Ready 87% health (249 tests)</title></rect><rect x="124.3" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-16: Ready 89.1% health (325 tests)</title></rect><rect x="154.0" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-16: Ready 89.1% health (325 tests)</title></rect><rect x="183.6" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-16: Ready 89.1% health (325 tests)</title></rect><rect x="213.2" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-17: Ready 89.1% health (325 tests)</title></rect><rect x="242.9" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-18: Ready 89.1% health (325 tests)</title></rect><rect x="272.5" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-18: Ready 89.1% health (325 tests)</title></rect><rect x="302.1" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-19: Ready 89.2% health (345 tests)</title></rect><rect x="331.7" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-19: Ready 89.2% health (345 tests)</title></rect><rect x="361.4" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-20: Ready 89.2% health (345 tests)</title></rect><rect x="391.0" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
-<title>2026-12-21: Ready 89.2% health (345 tests)</title></rect><rect x="420.6" y="17.8" width="18.0" height="92.2" rx="2" style="fill:var(--s1)">
-<title>2026-12-22: Ready 90.3% health (395 tests)</title></rect><rect x="450.3" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
-<title>2026-12-22: Ready 90.5% health (433 tests)</title></rect><rect x="479.9" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
-<title>2026-12-22: Ready 90.5% health (433 tests)</title></rect><rect x="509.5" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
-<title>2026-12-23: Ready 90.5% health (433 tests)</title></rect><rect x="539.1" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
-<title>2026-12-24: Ready 90.5% health (433 tests)</title></rect><rect x="568.8" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
-<title>2026-12-25: Ready 90.5% health (433 tests)</title></rect><rect x="598.4" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
-<title>2026-12-26: Ready 90.5% health (433 tests)</title></rect><rect x="628.0" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
-<title>2026-12-27: Ready 90.5% health (433 tests)</title></rect><rect x="657.7" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
-<title>2026-12-29: Ready 90.5% health (433 tests)</title></rect><rect x="687.3" y="16.7" width="18.0" height="93.3" rx="2" style="fill:var(--s1)">
-<title>2026-12-29: Ready 91.4% health (424 tests)</title></rect><rect x="716.9" y="16.2" width="18.0" height="93.8" rx="2" style="fill:var(--s1)">
-<title>2026-12-30: Ready 91.9% health (424 tests)</title></rect><rect x="746.6" y="16.2" width="18.0" height="93.8" rx="2" style="fill:var(--s1)">
-<title>2026-12-30: Ready 91.9% health (424 tests)</title></rect><rect x="776.2" y="16.2" width="18.0" height="93.8" rx="2" style="fill:var(--s1)">
+<rect x="5.3" y="20.4" width="18.0" height="89.6" rx="2" style="fill:var(--s1)">
+<title>2026-12-15: Ready 87.8% health (215 tests)</title></rect><rect x="33.9" y="21.2" width="18.0" height="88.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-15: Ready 87% health (249 tests)</title></rect><rect x="62.4" y="21.2" width="18.0" height="88.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-15: Ready 87% health (249 tests)</title></rect><rect x="91.0" y="21.2" width="18.0" height="88.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-15: Ready 87% health (249 tests)</title></rect><rect x="119.6" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-16: Ready 89.1% health (325 tests)</title></rect><rect x="148.1" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-16: Ready 89.1% health (325 tests)</title></rect><rect x="176.7" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-16: Ready 89.1% health (325 tests)</title></rect><rect x="205.3" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-17: Ready 89.1% health (325 tests)</title></rect><rect x="233.9" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-18: Ready 89.1% health (325 tests)</title></rect><rect x="262.4" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-18: Ready 89.1% health (325 tests)</title></rect><rect x="291.0" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-19: Ready 89.2% health (345 tests)</title></rect><rect x="319.6" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-19: Ready 89.2% health (345 tests)</title></rect><rect x="348.1" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-20: Ready 89.2% health (345 tests)</title></rect><rect x="376.7" y="19.0" width="18.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-21: Ready 89.2% health (345 tests)</title></rect><rect x="405.3" y="17.8" width="18.0" height="92.2" rx="2" style="fill:var(--s1)">
+<title>2026-12-22: Ready 90.3% health (395 tests)</title></rect><rect x="433.9" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-22: Ready 90.5% health (433 tests)</title></rect><rect x="462.4" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-22: Ready 90.5% health (433 tests)</title></rect><rect x="491.0" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-23: Ready 90.5% health (433 tests)</title></rect><rect x="519.6" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-24: Ready 90.5% health (433 tests)</title></rect><rect x="548.1" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-25: Ready 90.5% health (433 tests)</title></rect><rect x="576.7" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-26: Ready 90.5% health (433 tests)</title></rect><rect x="605.3" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-27: Ready 90.5% health (433 tests)</title></rect><rect x="633.9" y="17.7" width="18.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-29: Ready 90.5% health (433 tests)</title></rect><rect x="662.4" y="16.7" width="18.0" height="93.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-29: Ready 91.4% health (424 tests)</title></rect><rect x="691.0" y="16.2" width="18.0" height="93.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-30: Ready 91.9% health (424 tests)</title></rect><rect x="719.6" y="16.2" width="18.0" height="93.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-30: Ready 91.9% health (424 tests)</title></rect><rect x="748.1" y="16.2" width="18.0" height="93.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-30: Ready 91.9% health (424 tests)</title></rect><rect x="776.7" y="16.2" width="18.0" height="93.8" rx="2" style="fill:var(--s1)">
 <title>2026-12-30: Ready 91.9% health (424 tests)</title></rect>
 <text x="0" y="126" font-size="10" style="fill:var(--ink-soft)">2026-12-15</text>
 <text x="800" y="126" text-anchor="end" font-size="10" style="fill:var(--ink-soft)">2026-12-30</text>
 </svg><div class="legend"><span><i style="background:var(--s1)"></i>Ready</span><span><i style="background:var(--fail)"></i>Blocked</span></div></section>
 <section class="card"><table><thead><tr><th>Date</th><th>Readiness</th><th class="num">Health</th><th class="num">Total</th><th class="num">Passed</th>
 <th class="num">Failed</th><th class="num">Known bugs</th><th class="num">Skipped</th><th class="num">Duration</th><th>Commit</th><th>Links</th></tr></thead>
-<tbody><tr data-run="52799930727"><td>2026-12-30</td><td><span class="pill ready">Ready</span></td><td class="num">91.9%</td><td class="num">424</td><td class="num">389</td><td class="num">0</td><td class="num">34</td><td class="num">1</td><td class="num">6m 53s</td><td><code>d9cea24</code></td><td><a href="../runs/2026-12-30-regression-52799930727-1/summary/">summary</a> · <a href="https://github.com/rrodriguez25/eshop-playwright-tests/actions/runs/52799930727">Actions</a></td></tr>
+<tbody><tr data-run="52858512067"><td>2026-12-30</td><td><span class="pill ready">Ready</span></td><td class="num">91.9%</td><td class="num">424</td><td class="num">389</td><td class="num">0</td><td class="num">34</td><td class="num">1</td><td class="num">6m 54s</td><td><code>9cad3d3</code></td><td><a href="../runs/2026-12-30-regression-52858512067-1/summary/">summary</a> · <a href="https://github.com/rrodriguez25/eshop-playwright-tests/actions/runs/52858512067">Actions</a></td></tr>
+<tr data-run="52799930727"><td>2026-12-30</td><td><span class="pill ready">Ready</span></td><td class="num">91.9%</td><td class="num">424</td><td class="num">389</td><td class="num">0</td><td class="num">34</td><td class="num">1</td><td class="num">6m 53s</td><td><code>d9cea24</code></td><td><a href="../runs/2026-12-30-regression-52799930727-1/summary/">summary</a> · <a href="https://github.com/rrodriguez25/eshop-playwright-tests/actions/runs/52799930727">Actions</a></td></tr>
 <tr data-run="52796736331"><td>2026-12-30</td><td><span class="pill ready">Ready</span></td><td class="num">91.9%</td><td class="num">424</td><td class="num">389</td><td class="num">0</td><td class="num">34</td><td class="num">1</td><td class="num">7m 11s</td><td><code>3f1fca0</code></td><td><a href="../runs/2026-12-30-regression-52796736331-1/summary/">summary</a> · <a href="https://github.com/rrodriguez25/eshop-playwright-tests/actions/runs/52796736331">Actions</a></td></tr>
 <tr data-run="52790582503"><td>2026-12-30</td><td><span class="pill ready">Ready</span></td><td class="num">91.9%</td><td class="num">424</td><td class="num">389</td><td class="num">0</td><td class="num">34</td><td class="num">1</td><td class="num">6m 50s</td><td><code>3f1fca0</code></td><td><a href="../runs/2026-12-30-regression-52790582503-1/summary/">summary</a> · <a href="https://github.com/rrodriguez25/eshop-playwright-tests/actions/runs/52790582503">Actions</a></td></tr>
 <tr data-run="52629747172"><td>2026-12-29</td><td><span class="pill ready">Ready</span></td><td class="num">91.4%</td><td class="num">424</td><td class="num">387</td><td class="num">0</td><td class="num">36</td><td class="num">1</td><td class="num">6m 55s</td><td><code>c27e07e</code></td><td><a href="../runs/2026-12-29-regression-52629747172-1/summary/">summary</a> · <a href="https://github.com/rrodriguez25/eshop-playwright-tests/actions/runs/52629747172">Actions</a></td></tr>

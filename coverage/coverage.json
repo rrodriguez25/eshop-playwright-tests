@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-30T17:23:29.882Z",
-  "commit": "d9cea24",
+  "measuredAt": "2026-12-30T23:14:14.382Z",
+  "commit": "9cad3d3",
   "totals": {
     "screens": {
       "covered": 13,
@@ -1428,6 +1428,7 @@
     {
       "id": "BSK-WRITE-GUEST-LOGIN-TO-BUY",
       "module": "basket",
+      "name": "Guest login to purchase",
       "behaviour": "A logged-out visitor who chooses 'Log in to purchase' on an item, and logs in, comes back to that item and can add it to the bag.",
       "risk": "A visitor can't become a buyer: logging in to purchase loses the item they wanted.",
       "state": "covered",
@@ -1438,6 +1439,7 @@
     {
       "id": "ORD-FX-STOCK-REJECTED",
       "module": "ordering",
+      "name": "Insufficient stock handling",
       "behaviour": "An order for more units than a product has in stock is cancelled once its stock is checked.",
       "risk": "The shop sells stock it does not have: an order for more units than in stock goes through.",
       "state": "covered",
@@ -1448,6 +1450,7 @@
     {
       "id": "ORD-FX-BUY-PICKED-PAID",
       "module": "ordering",
+      "name": "Successful purchase",
       "behaviour": "A customer who puts products in the bag and checks out gets one order with those products, which is paid, and each product's stock drops by the units bought.",
       "risk": "Customers can't buy: a checkout doesn't become a paid order, or stock isn't taken off.",
       "state": "covered",
@@ -1458,6 +1461,7 @@
     {
       "id": "ORD-FX-STOCK-LAST-UNIT",
       "module": "ordering",
+      "name": "Concurrent last-unit purchase",
       "behaviour": "When two customers order the last unit of a product at about the same time, one order is paid and the other is cancelled for lack of stock.",
       "risk": "The last unit is sold twice: two customers ordering it at once are both charged.",
       "state": "blocked",
@@ -1468,6 +1472,7 @@
     {
       "id": "WHK-FX-ORDER-PAID",
       "module": "webhooks",
+      "name": "Order-paid notifications",
       "behaviour": "When an order is paid, every partner subscribed to paid orders receives an 'OrderPaid' notification with the order's number and the products and units it holds.",
       "risk": "Partners aren't told an order is paid, so they don't ship or bill it.",
       "state": "covered",
