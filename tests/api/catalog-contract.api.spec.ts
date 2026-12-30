@@ -50,12 +50,9 @@ test.describe('Catalog API contract', { tag: ['@catalog', '@api-contract'] }, ()
   test.describe('error responses', () => {
     for (const [field, page] of [['page size', { pageSize: -1 }], ['page index', { pageIndex: -1 }]] as const) {
       test(`Catalog - GET /items (v2) with a negative ${field} returns the documented 400`, claims('CAT-VAL-LIST-NEGATIVE-PAGE', 'api'), async ({ catalogApi }) => {
-        // Known bug: a negative page size or index fails in the database and returns an undocumented 500.
-        await knownBug('issue-2026-12-15-41111', async () => {
-          const status = await catalogApi.getItemsStatus(page);
+        const status = await catalogApi.getItemsStatus(page);
 
-          expect(status).toBe(400);
-        });
+        expect(status).toBe(400);
       });
     }
 
