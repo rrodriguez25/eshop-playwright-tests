@@ -4,8 +4,8 @@ name: Scoped tests
 # - started by hand: the tests with any ticked tag, plus those matching `other` (--grep);
 # - on a pull request that changes test code: the specs it changed and every spec that imports a
 #   file it changed (--only-changed), so a change to shared code runs the whole suite. A pull
-#   request that changes these workflows or their scripts runs @smoke in 2 shards, which exercises
-#   eShop's start, the shards and the merged report.
+#   request that changes these workflows or their scripts runs in 2 shards, which exercises eShop's
+#   start, the shards and the merged report; if it changes no test code, it runs @smoke.
 # A first job lists the selected tests: none skips eShop entirely, and a few run in 1 shard.
 
 on:
