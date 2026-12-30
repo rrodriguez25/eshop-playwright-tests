@@ -45,6 +45,10 @@ force-push is `--force-with-lease` to the fork's `seeded-faults`.
    headless and read `test-results/known-bugs.json`. The bug must be `present`. A direct request
    (`curl`) showing the wrong answer is a useful second look. If it doesn't reproduce, stop and
    say so: the bug may be fixed already, or the test may not reach it.
+   - Never pass `--reporter`: it replaces the configured reporters, and the known-bugs report
+     isn't written.
+   - Then stop eShop. While it runs from the clone it locks the services' build output, and
+     `dotnet test` fails to build ("The file is locked by: Catalog.API").
 4. **Branch** `fix/<bug id>` from `origin/main` in the fork clone.
 5. **eShop's test first.** Add a test to the project that fits (a Functional test for an API's
    status or body, a Unit test for logic), asserting the behaviour the bug's `expected` states.
@@ -65,9 +69,11 @@ force-push is `--force-with-lease` to the fork's `seeded-faults`.
      repeat.
    - No other test in those specs may fail.
    - Leave the wrappers in: this run proves the fix with the suite as it is.
-9. **Stop eShop and clean up:** stopping the AppHost leaves Aspire's containers. Its persistent
-   Postgres and RabbitMQ stay (they belong to the clone's path and are reused). Leave containers
-   another run started alone.
+9. **Stop eShop and clean up:** stopping the AppHost from a session kills it without Aspire's
+   shutdown, so its session containers keep running (`redis-…`, `mobile-bff-…`, created by this
+   run): remove them with `docker rm -f`. The persistent Postgres and RabbitMQ (`postgres-<hash>`,
+   `eventbus-<hash>`, one pair per clone path) stay: eShop reuses them. Leave containers another
+   run started alone. Restore the OpenAPI JSON again if the restart rebuilt it.
 10. **Open the fork PR:** commit, push `fix/<bug id>`, then
     `gh pr create --repo rrodriguez25/eShop --base main --draft`. The title is the bug's title.
     The body:
@@ -76,8 +82,9 @@ force-push is `--force-with-lease` to the fork's `seeded-faults`.
     - eShop's test, and that it failed before the fix;
     - the suite's result: the specs, `--repeat-each`, and `looks-fixed` for each test.
 
-    The fork's CI runs on it. **Hand it to the person to review and merge,** and stop. The suite
-    is untouched.
+    The fork's CI runs on it. Switch the clone back to `main` (`git switch main`), so the
+    person's eShop runs what the suite tests. **Hand the PR to the person to review, mark ready
+    and merge,** and stop. The suite is untouched.
 
 ## Sitting 2: the suite, after the fork PR merged
 
@@ -127,7 +134,7 @@ One branch `fix/<bug id>` from the suite's `main`, one pull request to `main`.
 
 ## Rationalizations
 
-These are from a baseline run without this skill.
+From a baseline run without this skill:
 
 | Thought | Instead |
 | --- | --- |
@@ -136,3 +143,11 @@ These are from a baseline run without this skill.
 | "I'll unwrap the suite's tests now, to save a sitting" | Nothing in the suite changes before the fork PR merges |
 | "The rebase should be clean, no need to say what happens if it isn't" | A conflict stops the session; the person decides |
 | "A Regression run on the branch proves it" | The Scoped tests run on the suite PR does, with the unwrapped specs and the new pin |
+
+From the first fix:
+
+| Thought | Instead |
+| --- | --- |
+| "`--reporter=line` keeps the output short" | It drops the known-bugs report; read the default output's tail instead |
+| "eShop can keep running while I build its tests" | Stop it first: the running services lock their build output |
+| "Stopping the AppHost cleaned everything up" | Its session containers are still running; remove the ones this run created |
