@@ -139,8 +139,9 @@ table.bugs summary::before{content:"▸";flex:none;color:var(--ink-soft)}table.b
 table.bugs .pill.status-open{background:${COLORS.noGo}}table.bugs .pill.status-fixed{background:${COLORS.go}}table.bugs .pill.status-obsolete{background:${COLORS.grey}}
 table.bugs tr.status-open>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.noGo}}table.bugs tr.status-fixed>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.go}}table.bugs tr.status-obsolete>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.grey}}
 table.bugs td:first-child{padding-left:14px}
-table.bugs .pill.medium{background:${COLORS.amber}}
-table.bugs .pill.high{background:${COLORS.noGo}}table.bugs .pill.low{background:${COLORS.blue}}
+table.bugs td.priority.high{--c:${COLORS.noGo}}table.bugs td.priority.medium{--c:${COLORS.amber}}table.bugs td.priority.low{--c:${COLORS.blue}}
+svg.arrow{color:var(--c);vertical-align:-2px;margin-right:4px}
+.filters button.chip[aria-pressed=true] svg.arrow{color:#fff}
 .filters button.chip{--c:var(--ink);border-color:var(--c);color:var(--ink);font-weight:600}
 .filters button.chip .n{display:inline-block;min-width:1.6em;margin-left:4px;padding:0 6px;border-radius:10px;background:var(--c);color:#fff;font-size:12px;text-align:center}
 .filters button.chip.all .n{color:var(--surface)}
