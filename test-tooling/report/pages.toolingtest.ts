@@ -463,8 +463,8 @@ test('Coverage page - Critical business paths: how many are covered, each path w
   assert.ok(card.includes('<h2>Critical business paths</h2>'));
   assert.match(card, /<div class="n">2\/4<\/div><div class="l">Critical paths covered<\/div>/);
   assert.match(card, /<li>50% covered<\/li><li>1 blocked by a known bug<\/li><li>1 not covered<\/li>/);
-  assert.match(card, /<th>Critical path<\/th><th class="status">Coverage<\/th><\/tr>/);
-  assert.match(row('ORD-FX-BUY'), /<td>Successful purchase<\/td><td class="status"><span class="pill high">Covered<\/span><\/td>/);
+  assert.match(card, /<th>Critical path<\/th><th>Behaviour<\/th><th class="status">Coverage<\/th><\/tr>/);
+  assert.match(row('ORD-FX-BUY'), /<td>Successful purchase<\/td><td class="behaviour">A customer buys<\/td><td class="status"><span class="pill high">Covered<\/span><\/td>/);
   assert.match(row('BSK-FX-OLD'), /<td>Guest buys<\/td>/, 'a report measured before names takes the name from its test');
   assert.match(risks, /<h3>Outstanding critical risks \(2\)<\/h3>/);
   assert.match(risks, /<details class="risk"><summary><span class="pill moderate">Blocked by a known bug<\/span> Concurrent last-unit purchase<\/summary><p>Both customers are charged<\/p><p class="small muted">Tested by: Ordering - Last unit<\/p><\/details>/);
@@ -630,14 +630,14 @@ test('Summary page - Critical business paths: how many pass, each path with its 
   const risks = card.match(/<div class="risks">[\s\S]*?<\/div>(?=<p>)/)?.[0] ?? '';
 
   assert.ok(card.includes('<h2>Critical business paths</h2>'));
-  assert.match(card, /<div class="n">2\/6<\/div><div class="l">Critical paths passing<\/div>/);
-  assert.match(card, /<li>33% validated successfully<\/li><li>1 known defect<\/li><li>1 failing<\/li><li>1 not tested<\/li><li>1 not run<\/li>/);
-  assert.match(card, /<th>Critical path<\/th><th class="status">Status<\/th><\/tr>/);
-  assert.match(row('ORD-FX-OK'), /<td>Successful purchase<\/td><td class="status"><span class="pill ready">Passing<\/span><\/td>/);
-  assert.match(row('ORD-FX-LAST'), /<td>Concurrent last-unit purchase<\/td><td class="status"><span class="pill moderate">Known bug<\/span>/);
+  assert.match(card, /<div class="n">2\/6<\/div><div class="l">Critical paths passed<\/div>/);
+  assert.match(card, /<li>33% validated successfully<\/li><li>1 known defect<\/li><li>1 failed<\/li><li>1 not tested<\/li><li>1 not run<\/li>/);
+  assert.match(card, /<th>Critical path<\/th><th>Behaviour<\/th><th class="status">Status<\/th><\/tr>/);
+  assert.match(row('ORD-FX-OK'), /<td>Successful purchase<\/td><td class="behaviour">Behaviour of ORD-FX-OK<\/td><td class="status"><span class="pill ready">Passed<\/span><\/td>/);
+  assert.match(row('ORD-FX-LAST'), /<td>Concurrent last-unit purchase<\/td><td class="behaviour">Behaviour of ORD-FX-LAST<\/td><td class="status"><span class="pill moderate">Known bug<\/span>/);
   assert.match(risks, /<h3>Outstanding critical risks \(3\)<\/h3>/);
   assert.match(risks, /<details class="risk"><summary><span class="pill moderate">Known bug<\/span> Concurrent last-unit purchase<\/summary><p>Risk of &lt;ORD-FX-LAST&gt;<\/p><p class="small muted">Tracking: <code>issue-2026-12-18-24858<\/code><\/p><\/details>/);
-  assert.match(risks, /<summary><span class="pill blocked">Failing<\/span> Insufficient stock handling<\/summary><p>Risk of &lt;ORD-FX-STOCK&gt;<\/p><p class="small muted">Investigation required: Ordering - Stock &lt;b&gt;check&lt;\/b&gt; failed<\/p>/);
+  assert.match(risks, /<summary><span class="pill blocked">Failed<\/span> Insufficient stock handling<\/summary><p>Risk of &lt;ORD-FX-STOCK&gt;<\/p><p class="small muted">Investigation required: Ordering - Stock &lt;b&gt;check&lt;\/b&gt; failed<\/p>/);
   assert.match(risks, /<summary><span class="pill blocked">Not tested<\/span> Order-paid notifications<\/summary><p>Risk of &lt;WHK-FX-PAID&gt;<\/p><p class="small muted">No @critical test claims this path.<\/p>/);
   assert.ok(!risks.includes('Successful purchase') && !risks.includes('Scoped out'), 'passing and not-run paths are no risk');
   assert.ok(card.includes('<button type="button" data-show-tag="@critical">Show critical tests</button>'), 'a button that filters the Tests table');
@@ -666,7 +666,7 @@ test('Summary page - A Critical flows tile among the counts jumps to the card, r
   const tile = (status: FlowResult['status'], passing: number) =>
     renderSummaryPage(input({ critical: { passing, flows: flows(status) } })).match(/<a class="kpi[^"]*" href="#critical">[\s\S]*?<\/a>/)?.[0] ?? '';
 
-  assert.match(tile('passing', 2), /^<a class="kpi" href="#critical"><div class="n">2 \/ 2<\/div><div class="l">Critical paths passing<\/div><\/a>$/);
+  assert.match(tile('passing', 2), /^<a class="kpi" href="#critical"><div class="n">2 \/ 2<\/div><div class="l">Critical paths passed<\/div><\/a>$/);
   assert.match(tile('failing', 1), /^<a class="kpi alert" href="#critical"><div class="n">1 \/ 2<\/div>/);
   assert.match(tile('not-tested', 1), /^<a class="kpi alert" href="#critical">/);
   assert.match(tile('known-bug', 1), /^<a class="kpi" href="#critical">/, 'a known bug is not a failure');

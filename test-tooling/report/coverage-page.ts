@@ -195,7 +195,7 @@ function criticalCoverage(report: CoverageReport): string {
   const name = (flow: CriticalFlowCoverage) => flow.name ?? flowName(titles(flow), flow.behaviour);
   const rows = flows.map((flow) => {
     const state = FLOW_COVERAGE[flow.state];
-    return `<tr data-flow="${e(flow.id)}"><td>${e(name(flow))}</td><td class="status"><span class="pill ${state.pill}">${state.label}</span></td></tr>`;
+    return `<tr data-flow="${e(flow.id)}"><td>${e(name(flow))}</td><td class="behaviour">${e(flow.behaviour)}</td><td class="status"><span class="pill ${state.pill}">${state.label}</span></td></tr>`;
   }).join('\n');
   const outstanding = flows.filter((flow) => flow.state !== 'covered');
   const risks = outstanding.length === 0 ? '' : `<div class="risks"><h3>Outstanding critical risk${outstanding.length === 1 ? '' : 's'} (${outstanding.length})</h3>${outstanding.map((flow) => {
@@ -205,7 +205,7 @@ function criticalCoverage(report: CoverageReport): string {
   }).join('')}</div>`;
   return `<section class="card critical"><h2>Critical business paths</h2>
 <div class="paths-head"><div class="paths-stat"><div class="n">${covered}/${flows.length}</div><div class="l">Critical paths covered</div></div><ul class="paths-facts">${facts.map((fact) => `<li>${fact}</li>`).join('')}</ul></div>
-<table class="flows"><thead><tr><th>Critical path</th><th class="status">Coverage</th></tr></thead><tbody>${rows}</tbody></table>${risks}</section>`;
+<table class="flows"><thead><tr><th>Critical path</th><th>Behaviour</th><th class="status">Coverage</th></tr></thead><tbody>${rows}</tbody></table>${risks}</section>`;
 }
 
 export function renderCoveragePage(report: CoverageReport | null, entries: CoverageHistoryEntry[], links: { summary: string; regressions: string }): string {

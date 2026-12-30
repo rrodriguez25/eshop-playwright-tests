@@ -151,6 +151,7 @@ table.bugs .pill.high{background:${COLORS.noGo}}table.bugs .pill.low{background:
 a.kpi{text-decoration:none;color:inherit}a.kpi:hover{border-color:var(--ink-soft)}
 .kpi.alert{border-color:${COLORS.noGo}}.kpi.alert .n{color:${COLORS.noGo}}
 table.flows th.status,table.flows td.status{text-align:right;white-space:nowrap;width:1%}
+table.flows td:first-child{white-space:nowrap;font-weight:600}table.flows td.behaviour{color:var(--ink-soft);font-size:13px}
 .paths-head{display:flex;align-items:center;gap:28px;margin:4px 0 12px}
 .paths-stat .n{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.paths-stat .l{color:var(--ink-soft)}
 .paths-facts{list-style:none;margin:0;padding:0;display:grid;gap:2px;color:var(--ink-soft)}

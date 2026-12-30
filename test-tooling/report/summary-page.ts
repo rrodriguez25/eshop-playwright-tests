@@ -91,8 +91,8 @@ function header(input: SummaryPageInput): string {
 
 /** A flow's status as the card shows it: the label and the pill colour, reusing the report's pills. */
 const FLOW_STATUS: Record<FlowStatus, { label: string; pill: string }> = {
-  passing: { label: 'Passing', pill: 'ready' },
-  failing: { label: 'Failing', pill: 'blocked' },
+  passing: { label: 'Passed', pill: 'ready' },
+  failing: { label: 'Failed', pill: 'blocked' },
   'known-bug': { label: 'Known bug', pill: 'moderate' },
   'not-run': { label: 'Not run', pill: 'none' },
   'not-tested': { label: 'Not tested', pill: 'blocked' },
@@ -110,12 +110,12 @@ function criticalFlows(input: SummaryPageInput): string {
   const count = (status: FlowStatus) => c.flows.filter((flow) => flow.status === status).length;
   const facts = [
     `${total === 0 ? 0 : Math.round((c.passing / total) * 100)}% validated successfully`,
-    ...([['known-bug', 'known defect', 'known defects'], ['failing', 'failing', 'failing'], ['not-tested', 'not tested', 'not tested'], ['not-run', 'not run', 'not run']] as const)
+    ...([['known-bug', 'known defect', 'known defects'], ['failing', 'failed', 'failed'], ['not-tested', 'not tested', 'not tested'], ['not-run', 'not run', 'not run']] as const)
       .flatMap(([status, one, many]) => { const n = count(status); return n === 0 ? [] : [`${n} ${n === 1 ? one : many}`]; }),
   ];
   const rows = c.flows.map((flow) => {
     const status = FLOW_STATUS[flow.status];
-    return `<tr data-flow="${e(flow.id)}"><td>${e(flow.name)}</td><td class="status"><span class="pill ${status.pill}">${status.label}</span></td></tr>`;
+    return `<tr data-flow="${e(flow.id)}"><td>${e(flow.name)}</td><td class="behaviour">${e(flow.behaviour)}</td><td class="status"><span class="pill ${status.pill}">${status.label}</span></td></tr>`;
   }).join('\n');
   const outstanding = c.flows.filter((flow) => flow.status === 'known-bug' || flow.status === 'failing' || flow.status === 'not-tested');
   const risks = outstanding.length === 0 ? '' : `<div class="risks"><h3>Outstanding critical risk${outstanding.length === 1 ? '' : 's'} (${outstanding.length})</h3>${outstanding.map((flow) => {
@@ -130,8 +130,8 @@ function criticalFlows(input: SummaryPageInput): string {
   // Sets the Tests table to every critical test, whatever its result (the script wires it up).
   const show = `<p><button type="button" data-show-tag="${CRITICAL_TAG}">Show critical tests</button></p>`;
   return `<section class="card" id="critical"><h2>Critical business paths</h2>
-<div class="paths-head"><div class="paths-stat"><div class="n">${c.passing}/${total}</div><div class="l">Critical paths passing</div></div><ul class="paths-facts">${facts.map((fact) => `<li>${fact}</li>`).join('')}</ul></div>
-<table class="flows"><thead><tr><th>Critical path</th><th class="status">Status</th></tr></thead><tbody>${rows}</tbody></table>${risks}${show}</section>`;
+<div class="paths-head"><div class="paths-stat"><div class="n">${c.passing}/${total}</div><div class="l">Critical paths passed</div></div><ul class="paths-facts">${facts.map((fact) => `<li>${fact}</li>`).join('')}</ul></div>
+<table class="flows"><thead><tr><th>Critical path</th><th>Behaviour</th><th class="status">Status</th></tr></thead><tbody>${rows}</tbody></table>${risks}${show}</section>`;
 }
 
 /** The critical flows' count among the tiles, a link to their card; red when a flow failed or has no test. */
@@ -139,7 +139,7 @@ function criticalTile(input: SummaryPageInput): string {
   const c = input.critical;
   if (c === null) return '';
   const alert = c.flows.some((flow) => flow.status === 'failing' || flow.status === 'not-tested');
-  return `<a class="kpi${alert ? ' alert' : ''}" href="#critical"><div class="n">${c.passing} / ${c.flows.length}</div><div class="l">Critical paths passing</div></a>`;
+  return `<a class="kpi${alert ? ' alert' : ''}" href="#critical"><div class="n">${c.passing} / ${c.flows.length}</div><div class="l">Critical paths passed</div></a>`;
 }
 
 function kpis(input: SummaryPageInput): string {
