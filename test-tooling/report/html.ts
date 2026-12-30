@@ -25,6 +25,7 @@ export const COLORS = {
   noGo: '#c62828',
   amber: '#b26a00',
   grey: '#616161',
+  blue: '#1565c0',
 } as const;
 
 /**
@@ -120,6 +121,22 @@ details>summary{cursor:pointer}
 .series-toggle input{margin:0 6px 0 0;vertical-align:-2px}
 .series-toggle i{width:14px}
 .placeholder{color:var(--ink-soft);font-style:italic}
+.nowrap{white-space:nowrap}
+table.bugs td.bug{min-width:260px;width:100%}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+details[open]>summary .clamp{display:block;-webkit-line-clamp:none}
+table.bugs th{white-space:nowrap}
+table.bugs summary{list-style:none;display:flex;gap:6px}table.bugs summary::-webkit-details-marker{display:none}
+table.bugs summary::before{content:"▸";flex:none;color:var(--ink-soft)}table.bugs details[open]>summary::before{content:"▾"}
+table.bugs .pill.medium{background:${COLORS.amber}}
+table.bugs .pill.high{background:${COLORS.noGo}}table.bugs .pill.low{background:${COLORS.blue}}
+.filters button.chip{--c:var(--ink);border-color:var(--c);color:var(--ink);font-weight:600}
+.filters button.chip .n{display:inline-block;min-width:1.6em;margin-left:4px;padding:0 6px;border-radius:10px;background:var(--c);color:#fff;font-size:12px;text-align:center}
+.filters button.chip.all .n{color:var(--surface)}
+.filters button.chip.high{--c:${COLORS.noGo}}.filters button.chip.medium{--c:${COLORS.amber}}.filters button.chip.low{--c:${COLORS.blue}}
+.filters button.chip[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--c)}
+.filters button.chip[aria-pressed=true] .n{background:#fff;color:var(--c)}
+.filters button.chip.all[aria-pressed=true]{color:var(--surface)}.filters button.chip.all[aria-pressed=true] .n{background:var(--surface);color:var(--ink)}
 .trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .trend-grid .small{font-variant-numeric:tabular-nums}

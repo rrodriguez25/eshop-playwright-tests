@@ -1,5 +1,5 @@
 /**
- * The Bugs page: every eShop bug the suite found (`data/bugs.json`), newest first, with what found
+ * The Bugs page: every eShop bug the suite tracks (`data/bugs.json`), newest first, with what found
  * it and, once fixed, when, by whom and with which change; once obsolete (eShop removed the behaviour
  * before it was fixed), when and which change removed it. It also says how far the fork's `main`
  * is ahead of the eShop commit the suite tests. Built by a Regression run on main. Rules:
@@ -46,17 +46,71 @@ function fixCell(bug: BugEntry): string {
   return bug.status === 'obsolete' ? `removed in ${changeLink(bug.removedBy)}` : changeLink(bug.fix);
 }
 
+const PRIORITIES = ['high', 'medium', 'low'] as const;
+const STATUSES = ['open', 'fixed', 'obsolete'] as const;
+/** The step that logged a bug, as the page names it. */
+const FOUND_LABEL = { mining: 'mining', writing: 'writing', triage: 'Loop B triage', manual: 'manual' } as const;
+const capital = (word: string) => `${word[0]?.toUpperCase() ?? ''}${word.slice(1)}`;
+
+/** The title, cut to two lines until opened; Expected, Actual and Source inside. */
 function bugCell(bug: BugEntry): string {
   const details = (['expected', 'actual', 'source'] as const)
-    .flatMap((field) => (bug[field] === undefined ? [] : [`<div class="small"><span class="muted">${field[0]?.toUpperCase()}${field.slice(1)}:</span> ${e(bug[field] ?? '')}</div>`]));
-  return details.length === 0 ? e(bug.title) : `<details><summary>${e(bug.title)}</summary>${details.join('')}</details>`;
+    .flatMap((field) => (bug[field] === undefined ? [] : [`<div class="small"><span class="muted">${capital(field)}:</span> ${e(bug[field] ?? '')}</div>`]));
+  const title = `<span class="clamp" title="${e(bug.title)}">${e(bug.title)}</span>`;
+  return details.length === 0 ? title : `<details><summary>${title}</summary>${details.join('')}</details>`;
 }
 
 function row([id, bug]: [string, BugEntry]): string {
   const found = id.slice('issue-'.length, 'issue-YYYY-MM-DD'.length);
-  const cells = [found, bugCell(bug), e(bug.module ?? ''), bug.priority, bug.found ?? '<span class="muted">not recorded</span>', bug.status, bug.fixedOn ?? bug.obsoleteOn ?? '', bug.fixedBy ?? '', fixCell(bug)];
-  return `<tr data-bug="${e(id)}">${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
+  const nowrap = (cell: string) => `<td class="nowrap">${cell}</td>`;
+  const cells = [
+    nowrap(found),
+    `<td class="bug">${bugCell(bug)}</td>`,
+    nowrap(e(bug.module ?? '')),
+    `<td><span class="pill ${bug.priority}">${capital(bug.priority)}</span></td>`,
+    nowrap(bug.found === undefined ? '<span class="muted">not recorded</span>' : FOUND_LABEL[bug.found]),
+    nowrap(bug.status),
+    nowrap(bug.fixedOn ?? bug.obsoleteOn ?? ''),
+    nowrap(bug.fixedBy ?? ''),
+    nowrap(fixCell(bug)),
+  ];
+  return `<tr data-bug="${e(id)}" data-status="${bug.status}" data-module="${e(bug.module ?? '')}" data-priority="${bug.priority}">${cells.join('')}</tr>`;
 }
+
+/** Quick filters (open bugs, by priority) and the Status and Module lists, over the rows' data attributes. */
+const FILTER_SCRIPT = `
+(function () {
+  var table = document.querySelector('[data-bugs]');
+  if (!table) return;
+  var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr[data-bug]'));
+  var status = document.querySelector('[data-bug-list="status"]');
+  var moduleList = document.querySelector('[data-bug-list="module"]');
+  var buttons = document.querySelectorAll('[data-priority-filter]');
+  var shown = document.querySelector('[data-bugs-shown]');
+  var empty = table.querySelector('[data-bugs-empty]');
+  var priority = 'all';
+  function apply() {
+    var count = 0;
+    rows.forEach(function (row) {
+      var keep = (!status.value || row.getAttribute('data-status') === status.value)
+        && (!moduleList.value || row.getAttribute('data-module') === moduleList.value)
+        && (priority === 'all' || row.getAttribute('data-priority') === priority);
+      row.hidden = !keep;
+      if (keep) count++;
+    });
+    buttons.forEach(function (b) {
+      b.setAttribute('aria-pressed', String(status.value === 'open' && b.getAttribute('data-priority-filter') === priority));
+    });
+    shown.textContent = 'Showing ' + count + ' of ' + rows.length;
+    empty.hidden = count > 0;
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { status.value = 'open'; priority = b.getAttribute('data-priority-filter'); apply(); });
+  });
+  status.addEventListener('change', function () { priority = 'all'; apply(); });
+  moduleList.addEventListener('change', apply);
+  apply();
+})();`;
 
 export function renderBugsPage(bugs: Record<string, BugEntry>, drift: EshopDrift, links: { summary: string; coverage: string; regressions: string; triage: string }): string {
   const entries = Object.entries(bugs);
@@ -64,19 +118,30 @@ export function renderBugsPage(bugs: Record<string, BugEntry>, drift: EshopDrift
   const fixed = count((bug) => bug.status === 'fixed');
   const obsolete = count((bug) => bug.status === 'obsolete');
   const unrecorded = count((bug) => bug.found === undefined);
-  const foundBy = [...(['mining', 'writing', 'triage'] as const).map((step) => `${count((bug) => bug.found === step)} ${step}`),
+  const outstanding = count((bug) => bug.status === 'open');
+  const foundBy = [...(Object.keys(FOUND_LABEL) as (keyof typeof FOUND_LABEL)[]).map((step) => `${count((bug) => bug.found === step)} ${FOUND_LABEL[step]}`),
     ...(unrecorded > 0 ? [`${unrecorded} not recorded`] : [])].join(' · ');
-  const open = (['high', 'medium', 'low'] as const).map((priority) => `${count((bug) => bug.status === 'open' && bug.priority === priority)} ${priority}`).join(' · ');
+  const status = [`Outstanding: ${outstanding}`, `Fixed: ${fixed}`, ...(obsolete > 0 ? [`Obsolete: ${obsolete}`] : [])].join(' · ');
 
-  const intro = `<section class="card"><h1>Bugs</h1><p>${entries.length} found by the suite, ${fixed} fixed${obsolete > 0 ? `, ${obsolete} obsolete` : ''}</p>
-<p class="small">Found by: ${foundBy}<br>Open: ${open}</p>
-<p class="muted small">Every eShop bug the suite logged, newest first. Found by: the step that logged it (mining scenarios, writing a test, or Loop B triaging a failed run). Fixed by: the issue fixer, or a developer (anyone else, upstream included). Obsolete: eShop removed the behaviour before the bug was fixed; Closed on and Change say when and which change removed it. ${driftNote(drift)}</p></section>`;
+  const intro = `<section class="card"><h1>Bugs</h1><p>${entries.length} tracked by the suite</p>
+<p class="small">Found by: ${foundBy}<br>${status}</p>
+<p class="muted small">Every eShop bug the suite logged, newest first. Found by: the step that logged it (mining scenarios, writing a test, Loop B triaging a failed run, or a person logging it by hand). Fixed by: the issue fixer, or a developer (anyone else, upstream included). Obsolete: eShop removed the behaviour before the bug was fixed; Closed on and Change say when and which change removed it. ${driftNote(drift)}</p></section>`;
+  const quick = [['all', 'All open', outstanding] as const, ...PRIORITIES.map((priority) => [priority, capital(priority), count((bug) => bug.status === 'open' && bug.priority === priority)] as const)]
+    .map(([id, label, n]) => `<button type="button" class="chip ${id}" data-priority-filter="${id}" aria-pressed="false">${label} <span class="n">${n}</span></button>`).join('');
+  const option = (value: string, label: string) => `<option value="${e(value)}">${e(label)}</option>`;
+  const statuses = STATUSES.filter((value) => count((bug) => bug.status === value) > 0);
+  const modules = [...new Set(entries.flatMap(([, bug]) => (bug.module === undefined ? [] : [bug.module])))].sort();
+  const tools = `<div class="filters" role="group" aria-label="Quick filters">${quick}</div>
+<div class="table-tools"><select data-bug-list="status" aria-label="Status">${option('', 'All statuses')}${statuses.map((value) => option(value, capital(value))).join('')}</select>
+<select data-bug-list="module" aria-label="Module">${option('', 'All modules')}${modules.map((value) => option(value, capital(value))).join('')}</select>
+<span class="muted small" data-bugs-shown></span></div>`;
   // Ids start with the date found, so sorting them newest first is by date, then by id.
   const newestFirst = [...entries].sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0));
   const table = entries.length === 0
     ? '<section class="card"><p class="placeholder">No bug found yet</p></section>'
-    : `<section class="card"><table><thead><tr><th>Found</th><th>Bug</th><th>Module</th><th>Priority</th><th>Found by</th><th>Status</th><th>Closed on</th><th>Fixed by</th><th>Change</th></tr></thead>
-<tbody>${newestFirst.map(row).join('\n')}</tbody></table></section>`;
+    : `<section class="card">${tools}<table class="bugs" data-bugs><thead><tr><th>Found</th><th>Bug</th><th>Module</th><th>Priority</th><th>Found by</th><th>Status</th><th>Closed on</th><th>Fixed by</th><th>Change</th></tr></thead>
+<tbody>${newestFirst.map(row).join('\n')}
+<tr data-bugs-empty hidden><td colspan="9" class="placeholder">No bug matches these filters</td></tr></tbody></table></section>`;
   return renderLayout({
     title: 'Bugs',
     tabs: [
@@ -87,5 +152,6 @@ export function renderBugsPage(bugs: Record<string, BugEntry>, drift: EshopDrift
       { label: 'Bugs', href: './', current: true },
     ],
     body: intro + table,
+    script: FILTER_SCRIPT,
   });
 }

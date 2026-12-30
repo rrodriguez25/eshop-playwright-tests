@@ -41,7 +41,7 @@ function input(overrides: Partial<SummaryPageInput> = {}): SummaryPageInput {
     coverage: null,
     critical: null,
     links: {
-      allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/', regressions: 'https://site/regressions/',
+      allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/', regressions: 'https://site/regressions/', bugs: 'https://site/bugs/',
       evidenceBase: 'evidence/', siteUrl: 'https://site/runs/1/',
     },
     ...overrides,
@@ -210,16 +210,21 @@ test('Summary page - Module, kind and source lists offer every value of the test
 });
 
 test('Summary page - A run off main has no Coverage Metrics or Regression runs tab', () => {
-  const html = renderSummaryPage(input({ links: { ...input().links, coverage: null, regressions: null } }));
+  const html = renderSummaryPage(input({ links: { ...input().links, coverage: null, regressions: null, bugs: null } }));
 
   assert.ok(!html.includes('>Coverage Metrics</a>'));
   assert.ok(!html.includes('>Regression runs</a>'));
+  assert.ok(!html.includes('>Bugs</a>'));
   assert.ok(html.includes('aria-current="page">Run summary</a>'));
 });
 
 test('Summary page - Tabs include Regression runs', () => {
   assert.ok(renderSummaryPage(input()).includes('<a href="https://site/regressions/">Regression runs</a>'));
   assert.ok(renderCoveragePage(COVERAGE, [], LINKS).includes('<a href="https://site/regressions/">Regression runs</a>'));
+});
+
+test('Summary page - Tabs include Bugs, on a run on main', () => {
+  assert.ok(renderSummaryPage(input()).includes('<a href="https://site/bugs/">Bugs</a>'));
 });
 
 test('Summary page - Failed tab is the default and lists not-triaged tests only', () => {

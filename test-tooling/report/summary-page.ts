@@ -43,8 +43,8 @@ export interface SummaryPageInput {
   coverage: CoverageReport | null;
   /** How each critical flow did; null when no @critical test ran. */
   critical: CriticalSummary | null;
-  /** `coverage` and `regressions` are main's pages: null on a run off main (a branch Regression, Scoped tests), which gets no tab for them. */
-  links: { allure: string; playwright: string; coverage: string | null; regressions: string | null; evidenceBase: string; siteUrl: string };
+  /** `coverage`, `regressions` and `bugs` are main's pages: null on a run off main (a branch Regression, Scoped tests), which gets no tab for them. */
+  links: { allure: string; playwright: string; coverage: string | null; regressions: string | null; bugs: string | null; evidenceBase: string; siteUrl: string };
 }
 
 const TREND_RUNS = 20;
@@ -342,6 +342,7 @@ export function renderSummaryPage(input: SummaryPageInput): string {
       { label: 'Run summary', href: './', current: true },
       ...(input.links.coverage === null ? [] : [{ label: 'Coverage Metrics', href: input.links.coverage }]),
       ...(input.links.regressions === null ? [] : [{ label: 'Regression runs', href: input.links.regressions }]),
+      ...(input.links.bugs === null ? [] : [{ label: 'Bugs', href: input.links.bugs }]),
       { label: 'Full Allure report ↗', href: input.links.allure, external: true },
       { label: 'Playwright report ↗', href: input.links.playwright, external: true },
     ],
