@@ -47,6 +47,20 @@ function fixCell(bug: BugEntry): string {
 }
 
 const PRIORITIES = ['high', 'medium', 'low'] as const;
+
+/** Each priority's chevrons: two up for high, one up for medium, one down for low. */
+const CHEVRONS: Record<(typeof PRIORITIES)[number], { direction: 'up' | 'down'; strokes: string[] }> = {
+  high: { direction: 'up', strokes: ['4,8 8,4 12,8', '4,13 8,9 12,13'] },
+  medium: { direction: 'up', strokes: ['4,10 8,6 12,10'] },
+  low: { direction: 'down', strokes: ['4,6 8,10 12,6'] },
+};
+
+/** A priority's arrow, drawn as SVG so it looks the same in every font; the word beside it carries the meaning. */
+function arrow(priority: (typeof PRIORITIES)[number]): string {
+  const { direction, strokes } = CHEVRONS[priority];
+  const lines = strokes.map((points) => `<polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  return `<svg class="arrow ${direction}" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">${lines}</svg>`;
+}
 const STATUSES = ['open', 'fixed', 'obsolete'] as const;
 /** The step that logged a bug, as the page names it. */
 const FOUND_LABEL = { mining: 'Mining', writing: 'Writing', triage: 'Loop B triage', manual: 'Manual' } as const;
@@ -69,7 +83,7 @@ function row([id, bug]: [string, BugEntry]): string {
     nowrap(found),
     `<td class="bug">${bugCell(bug)}</td>`,
     nowrap(e(label(bug.module ?? ''))),
-    `<td><span class="pill ${bug.priority}">${capital(bug.priority)}</span></td>`,
+    `<td class="nowrap priority ${bug.priority}">${arrow(bug.priority)}${capital(bug.priority)}</td>`,
     nowrap(bug.found === undefined ? '<span class="muted">not recorded</span>' : FOUND_LABEL[bug.found]),
     `<td><span class="pill status-${bug.status}">${capital(bug.status)}</span></td>`,
     nowrap(bug.fixedOn ?? bug.obsoleteOn ?? ''),
@@ -128,7 +142,7 @@ export function renderBugsPage(bugs: Record<string, BugEntry>, drift: EshopDrift
   const intro = `<section class="card"><h1>Bugs</h1><p>${entries.length} tracked by the suite</p>
 <p class="small">Found by: ${foundBy}<br>${status}</p>
 <p class="muted small">Every eShop bug the suite logged, newest first. Found by: the step that logged it (mining scenarios, writing a test, Loop B triaging a failed run, or a person logging it by hand). Fixed by: the issue fixer, or a developer (anyone else, upstream included). Obsolete: eShop removed the behaviour before the bug was fixed; Closed on and Change say when and which change removed it. ${driftNote(drift)}</p></section>`;
-  const quick = [['all', 'All open', outstanding] as const, ...PRIORITIES.map((priority) => [priority, capital(priority), count((bug) => bug.status === 'open' && bug.priority === priority)] as const)]
+  const quick = [['all', 'All open', outstanding] as const, ...PRIORITIES.map((priority) => [priority, `${arrow(priority)}${capital(priority)}`, count((bug) => bug.status === 'open' && bug.priority === priority)] as const)]
     .map(([id, label, n]) => `<button type="button" class="chip ${id}" data-priority-filter="${id}" aria-pressed="false">${label} <span class="n">${n}</span></button>`).join('');
   const option = (value: string, label: string) => `<option value="${e(value)}">${e(label)}</option>`;
   const statuses = STATUSES.filter((value) => count((bug) => bug.status === value) > 0);
