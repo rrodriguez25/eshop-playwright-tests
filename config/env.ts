@@ -15,7 +15,10 @@ function required(name: string): string {
 }
 
 export const env = {
-  baseUrl: required('BASE_URL'),
+  /** The web app. Read on first use, so tooling that never contacts eShop (`pnpm eshop:pins`) runs without it. */
+  get baseUrl(): string {
+    return required('BASE_URL');
+  },
   catalogApiUrl: process.env.API_CATALOG_URL ?? 'http://localhost:5222',
   orderingApiUrl: process.env.API_ORDERING_URL ?? 'http://localhost:5224',
   /** One address in eShop's local and CI setups: Webhooks.API has a single http endpoint. */
@@ -30,7 +33,7 @@ export const env = {
   get userPassword(): string {
     return required('USER_PASSWORD');
   },
-  /** The local eShop clone. Read on first use: only `pnpm inventory:generate` needs it. */
+  /** The local clone of the eShop fork. Read on first use: only `pnpm inventory:generate` and `pnpm eshop:pins` need it. */
   get eshopSourceDir(): string {
     return required('ESHOP_SOURCE_DIR');
   },

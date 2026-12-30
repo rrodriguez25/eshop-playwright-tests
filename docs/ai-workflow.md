@@ -27,6 +27,7 @@ one human checkpoint: approving which scenarios get tested.
 | `test-data-seeder` | Test data through fixtures and the API, unique names, cleanup, parallel and lock safety | Written from basket's test data and a baseline run; tested by a fresh agent seeding placed orders |
 | `test-reviewer` | Checks a change against the conventions and the rows it claims; runs the tests (`--repeat-each`, flaky triage, known-bug markers); gives a pass or changes-needed verdict | Written from the basket PR's review; tested by a fresh agent reviewing a baseline batch of ordering tests |
 | `loop-launch` | Turns a request for a loop run into its launch files (`.sh`, `.notes.md`, `.cmd` in `.loop/launch/`) after checking it against the repo; never starts the run ([`loop-system.md`](loop-system.md)) | Written from launching identity's Harvest and Mine runs by hand |
+| `issue-fixer` | Fixes one bug a person names: a fork pull request with eShop's own test first, and beside it a suite pull request that pins the fix commit and unwraps the bug's tests, so its CI proves the fix before the person merges it. Once the fork PR merges, the same suite PR moves the pins to the merged commit, rebases the seeded faults and runs `pnpm bugs:fix --by issue-fixer`. Runs in a session a person watches | Written from a baseline run without it on `issue-2026-12-15-41111`; proven on the first fix |
 
 Each skill is written from real work, not up front: do the task for real, note where an agent
 stalled, guessed or needed correcting, write the skill to fix exactly that, then check a fresh
@@ -120,6 +121,9 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
   - `failure-triage`, written from a blind triage of a failed seeded-faults Regression run by a
     fresh agent working from the run's artifacts alone; the `failure-triager` agent runs it in
     Loop B ([`loop-system.md`](loop-system.md)).
+  - `issue-fixer`, written from a baseline run without it on one bug (it skipped reproducing
+    first, never saw eShop's test fail, and unwrapped the suite before the fork PR), then
+    revised from the first real fix.
   - `test-scenario-discovery`, written from mining the basket module, tested by a fresh agent
     mining ordering, and revised from that run (evidence when eShop's tests pin a buggy status,
     wording refusals, unreachable layers, background-process timing).
