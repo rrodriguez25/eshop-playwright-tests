@@ -83,8 +83,15 @@ force-push is `--force-with-lease` to the fork's `seeded-faults`.
     - the suite's result: the specs, `--repeat-each`, and `looks-fixed` for each test.
 
     The fork's CI runs on it. Switch the clone back to `main` (`git switch main`), so the
-    person's eShop runs what the suite tests. **Hand the PR to the person to review, mark ready
-    and merge,** and stop. The suite is untouched.
+    person's eShop runs what the suite tests.
+11. **Show the suite passing in CI,** so the person sees it before merging: a local run is proof
+    only to you. Push a suite branch `verify/<bug id>` from the suite's `main` whose one commit
+    sets `ESHOP_REF` in `setup-eshop-tests.yml` to the fix commit, then
+    `gh workflow run regression.yml --ref verify/<bug id>`. A branch run publishes its own report
+    and adds nothing to `main`'s history. The wrappers are still in, so the run passes, with
+    `looks-fixed` for each of the bug's tests and `present` for the other bugs. Add the run's
+    link to the fork PR. Never open a PR for the branch; delete it once the fork PR merges.
+    **Hand the fork PR to the person to review, mark ready and merge,** and stop.
 
 ## Sitting 2: the suite, after the fork PR merged
 
