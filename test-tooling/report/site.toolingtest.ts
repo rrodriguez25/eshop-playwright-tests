@@ -87,6 +87,19 @@ test("Site - Summary filters list a test under every claimed row's module, kind 
   assert.match(html, /<tr data-modules=" suite " data-kinds="  " data-sources="  " /);
 });
 
+test('Site - The Tag list filters on cross tags only: no area tag, no row id claims() adds as a tag', () => {
+  const tags = new Set(['@catalog', '@ordering', '@suite', '@critical', '@smoke']);
+  const { input, siteDir } = setup([preflight(), record({ tags: ['@ordering', '@critical', '@ORD-X'], claims: ['ORD-X'] })], {
+    labels: { areas: new Set(['@catalog', '@ordering', '@suite']), tags, catalogFiles: new Map(), moduleByPrefix: new Map([['ORD', 'ordering']]), blobBase: 'https://github.com/o/r/blob/abc/' },
+  });
+
+  buildSite(input);
+
+  const html = read(siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html');
+  assert.match(html, /<tr data-modules=" ordering " [^>]*data-tags=" @critical " /);
+  assert.match(html, /<select data-list="tags" aria-label="Tag"><option value="">All tags<\/option><option value="@critical">@critical<\/option><\/select>/, 'only tags some test has');
+});
+
 test('Site - A complete main run writes summary, history, latest and badge', () => {
   const { input, siteDir } = setup([preflight(), record(), record({ outcome: 'unexpected', status: 'failed', evidence: { screenshot: '0-screenshot.png' } })]);
 

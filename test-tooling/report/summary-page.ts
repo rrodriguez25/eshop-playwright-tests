@@ -25,7 +25,12 @@ export interface SummaryTest extends TestRecord {
   modules: string[];
   kinds: string[];
   sources: string[];
+  /** The test's cross tags (`@critical`, `@smoke`, `@api-contract`), what the Tag list filters on. */
+  crossTags: string[];
 }
+
+/** The cross tag the Critical flows card's button filters the Tests table by. */
+const CRITICAL_TAG = '@critical';
 
 export interface SummaryPageInput {
   metadata: RunMetadata;
@@ -96,7 +101,9 @@ function criticalFlows(input: SummaryPageInput): string {
     : `<div class="small">Failed:<ul>${c.failed.map((t) => `<li>${e(t)}</li>`).join('')}</ul></div>`;
   const bugs = c.knownBugs.length === 0 ? ''
     : `<div class="small">Known bugs:<ul>${c.knownBugs.map((k) => `<li>${e(k.title)} (<code>${e(k.bug)}</code>)</li>`).join('')}</ul></div>`;
-  return `<section class="card"><h2>Critical flows: ${c.passed} of ${c.total} critical tests passed</h2>${failed}${bugs}</section>`;
+  // Sets the Tests table to every critical test, whatever its result (the script wires it up).
+  const show = `<p><button type="button" data-show-tag="${CRITICAL_TAG}">Show critical tests</button></p>`;
+  return `<section class="card"><h2>Critical flows: ${c.passed} of ${c.total} critical tests passed</h2>${failed}${bugs}${show}</section>`;
 }
 
 function kpis(input: SummaryPageInput): string {
@@ -195,7 +202,7 @@ function testsTable(input: SummaryPageInput): string {
     const text = [test.title, test.file, ...test.claims].join(' ').toLowerCase();
     // Space-separated and padded, so the script matches a whole value: ' edge ' never matches 'edge-case'.
     const list = (values: string[]) => e(` ${values.join(' ')} `);
-    return `<tr data-modules="${list(test.modules)}" data-kinds="${list(test.kinds)}" data-sources="${list(test.sources)}" data-time="${test.durationMs}" data-text="${e(text)}" data-category="${kind}"${visible ? '' : ' hidden'}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
+    return `<tr data-modules="${list(test.modules)}" data-kinds="${list(test.kinds)}" data-sources="${list(test.sources)}" data-tags="${list(test.crossTags)}" data-time="${test.durationMs}" data-text="${e(text)}" data-category="${kind}"${visible ? '' : ' hidden'}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
 <td>${e(areaName(test.area, input.coverage))}</td><td>${label}</td><td class="small">${test.claims.map(e).join('<br>') || '—'}</td>
 <td class="num">${formatDuration(test.durationMs)}</td></tr>`;
   }).join('');
@@ -208,21 +215,26 @@ function testsTable(input: SummaryPageInput): string {
     all.filter((value) => present.includes(value)).map((value) => `<option value="${e(value)}">${e(valueLabel(value))}</option>`).join('');
   const kinds = options(KINDS, input.tests.flatMap((t) => t.kinds));
   const sources = options(SOURCES, input.tests.flatMap((t) => t.sources));
+  const tags = [...new Set(input.tests.flatMap((t) => t.crossTags))].sort()
+    .map((tag) => `<option value="${e(tag)}">${e(tag)}</option>`).join('');
   const sortable = (key: string, label: string, className = '') =>
     `<th${className ? ` class="${className}"` : ''} aria-sort="none"><button type="button" data-sort="${key}">${label}</button></th>`;
-  return `<section class="card"><h2>Tests</h2><div class="filters" role="group" aria-label="Show">${buttons}</div>
+  return `<section class="card" id="tests"><h2>Tests</h2><div class="filters" role="group" aria-label="Show">${buttons}</div>
 <div class="table-tools"><input type="search" data-search placeholder="Search tests, files or rows" aria-label="Search tests">
 <select data-list="modules" aria-label="Module"><option value="">All modules</option>${modules}</select>
 <select data-list="kinds" aria-label="Scenario kind"><option value="">All scenario kinds</option>${kinds}</select>
 <select data-list="sources" aria-label="Scenario source"><option value="">All scenario sources</option>${sources}</select>
+<select data-list="tags" aria-label="Tag"><option value="">All tags</option>${tags}</select>
+<button type="button" data-reset>Reset</button>
 <span data-count class="muted small">Showing ${shown} of ${input.tests.length}</span></div>
 <table><thead><tr>${sortable('title', 'Test')}${sortable('module', 'Module')}${sortable('category', 'Category')}<th>Rows claimed</th>${sortable('time', 'Time', 'num')}</tr></thead>
 <tbody data-tests>${rows}</tbody></table></section>`;
 }
 
-// The category buttons, the search box and the module, kind and source lists combine: a row shows
-// when it passes all of them. A list matches a test when any of its values (one per claimed row) is
-// the one chosen. A column header sorts by that column, ascending then descending.
+// The category buttons, the search box and the module, kind, source and tag lists combine: a row
+// shows when it passes all of them. A list matches a test when any of its values (one per claimed
+// row, or per cross tag) is the one chosen. A column header sorts by that column, ascending then
+// descending. Reset goes back to how the page opened; Show critical tests shows every @critical test.
 const FILTER_SCRIPT = `
 (function () {
   var body = document.querySelector('tbody[data-tests]');
@@ -233,6 +245,17 @@ const FILTER_SCRIPT = `
   var count = document.querySelector('[data-count]');
   var pressed = document.querySelector('[data-filter][aria-pressed="true"]');
   var category = pressed ? pressed.getAttribute('data-filter') : 'all';
+  // What Reset goes back to: the category the page opened on and the rows' first order.
+  var startCategory = category;
+  var startOrder = rows.slice();
+  function setCategory(id) {
+    category = id;
+    document.querySelectorAll('[data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-filter') === id)); });
+  }
+  function clearFilters() {
+    search.value = '';
+    lists.forEach(function (list) { list.value = ''; });
+  }
   function apply() {
     var words = search.value.toLowerCase().split(/\\s+/).filter(Boolean);
     var shown = 0;
@@ -249,13 +272,34 @@ const FILTER_SCRIPT = `
   }
   document.querySelectorAll('[data-filter]').forEach(function (button) {
     button.addEventListener('click', function () {
-      category = button.getAttribute('data-filter');
-      document.querySelectorAll('[data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
+      setCategory(button.getAttribute('data-filter'));
       apply();
     });
   });
   search.addEventListener('input', apply);
   lists.forEach(function (list) { list.addEventListener('change', apply); });
+  var reset = document.querySelector('[data-reset]');
+  if (reset) reset.addEventListener('click', function () {
+    setCategory(startCategory);
+    clearFilters();
+    document.querySelectorAll('th[aria-sort]').forEach(function (h) { h.setAttribute('aria-sort', 'none'); });
+    rows = startOrder.slice();
+    rows.forEach(function (row) { body.appendChild(row); });
+    apply();
+  });
+  // A button elsewhere on the page that shows every test with one tag, whatever its result.
+  document.querySelectorAll('[data-show-tag]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var tagList = document.querySelector('select[data-list="tags"]');
+      if (!tagList) return;
+      setCategory('all');
+      clearFilters();
+      tagList.value = button.getAttribute('data-show-tag');
+      apply();
+      var section = document.getElementById('tests');
+      if (section) section.scrollIntoView();
+    });
+  });
   function key(row, by) {
     if (by === 'time') return Number(row.getAttribute('data-time'));
     var cell = by === 'title' ? row.querySelector('summary') : row.cells[by === 'module' ? 1 : 2];

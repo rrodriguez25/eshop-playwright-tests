@@ -21,7 +21,7 @@ function summaryTest(overrides: Partial<SummaryTest> = {}): SummaryTest {
     title: `Catalog - Test ${line}`, file: 'tests/api/catalog.api.spec.ts', line, project: 'api', tags: ['@catalog'],
     claims: [], outcome: 'expected', status: 'passed', retries: 0, durationMs: 1000 + line, knownBug: null, error: null,
     steps: [], evidence: {}, area: 'catalog', category: null, allureLink: `https://site/allure/#${line}`,
-    modules: [overrides.area ?? 'catalog'], kinds: [], sources: [], ...overrides,
+    modules: [overrides.area ?? 'catalog'], kinds: [], sources: [], crossTags: [], ...overrides,
   };
 }
 
@@ -188,7 +188,7 @@ test('Summary page - The Tests table has a search, a module filter and sortable 
   for (const [key, label] of [['title', 'Test'], ['module', 'Module'], ['category', 'Category'], ['time', 'Time']]) {
     assert.match(html, new RegExp(`<th[^>]*aria-sort="none"[^>]*><button type="button" data-sort="${key}">${label}</button></th>`), key);
   }
-  assert.match(html, /<tr data-modules=" basket " data-kinds="  " data-sources="  " data-time="2500" data-text="basket - adds &lt;one&gt; tests\/api\/catalog\.api\.spec\.ts bsk-add" data-category=/);
+  assert.match(html, /<tr data-modules=" basket " data-kinds="  " data-sources="  " data-tags="  " data-time="2500" data-text="basket - adds &lt;one&gt; tests\/api\/catalog\.api\.spec\.ts bsk-add" data-category=/);
   assert.match(html, /<span data-count[^>]*>Showing 0 of 2<\/span>/, 'the Failed tab starts shown: no failures here');
   assert.match(html, /<script>[\s\S]*data-sort[\s\S]*data-search[\s\S]*<\/script>/);
 });
@@ -568,6 +568,18 @@ test('Summary page - Critical line counts tests and names each failure and known
   assert.ok(html.includes('Critical flows: 1 of 4 critical tests passed'));
   assert.ok(html.includes('Failed:<ul><li>Ordering - Buy &lt;b&gt;now&lt;/b&gt;</li><li>Webhooks - Paid</li></ul>'), 'one failure a line');
   assert.ok(html.includes('Known bugs:<ul><li>Ordering - Last unit (<code>issue-2026-12-18-24858</code>)</li></ul>'));
+  assert.ok(html.includes('<button type="button" data-show-tag="@critical">Show critical tests</button>'), 'a button that filters the Tests table');
+});
+
+test('Summary page - The Tests table has a Tag list of the run\'s cross tags and a Reset button', () => {
+  const html = renderSummaryPage(input({
+    tests: [summaryTest({ crossTags: ['@critical', '@smoke'] }), summaryTest({ crossTags: ['@api-contract'] }), summaryTest()],
+  }));
+
+  assert.match(html, /<select data-list="tags" aria-label="Tag"><option value="">All tags<\/option><option value="@api-contract">@api-contract<\/option><option value="@critical">@critical<\/option><option value="@smoke">@smoke<\/option><\/select>/);
+  assert.match(html, /<tr [^>]*data-tags=" @critical @smoke " /);
+  assert.match(html, /<button type="button" data-reset>Reset<\/button>/);
+  assert.match(html, /<section class="card" id="tests"><h2>Tests<\/h2>/, 'the critical button scrolls here');
 });
 
 test('Summary page - No critical line when the run has no critical test', () => {
