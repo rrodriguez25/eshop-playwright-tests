@@ -657,3 +657,23 @@ test('Summary page - The Tests table has a Tags list to tick several of the run\
 test('Summary page - No critical line when the run has no critical test', () => {
   assert.ok(!renderSummaryPage(input()).includes('Critical flows'));
 });
+
+test('Summary page - Failure analysis lists the 10 most recently logged known bugs this run hit, then how many more, linked to the Bugs page', () => {
+  const day = (n: number) => `issue-2026-12-${String(n).padStart(2, '0')}-0000${n % 10}`;
+  const bugged = (id: string) => summaryTest({ outcome: 'expected', status: 'failed', category: 'known-bug', knownBug: { bugId: id, outcome: 'present' } });
+  const tests = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => bugged(day(n)));
+  const html = renderSummaryPage(input({ tests: [...tests, bugged(day(12))] }));
+  const known = html.match(/<tr><td>Known bug<ul class="small">([\s\S]*?)<\/ul><\/td><td class="num">(\d+)<\/td><\/tr>/);
+
+  assert.deepEqual([...(known?.[1] ?? '').matchAll(/<code>([^<]+)<\/code>/g)].map((m) => m[1]), [12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map(day), 'newest first, each once');
+  assert.match(known?.[1] ?? '', /<li class="muted">and 2 more on the <a href="https:\/\/site\/bugs\/">Bugs page<\/a><\/li>$/);
+  assert.equal(known?.[2], '13', 'the count still counts every known-bug test');
+});
+
+test('Summary page - Off main the known-bug overflow names how many more, with no Bugs page link', () => {
+  const tests = Array.from({ length: 11 }, (_, n) => summaryTest({ outcome: 'expected', status: 'failed', category: 'known-bug', knownBug: { bugId: `issue-2026-11-${String(n + 10)}-12345`, outcome: 'present' } }));
+  const html = renderSummaryPage(input({ tests, links: { ...input().links, bugs: null } }));
+
+  assert.match(html, /<li class="muted">and 1 more<\/li><\/ul>/);
+  assert.match(html, /<code>issue-2026-11-20-12345<\/code><\/li><li>/, 'the newest leads');
+});
