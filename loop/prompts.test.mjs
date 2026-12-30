@@ -95,3 +95,14 @@ test('triage-writer.md and the test-writer skill log a Loop B bug with --found t
     assert.match(readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8'), /--found triage/, file);
   }
 });
+
+// The issue fixer is a session skill (no loop yet); its gates are what a baseline run without it
+// skipped (docs/ai-workflow.md). Each phrase is one gate the skill must name.
+test('The issue-fixer skill names its gates', () => {
+  const skill = readFileSync(fileURLToPath(new URL('../.claude/skills/issue-fixer/SKILL.md', import.meta.url)), 'utf8');
+  for (const phrase of ['pnpm eshop:pins', "knownBug('", 'every wrapper', 'looks-fixed', '--repeat-each',
+    'pnpm bugs:fix', '--by issue-fixer', '--force-with-lease', 'seeded-faults', 'Never merge']) {
+    assert.ok(skill.includes(phrase), `issue-fixer skill should say ${phrase}`);
+  }
+  assert.match(skill, /^description: Use when /m);
+});
