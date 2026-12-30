@@ -102,9 +102,12 @@ force-push is `--force-with-lease` to the fork's `seeded-faults`.
 12. **The proof, in CI, on the suite PR:**
     - Its Scoped tests run: a PR that changes CI files and specs runs `--only-changed` in 2
       shards. Check the plan job's log says `--only-changed`, and that the tests pass.
-    - A whole-suite Regression on the branch, for what the fix could break elsewhere:
-      `gh workflow run regression.yml --ref fix/<bug id>`. A branch run publishes its own report
-      and adds nothing to `main`'s history. It passes, with the other bugs still `present`.
+    - The bug's module, for what the fix could break around it: a Scoped tests run on the branch
+      with the module's checkbox, `gh workflow run scoped-tests.yml --ref fix/<bug id> -f <module>=true -f smoke=false`
+      (the bug's `module` in `data/bugs.json`). It runs every test tagged with the module: its API
+      and UI tests, and other modules' tests that touch it. Tick each module the fix's diff
+      touches when it reaches more than one service. It passes, with the other bugs still
+      `present`. Not the whole suite: the daily Regression on `main` covers the rest.
 
     Add both runs' links to the fork PR. **Hand both PRs to the person:** the fork PR to review,
     mark ready and merge once the runs are green; the suite PR waits for sitting 2.

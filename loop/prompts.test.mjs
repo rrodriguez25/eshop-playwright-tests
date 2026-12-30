@@ -101,8 +101,10 @@ test('triage-writer.md and the test-writer skill log a Loop B bug with --found t
 test('The issue-fixer skill names its gates', () => {
   const skill = readFileSync(fileURLToPath(new URL('../.claude/skills/issue-fixer/SKILL.md', import.meta.url)), 'utf8');
   for (const phrase of ['pnpm eshop:pins', "knownBug('", 'every wrapper', 'looks-fixed', '--repeat-each',
-    'pnpm bugs:fix', '--by issue-fixer', '--force-with-lease', 'seeded-faults', 'seed_faults=true', '--ref fix/<bug id>', 'Never merge']) {
+    'pnpm bugs:fix', '--by issue-fixer', '--force-with-lease', 'seeded-faults', 'seed_faults=true', 'gh workflow run scoped-tests.yml --ref fix/<bug id>', 'Never merge']) {
     assert.ok(skill.includes(phrase), `issue-fixer skill should say ${phrase}`);
   }
   assert.match(skill, /^description: Use when /m);
+  // A fix is proven by its module's tests, not the whole suite: sitting 1 never starts a plain Regression.
+  assert.ok(!skill.includes('gh workflow run regression.yml --ref fix/<bug id>`'), 'issue-fixer skill should not start a whole-suite Regression in sitting 1');
 });
