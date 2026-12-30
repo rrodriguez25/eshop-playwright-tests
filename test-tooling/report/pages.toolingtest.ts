@@ -22,7 +22,7 @@ function summaryTest(overrides: Partial<SummaryTest> = {}): SummaryTest {
     title: `Catalog - Test ${line}`, file: 'tests/api/catalog.api.spec.ts', line, project: 'api', tags: ['@catalog'],
     claims: [], outcome: 'expected', status: 'passed', retries: 0, durationMs: 1000 + line, knownBug: null, error: null,
     steps: [], evidence: {}, area: 'catalog', category: null, allureLink: `https://site/allure/#${line}`,
-    modules: [overrides.area ?? 'catalog'], kinds: [], sources: [], crossTags: [], ...overrides,
+    modules: [overrides.area ?? 'catalog'], kinds: [], sources: [], registeredTags: [], ...overrides,
   };
 }
 
@@ -41,7 +41,7 @@ function input(overrides: Partial<SummaryPageInput> = {}): SummaryPageInput {
     coverage: null,
     critical: null,
     links: {
-      allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/', regressions: 'https://site/regressions/',
+      allure: 'https://site/runs/1/allure/', playwright: 'https://site/runs/1/playwright/', coverage: 'https://site/coverage/', regressions: 'https://site/regressions/', bugs: 'https://site/bugs/',
       evidenceBase: 'evidence/', siteUrl: 'https://site/runs/1/',
     },
     ...overrides,
@@ -210,16 +210,21 @@ test('Summary page - Module, kind and source lists offer every value of the test
 });
 
 test('Summary page - A run off main has no Coverage Metrics or Regression runs tab', () => {
-  const html = renderSummaryPage(input({ links: { ...input().links, coverage: null, regressions: null } }));
+  const html = renderSummaryPage(input({ links: { ...input().links, coverage: null, regressions: null, bugs: null } }));
 
   assert.ok(!html.includes('>Coverage Metrics</a>'));
   assert.ok(!html.includes('>Regression runs</a>'));
+  assert.ok(!html.includes('>Bugs</a>'));
   assert.ok(html.includes('aria-current="page">Run summary</a>'));
 });
 
 test('Summary page - Tabs include Regression runs', () => {
   assert.ok(renderSummaryPage(input()).includes('<a href="https://site/regressions/">Regression runs</a>'));
   assert.ok(renderCoveragePage(COVERAGE, [], LINKS).includes('<a href="https://site/regressions/">Regression runs</a>'));
+});
+
+test('Summary page - Tabs include Bugs, on a run on main', () => {
+  assert.ok(renderSummaryPage(input()).includes('<a href="https://site/bugs/">Bugs</a>'));
 });
 
 test('Summary page - Failed tab is the default and lists not-triaged tests only', () => {
@@ -636,13 +641,15 @@ test('Summary page - A Critical flows tile among the counts jumps to the card, r
   assert.ok(!renderSummaryPage(input()).includes('href="#critical"'), 'no tile without critical flows');
 });
 
-test('Summary page - The Tests table has a Tag list of the run\'s cross tags and a Reset button', () => {
+test('Summary page - The Tests table has a Tags list to tick several of the run\'s tags, and a Reset button', () => {
   const html = renderSummaryPage(input({
-    tests: [summaryTest({ crossTags: ['@critical', '@smoke'] }), summaryTest({ crossTags: ['@api-contract'] }), summaryTest()],
+    tests: [summaryTest({ registeredTags: ['@catalog', '@critical', '@smoke'] }), summaryTest({ registeredTags: ['@suite', '@api-contract'] }), summaryTest()],
   }));
 
-  assert.match(html, /<select data-list="tags" aria-label="Tag"><option value="">All tags<\/option><option value="@api-contract">@api-contract<\/option><option value="@critical">@critical<\/option><option value="@smoke">@smoke<\/option><\/select>/);
-  assert.match(html, /<tr [^>]*data-tags=" @critical @smoke " /);
+  assert.match(html, /<details class="multi" data-multi="tags"><summary data-multi-label aria-label="Tags">All tags<\/summary>/);
+  assert.deepEqual([...html.matchAll(/<input type="checkbox" data-tag value="([^"]+)"/g)].map((m) => m[1]), ['@api-contract', '@catalog', '@critical', '@smoke', '@suite']);
+  assert.ok(!html.includes('<select data-list="tags"'), 'no single-choice list');
+  assert.match(html, /<tr [^>]*data-tags=" @catalog @critical @smoke " /);
   assert.match(html, /<button type="button" data-reset>Reset<\/button>/);
   assert.match(html, /<section class="card" id="tests"><h2>Tests<\/h2>/, 'the critical button scrolls here');
 });

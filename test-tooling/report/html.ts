@@ -25,6 +25,7 @@ export const COLORS = {
   noGo: '#c62828',
   amber: '#b26a00',
   grey: '#616161',
+  blue: '#1565c0',
 } as const;
 
 /**
@@ -107,7 +108,15 @@ td.num .muted{display:inline-block;min-width:3.3em}
 .filters button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .table-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .table-tools input,.table-tools select{font:inherit;font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
-.table-tools input{min-width:240px}
+.table-tools input[type=search]{min-width:240px}
+.multi-menu input{margin:0}
+.multi{position:relative;font-size:13px}
+.multi>summary{list-style:none;padding:5px 28px 5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);position:relative;white-space:nowrap}
+.multi>summary::-webkit-details-marker{display:none}
+.multi>summary::after{content:"▾";position:absolute;right:10px;color:var(--ink-soft)}
+.multi-menu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;min-width:180px;max-height:320px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.multi-menu label{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.multi-menu label:hover{background:var(--plane)}
 th button[data-sort]{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 th[aria-sort=ascending] button::after{content:" ▲"}th[aria-sort=descending] button::after{content:" ▼"}
 details>summary{cursor:pointer}
@@ -120,6 +129,25 @@ details>summary{cursor:pointer}
 .series-toggle input{margin:0 6px 0 0;vertical-align:-2px}
 .series-toggle i{width:14px}
 .placeholder{color:var(--ink-soft);font-style:italic}
+.nowrap{white-space:nowrap}
+table.bugs td.bug{min-width:260px;width:100%}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+details[open]>summary .clamp{display:block;-webkit-line-clamp:none}
+table.bugs th{white-space:nowrap}
+table.bugs summary{list-style:none;display:flex;gap:6px}table.bugs summary::-webkit-details-marker{display:none}
+table.bugs summary::before{content:"▸";flex:none;color:var(--ink-soft)}table.bugs details[open]>summary::before{content:"▾"}
+table.bugs .pill.status-open{background:${COLORS.noGo}}table.bugs .pill.status-fixed{background:${COLORS.go}}table.bugs .pill.status-obsolete{background:${COLORS.grey}}
+table.bugs tr.status-open>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.noGo}}table.bugs tr.status-fixed>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.go}}table.bugs tr.status-obsolete>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.grey}}
+table.bugs td:first-child{padding-left:14px}
+table.bugs .pill.medium{background:${COLORS.amber}}
+table.bugs .pill.high{background:${COLORS.noGo}}table.bugs .pill.low{background:${COLORS.blue}}
+.filters button.chip{--c:var(--ink);border-color:var(--c);color:var(--ink);font-weight:600}
+.filters button.chip .n{display:inline-block;min-width:1.6em;margin-left:4px;padding:0 6px;border-radius:10px;background:var(--c);color:#fff;font-size:12px;text-align:center}
+.filters button.chip.all .n{color:var(--surface)}
+.filters button.chip.high{--c:${COLORS.noGo}}.filters button.chip.medium{--c:${COLORS.amber}}.filters button.chip.low{--c:${COLORS.blue}}
+.filters button.chip[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--c)}
+.filters button.chip[aria-pressed=true] .n{background:#fff;color:var(--c)}
+.filters button.chip.all[aria-pressed=true]{color:var(--surface)}.filters button.chip.all[aria-pressed=true] .n{background:var(--surface);color:var(--ink)}
 a.kpi{text-decoration:none;color:inherit}a.kpi:hover{border-color:var(--ink-soft)}
 .kpi.alert{border-color:${COLORS.noGo}}.kpi.alert .n{color:${COLORS.noGo}}
 table.flows th.status,table.flows td.status{text-align:right;white-space:nowrap;width:1%}

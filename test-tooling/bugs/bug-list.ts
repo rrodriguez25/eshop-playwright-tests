@@ -11,7 +11,7 @@ export interface BugEntry {
   /** `obsolete`: eShop removed the behaviour before the bug was fixed, so there is nothing left to fix. */
   status: 'open' | 'fixed' | 'obsolete';
   module?: string;
-  found?: 'mining' | 'writing' | 'triage';
+  found?: 'mining' | 'writing' | 'triage' | 'manual';
   expected?: string;
   actual?: string;
   source?: string;
@@ -37,7 +37,7 @@ const BUG_ID = /^issue-\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])-\d{5}$/;
 
 const PRIORITIES = ['high', 'medium', 'low'] as const;
 const STATUSES = ['open', 'fixed', 'obsolete'] as const;
-const FOUND = ['mining', 'writing', 'triage'] as const;
+const FOUND = ['mining', 'writing', 'triage', 'manual'] as const;
 export const FIXED_BY = ['issue-fixer', 'developer'] as const;
 const OPTIONAL_TEXT = ['module', 'expected', 'actual', 'source'] as const;
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;

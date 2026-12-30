@@ -25,8 +25,8 @@ export interface SummaryTest extends TestRecord {
   modules: string[];
   kinds: string[];
   sources: string[];
-  /** The test's cross tags (`@critical`, `@smoke`, `@api-contract`), what the Tag list filters on. */
-  crossTags: string[];
+  /** Every registered tag the test has, area tags (`@catalog`, `@suite`) and cross tags (`@critical`) alike: what the Tags list filters on. */
+  registeredTags: string[];
 }
 
 export interface SummaryPageInput {
@@ -43,8 +43,8 @@ export interface SummaryPageInput {
   coverage: CoverageReport | null;
   /** How each critical flow did; null when no @critical test ran. */
   critical: CriticalSummary | null;
-  /** `coverage` and `regressions` are main's pages: null on a run off main (a branch Regression, Scoped tests), which gets no tab for them. */
-  links: { allure: string; playwright: string; coverage: string | null; regressions: string | null; evidenceBase: string; siteUrl: string };
+  /** `coverage`, `regressions` and `bugs` are main's pages: null on a run off main (a branch Regression, Scoped tests), which gets no tab for them. */
+  links: { allure: string; playwright: string; coverage: string | null; regressions: string | null; bugs: string | null; evidenceBase: string; siteUrl: string };
 }
 
 const TREND_RUNS = 20;
@@ -229,7 +229,7 @@ function testsTable(input: SummaryPageInput): string {
     const text = [test.title, test.file, ...test.claims].join(' ').toLowerCase();
     // Space-separated and padded, so the script matches a whole value: ' edge ' never matches 'edge-case'.
     const list = (values: string[]) => e(` ${values.join(' ')} `);
-    return `<tr data-modules="${list(test.modules)}" data-kinds="${list(test.kinds)}" data-sources="${list(test.sources)}" data-tags="${list(test.crossTags)}" data-time="${test.durationMs}" data-text="${e(text)}" data-category="${kind}"${visible ? '' : ' hidden'}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
+    return `<tr data-modules="${list(test.modules)}" data-kinds="${list(test.kinds)}" data-sources="${list(test.sources)}" data-tags="${list(test.registeredTags)}" data-time="${test.durationMs}" data-text="${e(text)}" data-category="${kind}"${visible ? '' : ' hidden'}><td><details><summary>${e(test.title)}</summary>${evidence(test, input.links)}</details></td>
 <td>${e(areaName(test.area, input.coverage))}</td><td>${label}</td><td class="small">${test.claims.map(e).join('<br>') || '—'}</td>
 <td class="num">${formatDuration(test.durationMs)}</td></tr>`;
   }).join('');
@@ -242,8 +242,8 @@ function testsTable(input: SummaryPageInput): string {
     all.filter((value) => present.includes(value)).map((value) => `<option value="${e(value)}">${e(valueLabel(value))}</option>`).join('');
   const kinds = options(KINDS, input.tests.flatMap((t) => t.kinds));
   const sources = options(SOURCES, input.tests.flatMap((t) => t.sources));
-  const tags = [...new Set(input.tests.flatMap((t) => t.crossTags))].sort()
-    .map((tag) => `<option value="${e(tag)}">${e(tag)}</option>`).join('');
+  const tags = [...new Set(input.tests.flatMap((t) => t.registeredTags))].sort()
+    .map((tag) => `<label><input type="checkbox" data-tag value="${e(tag)}"> ${e(tag)}</label>`).join('');
   const sortable = (key: string, label: string, className = '') =>
     `<th${className ? ` class="${className}"` : ''} aria-sort="none"><button type="button" data-sort="${key}">${label}</button></th>`;
   return `<section class="card" id="tests"><h2>Tests</h2><div class="filters" role="group" aria-label="Show">${buttons}</div>
@@ -251,16 +251,17 @@ function testsTable(input: SummaryPageInput): string {
 <select data-list="modules" aria-label="Module"><option value="">All modules</option>${modules}</select>
 <select data-list="kinds" aria-label="Scenario kind"><option value="">All scenario kinds</option>${kinds}</select>
 <select data-list="sources" aria-label="Scenario source"><option value="">All scenario sources</option>${sources}</select>
-<select data-list="tags" aria-label="Tag"><option value="">All tags</option>${tags}</select>
+<details class="multi" data-multi="tags"><summary data-multi-label aria-label="Tags">All tags</summary><div class="multi-menu">${tags}</div></details>
 <button type="button" data-reset>Reset</button>
 <span data-count class="muted small">Showing ${shown} of ${input.tests.length}</span></div>
 <table><thead><tr>${sortable('title', 'Test')}${sortable('module', 'Module')}${sortable('category', 'Category')}<th>Rows claimed</th>${sortable('time', 'Time', 'num')}</tr></thead>
 <tbody data-tests>${rows}</tbody></table></section>`;
 }
 
-// The category buttons, the search box and the module, kind, source and tag lists combine: a row
-// shows when it passes all of them. A list matches a test when any of its values (one per claimed
-// row, or per cross tag) is the one chosen. A column header sorts by that column, ascending then
+// The category buttons, the search box, the module, kind and source lists and the Tags list combine:
+// a row shows when it passes all of them. A list matches a test when any of its values (one per
+// claimed row) is the one chosen; the Tags list, where several can be ticked, when the test has any
+// ticked tag. A column header sorts by that column, ascending then
 // descending. Reset goes back to how the page opened; Show critical tests shows every @critical test.
 const FILTER_SCRIPT = `
 (function () {
@@ -270,6 +271,13 @@ const FILTER_SCRIPT = `
   var search = document.querySelector('[data-search]');
   var lists = Array.prototype.slice.call(document.querySelectorAll('select[data-list]'));
   var count = document.querySelector('[data-count]');
+  var tagBoxes = Array.prototype.slice.call(document.querySelectorAll('input[data-tag]'));
+  var tagLabel = document.querySelector('[data-multi-label]');
+  function tickedTags() { return tagBoxes.filter(function (box) { return box.checked; }).map(function (box) { return box.value; }); }
+  function labelTags() {
+    var ticked = tickedTags();
+    if (tagLabel) tagLabel.textContent = ticked.length === 0 ? 'All tags' : ticked.length === 1 ? ticked[0] : ticked.length + ' tags';
+  }
   var pressed = document.querySelector('[data-filter][aria-pressed="true"]');
   var category = pressed ? pressed.getAttribute('data-filter') : 'all';
   // What Reset goes back to: the category the page opened on and the rows' first order.
@@ -282,16 +290,20 @@ const FILTER_SCRIPT = `
   function clearFilters() {
     search.value = '';
     lists.forEach(function (list) { list.value = ''; });
+    tagBoxes.forEach(function (box) { box.checked = false; });
+    labelTags();
   }
   function apply() {
     var words = search.value.toLowerCase().split(/\\s+/).filter(Boolean);
     var shown = 0;
+    var ticked = tickedTags();
     rows.forEach(function (row) {
       var text = row.getAttribute('data-text');
       row.hidden = !((category === 'all' || row.getAttribute('data-category') === category)
         && lists.every(function (list) {
           return !list.value || row.getAttribute('data-' + list.getAttribute('data-list')).indexOf(' ' + list.value + ' ') !== -1;
         })
+        && (ticked.length === 0 || ticked.some(function (tag) { return row.getAttribute('data-tags').indexOf(' ' + tag + ' ') !== -1; }))
         && words.every(function (word) { return text.indexOf(word) !== -1; }));
       if (!row.hidden) shown += 1;
     });
@@ -305,6 +317,10 @@ const FILTER_SCRIPT = `
   });
   search.addEventListener('input', apply);
   lists.forEach(function (list) { list.addEventListener('change', apply); });
+  tagBoxes.forEach(function (box) { box.addEventListener('change', function () { labelTags(); apply(); }); });
+  // The Tags list closes on a click outside it.
+  var multi = document.querySelector('details[data-multi]');
+  if (multi) document.addEventListener('click', function (event) { if (multi.open && !multi.contains(event.target)) multi.open = false; });
   var reset = document.querySelector('[data-reset]');
   if (reset) reset.addEventListener('click', function () {
     setCategory(startCategory);
@@ -317,11 +333,13 @@ const FILTER_SCRIPT = `
   // A button elsewhere on the page that shows every test with one tag, whatever its result.
   document.querySelectorAll('[data-show-tag]').forEach(function (button) {
     button.addEventListener('click', function () {
-      var tagList = document.querySelector('select[data-list="tags"]');
-      if (!tagList) return;
+      var tag = button.getAttribute('data-show-tag');
+      var box = tagBoxes.filter(function (b) { return b.value === tag; })[0];
+      if (!box) return;
       setCategory('all');
       clearFilters();
-      tagList.value = button.getAttribute('data-show-tag');
+      box.checked = true;
+      labelTags();
       apply();
       var section = document.getElementById('tests');
       if (section) section.scrollIntoView();
@@ -356,6 +374,7 @@ export function renderSummaryPage(input: SummaryPageInput): string {
       { label: 'Run summary', href: './', current: true },
       ...(input.links.coverage === null ? [] : [{ label: 'Coverage Metrics', href: input.links.coverage }]),
       ...(input.links.regressions === null ? [] : [{ label: 'Regression runs', href: input.links.regressions }]),
+      ...(input.links.bugs === null ? [] : [{ label: 'Bugs', href: input.links.bugs }]),
       { label: 'Full Allure report ↗', href: input.links.allure, external: true },
       { label: 'Playwright report ↗', href: input.links.playwright, external: true },
     ],
