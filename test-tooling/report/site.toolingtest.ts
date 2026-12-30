@@ -110,7 +110,7 @@ test('Site - A complete main run writes the critical-flows badge and card from i
 
   buildSite(main.input);
 
-  assert.ok(read(main.siteDir, 'badge/critical-flows.svg').includes('1/2 passing'));
+  assert.ok(read(main.siteDir, 'badge/critical-flows.svg').includes('1/2 passed'));
   const summary = read(main.siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html');
   assert.ok(summary.includes('<h2>Critical business paths</h2>'));
   assert.match(summary, /<tr data-flow="CAT-Y">[\s\S]*?<span class="pill blocked">Failed<\/span>/);

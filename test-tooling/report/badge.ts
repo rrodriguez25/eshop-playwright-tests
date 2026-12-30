@@ -17,13 +17,13 @@ export function renderBadge(verdict: Verdict): string {
 }
 
 /**
- * The critical-flows badge: flows passing out of all of them, green only when every one passed. A
+ * The critical-flows badge: flows passed out of all of them, green only when every one passed. A
  * flow failing, excused by a known bug, not run or not tested keeps it red: each is a business risk
  * this run didn't clear.
  */
 export function renderCriticalBadge(critical: CriticalSummary): string {
   const all = critical.passing === critical.flows.length;
-  return shield('critical flows', `${critical.passing}/${critical.flows.length} passing`, all ? COLORS.go : COLORS.noGo);
+  return shield('critical flows', `${critical.passing}/${critical.flows.length} passed`, all ? COLORS.go : COLORS.noGo);
 }
 
 function shield(label: string, message: string, color: string): string {

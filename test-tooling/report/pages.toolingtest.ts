@@ -341,13 +341,13 @@ test('Badge - Shows readiness and the floored health, INCOMPLETE is never produc
   assert.throws(() => renderBadge(incomplete), /INCOMPLETE/);
 });
 
-test('Badge - Critical flows shows flows passing of all, green only when every one passed', () => {
+test('Badge - Critical flows shows flows passed of all, green only when every one passed', () => {
   const flow = (id: string, status: FlowResult['status']): FlowResult => ({ id, module: 'ordering', name: id, behaviour: 'b', risk: 'r', status, tests: [] });
   const all = renderCriticalBadge({ passing: 2, flows: [flow('A', 'passing'), flow('B', 'passing')] });
   const one = renderCriticalBadge({ passing: 1, flows: [flow('A', 'passing'), flow('B', 'known-bug')] });
 
-  assert.ok(all.includes('>critical flows<') && all.includes('2/2 passing') && all.includes('#2e7d32'));
-  assert.ok(one.includes('1/2 passing') && one.includes('#c62828'), 'a known bug is a risk the run did not clear');
+  assert.ok(all.includes('>critical flows<') && all.includes('2/2 passed') && all.includes('#2e7d32'));
+  assert.ok(one.includes('1/2 passed') && one.includes('#c62828'), 'a known bug is a risk the run did not clear');
 });
 
 test('Metadata - Environment comes from TEST_ENVIRONMENT, Local when unset', () => {
