@@ -72,6 +72,12 @@
           "type": "string",
           "minLength": 1
         },
+        "criticalName": {
+          "description": "Only on a critical flow, and required there: its short name on the report pages, a few words (\"Successful purchase\").",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
         "status": {
           "description": "active, or retired when the behaviour is gone (the row stays so its id is never reused).",
           "enum": ["active", "retired"]

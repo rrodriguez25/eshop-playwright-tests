@@ -82,6 +82,8 @@ export interface ScenarioRow {
   sourceNote: string;
   /** Only on a critical flow: the business risk if the behaviour broke. See docs/scenario-catalog.md. */
   critical?: string;
+  /** Only on a critical flow, and required there: its short name on the report pages. */
+  criticalName?: string;
   status: Status;
   /** The day the row was written or last changed, YYYY-MM-DD. */
   lastUpdated: string;
