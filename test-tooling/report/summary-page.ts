@@ -182,12 +182,26 @@ function cards(input: SummaryPageInput): string {
 <section class="card"><h2>Health, last ${TREND_RUNS} runs</h2>${note}${trendBody}</section>${hotspots(input)}</div>`;
 }
 
+/** How many of the run's known bugs Failure analysis names; the Bugs page has them all. */
+const KNOWN_BUGS_SHOWN = 10;
+
+/**
+ * The known bugs this run hit, the most recently logged first (an id starts with the day it was
+ * logged), the first KNOWN_BUGS_SHOWN of them, then how many more, linked to the Bugs page on main.
+ */
+function knownBugList(tests: readonly SummaryTest[], bugsPage: string | null): string {
+  const ids = [...new Set(tests.flatMap((t) => (t.knownBug ? [t.knownBug.bugId] : [])))].sort().reverse();
+  const shown = ids.slice(0, KNOWN_BUGS_SHOWN).map((id) => `<li><code>${e(id)}</code></li>`).join('');
+  const more = ids.length - KNOWN_BUGS_SHOWN;
+  if (more <= 0) return shown;
+  const where = bugsPage === null ? '' : ` on the <a href="${e(bugsPage)}">Bugs page</a>`;
+  return `${shown}<li class="muted">and ${more} more${where}</li>`;
+}
+
 function analysis(input: SummaryPageInput): string {
   const categories = (Object.keys(CATEGORY_LABELS) as Category[]).map((category) => {
     const tests = input.tests.filter((t) => t.category === category);
-    const bugs = category === 'known-bug'
-      ? [...new Set(tests.flatMap((t) => (t.knownBug ? [t.knownBug.bugId] : [])))].map((id) => `<li><code>${e(id)}</code></li>`).join('')
-      : '';
+    const bugs = category === 'known-bug' ? knownBugList(tests, input.links.bugs) : '';
     return `<tr><td>${CATEGORY_LABELS[category]}${bugs ? `<ul class="small">${bugs}</ul>` : ''}</td><td class="num">${tests.length}</td></tr>`;
   }).join('');
 
