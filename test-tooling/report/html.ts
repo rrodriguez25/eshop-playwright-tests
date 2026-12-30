@@ -108,7 +108,15 @@ td.num .muted{display:inline-block;min-width:3.3em}
 .filters button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .table-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .table-tools input,.table-tools select{font:inherit;font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
-.table-tools input{min-width:240px}
+.table-tools input[type=search]{min-width:240px}
+.multi-menu input{margin:0}
+.multi{position:relative;font-size:13px}
+.multi>summary{list-style:none;padding:5px 28px 5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);position:relative;white-space:nowrap}
+.multi>summary::-webkit-details-marker{display:none}
+.multi>summary::after{content:"▾";position:absolute;right:10px;color:var(--ink-soft)}
+.multi-menu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;min-width:180px;max-height:320px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.multi-menu label{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.multi-menu label:hover{background:var(--plane)}
 th button[data-sort]{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 th[aria-sort=ascending] button::after{content:" ▲"}th[aria-sort=descending] button::after{content:" ▼"}
 details>summary{cursor:pointer}

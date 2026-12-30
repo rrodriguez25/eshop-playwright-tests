@@ -239,8 +239,8 @@ export function buildSite(input: SiteInput): SiteOutcome {
       modules: unique([area, ...rows.map((row) => row.module)]),
       kinds: unique(rows.map((row) => row.kind)),
       sources: unique(rows.map((row) => row.source)),
-      // Registered tags that aren't area tags; row ids claims() adds as tags are neither.
-      crossTags: unique(test.tags.filter((tag) => labels.tags.has(tag) && !labels.areas.has(tag))),
+      // Registered tags, area and cross alike; the row ids claims() adds as tags are not registered.
+      registeredTags: unique(test.tags.filter((tag) => labels.tags.has(tag) || labels.areas.has(tag))),
     };
   });
   const runUrl = `${input.siteUrl}/${input.runFolder}`;
