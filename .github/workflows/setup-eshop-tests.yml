@@ -50,11 +50,11 @@ env:
   ESHOP_REPOSITORY: rrodriguez25/eShop
   # The eShop commit the suite is tested against, in ESHOP_REPOSITORY. Move it on purpose, with the
   # suite updated to match (a merged fix moves it too), never to a branch.
-  ESHOP_REF: b984973b84a3bf7461d71d4f85de1b76622516ed
+  ESHOP_REF: a6d0ac7b26b6f884b591fafe7ad3724a2e4f9e80
   # The head of the fork's seeded-faults branch: ESHOP_REF plus one commit per seeded fault
   # (data/seeded-faults.json). Tested instead of ESHOP_REF when seed_faults is ticked. When
   # ESHOP_REF moves, rebase the branch onto it and move this too (docs/seeded-faults.md).
-  ESHOP_SEEDED_REF: 5736bb556deb8b8d313fc6259541bc69c8f0419b
+  ESHOP_SEEDED_REF: 60463b44807bc1e8da4f911cf9b107ee3b77b7f3
   # Read by playwright.config.ts (no retries) and the report (no shared history), through config/env.ts.
   SEEDED_FAULTS: ${{ inputs.seed_faults }}
   # eShop's own switch for CI (src/eShop.AppHost/AppHost.cs): every service serves its http
