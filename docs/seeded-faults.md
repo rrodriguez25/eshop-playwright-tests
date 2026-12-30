@@ -77,4 +77,5 @@ suite tests the old commit, and the Bugs page says how many commits the fork's `
 1. Rebase `seeded-faults` onto the new `ESHOP_REF` in the fork clone and push it
    (`git push --force-with-lease origin seeded-faults`: this branch only, never `main`).
 2. Move `ESHOP_SEEDED_REF` to its new head. The key names commits by subject, so it stays as it is.
-3. Run a seeded Regression and compare its failures with the key.
+3. Check the pins: `pnpm eshop:pins` passes.
+4. Run a seeded Regression and compare its failures with the key.

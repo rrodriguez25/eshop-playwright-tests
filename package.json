@@ -18,6 +18,7 @@
     "bugs:add": "tsx scripts/add-bug.ts",
     "bugs:fix": "tsx scripts/fix-bug.ts",
     "bugs:obsolete": "tsx scripts/obsolete-bug.ts",
+    "eshop:pins": "tsx scripts/check-eshop-pins.ts",
     "test:contract": "playwright test --project=api --grep @api-contract",
     "test:headed": "playwright test --project=chromium --headed",
     "typecheck": "tsc --noEmit",

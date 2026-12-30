@@ -30,7 +30,7 @@ export const env = {
   get userPassword(): string {
     return required('USER_PASSWORD');
   },
-  /** The local eShop clone. Read on first use: only `pnpm inventory:generate` needs it. */
+  /** The local clone of the eShop fork. Read on first use: only `pnpm inventory:generate` and `pnpm eshop:pins` need it. */
   get eshopSourceDir(): string {
     return required('ESHOP_SOURCE_DIR');
   },

@@ -140,6 +140,7 @@ pnpm check:seeded              # check the seeded faults' answer key (docs/seede
 pnpm scenarios:report catalog  # rows, claiming tests, covered/blocked/missing per layer
 pnpm scenarios:report catalog --unclaimed  # also the tests that claim no row
 pnpm inventory:generate        # rebuild the screen and endpoint lists from eShop's source
+pnpm eshop:pins                # ESHOP_REF is the fork's main and seeded-faults sits on it
 pnpm test:tooling              # the catalog tooling's own tests
 pnpm test:loop                 # the loop scripts' own tests
 ```
