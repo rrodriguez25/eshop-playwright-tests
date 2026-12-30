@@ -605,6 +605,7 @@
       "kind": "edge",
       "source": "business-rule",
       "sourceNote": "src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToAwaitingValidationIntegrationEventHandler.cs:20,27-29; src/Ordering.Domain/AggregatesModel/OrderAggregate/Order.cs:155-168; the handler waits 10 s first (src/Ordering.API/Application/Commands/SetStockRejectedOrderStatusCommandHandler.cs:22)",
+      "critical": "The shop sells stock it does not have: an order for more units than in stock goes through.",
       "status": "active",
       "lastUpdated": "2026-11-27"
     },
@@ -627,6 +628,7 @@
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "Proposed by tester: critical flow, a customer can buy; src/WebApp/Components/Pages/Checkout/Checkout.razor places the order, src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToPaidIntegrationEventHandler.cs:17 removes the stock once it is paid.",
+      "critical": "Customers can't buy: a checkout doesn't become a paid order, or stock isn't taken off.",
       "status": "active",
       "lastUpdated": "2026-12-18"
     },
@@ -638,6 +640,7 @@
       "kind": "edge",
       "source": "business-rule",
       "sourceNote": "Proposed by tester: a unit must never be sold twice; src/Catalog.API/IntegrationEvents/EventHandling/OrderStatusChangedToAwaitingValidationIntegrationEventHandler.cs:20 reads the stock without reserving it, and src/Catalog.API/Model/CatalogItem.cs:64-66 refuses the second removal. Known bug issue-2026-12-18-24858: both orders are paid.",
+      "critical": "The last unit is sold twice: two customers ordering it at once are both charged.",
       "status": "active",
       "lastUpdated": "2026-12-18"
     },

@@ -67,6 +67,11 @@
           "description": "Free text for the next reader: an eShop file:line, an issue link, or the test. Nothing checks it.",
           "type": "string"
         },
+        "critical": {
+          "description": "Only on a critical flow: the business risk, in one sentence, if the behaviour broke (\"Customers can't buy\"). A @critical test must claim the row, and every @critical test claims such a row (pnpm check:scenarios). The run summary, the Coverage Metrics page and the critical-flows badge list these rows.",
+          "type": "string",
+          "minLength": 1
+        },
         "status": {
           "description": "active, or retired when the behaviour is gone (the row stays so its id is never reused).",
           "enum": ["active", "retired"]

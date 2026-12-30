@@ -11,8 +11,8 @@ import { isRecord } from '../json';
 import { EVIDENCE_DIR } from '../paths';
 import { labelAllureResults, type LabelContext } from './allure-results';
 import { testArea } from './area';
-import { summarizeCritical } from './critical';
-import { renderBadge } from './badge';
+import { summarizeCritical, type CriticalFlowInput } from './critical';
+import { renderBadge, renderCriticalBadge } from './badge';
 import { parseDrift, renderBugsPage } from './bugs-page';
 import { percent, type CoverageReport } from './coverage';
 import { renderCoveragePage } from './coverage-page';
@@ -36,6 +36,8 @@ export interface SiteInput {
   labels: LabelContext;
   /** Every catalog row by id, with what the summary's Tests table filters on. */
   scenarioRows: ReadonlyMap<string, ScenarioFacets>;
+  /** The critical flows (rows marked critical), each with whether a @critical test in the specs claims it. */
+  criticalFlows: readonly CriticalFlowInput[];
   allureResultDirs: string[];
   expectedTests: number;
   shards: number;
@@ -244,9 +246,10 @@ export function buildSite(input: SiteInput): SiteOutcome {
   const runUrl = `${input.siteUrl}/${input.runFolder}`;
   // Coverage Metrics and Regression runs are main's pages: only a Regression on main links them.
   const onMain = input.isMain && input.isScoped !== true && input.isSeeded !== true;
+  const critical = summarizeCritical(tests, input.criticalFlows);
   write(`${input.runFolder}/summary/index.html`, renderSummaryPage({
     metadata, verdict, counts, durationMs: runResults.durationMs, workers: runResults.workers ?? null, tests: summaryTests,
-    trend, trendNote: input.isSeeded === true ? SEEDED_TREND_NOTE : plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile), critical: summarizeCritical(tests),
+    trend, trendNote: input.isSeeded === true ? SEEDED_TREND_NOTE : plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile), critical,
     links: {
       allure: '../allure/', playwright: '../playwright/', coverage: onMain ? `${input.siteUrl}/coverage/` : null, regressions: onMain ? `${input.siteUrl}/regressions/` : null,
       evidenceBase: 'evidence/', siteUrl: `${runUrl}/summary/`,
@@ -306,8 +309,11 @@ export function buildSite(input: SiteInput): SiteOutcome {
     written.push('latest/');
   }
 
-  // 9. Badge.
-  if (plan.updateBadge) write('badge/readiness.svg', renderBadge(verdict));
+  // 9. Badges: readiness, and the critical flows (when a critical test ran; a complete run on main runs them all).
+  if (plan.updateBadge) {
+    write('badge/readiness.svg', renderBadge(verdict));
+    if (critical !== null) write('badge/critical-flows.svg', renderCriticalBadge(critical));
+  }
 
   return { verdict, plan, written };
 }

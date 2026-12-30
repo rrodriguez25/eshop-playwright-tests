@@ -4,7 +4,7 @@
  */
 import { lineChart } from './charts';
 import { dailyPoints, lastDays, windowChange, WINDOWS, type Counts, type WindowDays } from './coverage-trend';
-import { percent, type CoverageFigures, type CoverageReport, type CoverageStatus, type ItemCoverage, type Ratio } from './coverage';
+import { percent, type CoverageFigures, type CoverageReport, type CoverageStatus, type CriticalFlowCoverage, type ItemCoverage, type Ratio } from './coverage';
 import type { CoverageHistoryEntry } from './history';
 import { chartColor, escapeHtml, renderLayout } from './html';
 
@@ -171,6 +171,30 @@ ${itemList('Screens', m.screenItems)}${itemList('Endpoints', m.endpointItems)}${
 <section class="card"><h2>By module</h2>${details}</section>`;
 }
 
+const FLOW_COVERAGE: Record<CriticalFlowCoverage['state'], { label: string; pill: CoverageStatus }> = {
+  covered: { label: 'Covered', pill: 'high' },
+  blocked: { label: 'Blocked by a known bug', pill: 'moderate' },
+  missing: { label: 'Not covered', pill: 'low' },
+};
+
+/**
+ * The critical flows (rows marked critical) and each one's coverage, counted as a row's. Left out
+ * for a report measured before flows were marked.
+ */
+function criticalCoverage(report: CoverageReport): string {
+  const flows = report.critical;
+  if (flows === undefined || flows.length === 0) return '';
+  const covered = flows.filter((flow) => flow.state === 'covered').length;
+  const rows = flows.map((flow) => {
+    const state = FLOW_COVERAGE[flow.state];
+    const tests = flow.tests.length === 0 ? '<span class="muted">—</span>' : flow.tests.map(e).join('<br>');
+    return `<tr><td>${e(flow.behaviour)}<div class="muted small"><code>${e(flow.id)}</code></div></td><td>${e(flow.risk)}</td>`
+      + `<td><span class="pill ${state.pill}">${state.label}</span></td><td class="small">${tests}</td></tr>`;
+  }).join('\n');
+  return `<section class="card critical"><h2>Critical flows: ${covered} of ${flows.length} covered</h2>
+<table><thead><tr><th>Flow</th><th>Business risk</th><th>Coverage</th><th>Tests</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+}
+
 export function renderCoveragePage(report: CoverageReport | null, entries: CoverageHistoryEntry[], links: { summary: string; regressions: string }): string {
   const body = report === null
     ? '<section class="card"><h1>Coverage Metrics</h1><p class="placeholder">Coverage not measured yet: the daily scheduled Regression on main measures it.</p></section>'
@@ -179,7 +203,7 @@ export function renderCoveragePage(report: CoverageReport | null, entries: Cover
 <li>A screen or endpoint is reached when a covered scenario row names it.</li>
 <li>Scenarios count the tests the catalog owes.</li>
 <li>High: 80% and over · Moderate: 50–79% · Low: under 50%.</li></ul></section>`,
-      totals(report.totals), modules(report), history(entries),
+      totals(report.totals), criticalCoverage(report), modules(report), history(entries),
     ].join('\n');
   return renderLayout({
     title: 'Coverage Metrics',

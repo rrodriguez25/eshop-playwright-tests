@@ -38,6 +38,49 @@ function repo(rows: Record<string, unknown>[], specs: Record<string, string> = {
 const spec = (line: string) => `import { claims, test } from '../../fixtures/test';\n${line}\n`;
 const errors = (input: CheckInput) => runCheck(input).problems.filter((p) => p.level === 'error');
 
+const CRITICAL_ROW = { id: 'CAT-FX-BUY', status: 'active', ...ROW, critical: "Customers can't buy." };
+const criticalSpec = (tag: string, id: string) =>
+  spec(`test.describe('Buying', { tag: ${tag} }, () => {\n  test('Catalog - Buys', claims('${id}', 'api'), async () => {});\n});`);
+
+test('Scenario check - A critical row claimed by a @critical test passes', () => {
+  const input = repo([CRITICAL_ROW], { 'tests/api/a.api.spec.ts': criticalSpec("['@catalog', '@critical']", 'CAT-FX-BUY') });
+
+  assert.deepEqual(errors(input), []);
+});
+
+test('Scenario check - A critical row no @critical test claims fails, even when another test claims it', () => {
+  const input = repo([CRITICAL_ROW], { 'tests/api/a.api.spec.ts': criticalSpec("'@catalog'", 'CAT-FX-BUY') });
+
+  const found = errors(input);
+
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.where, 'catalog.scenarios.json CAT-FX-BUY');
+  assert.match(found[0]?.message ?? '', /critical flow but no @critical test claims it/);
+});
+
+test('Scenario check - A @critical test that claims no critical row fails', () => {
+  const input = repo([{ id: 'CAT-READ-LIST', status: 'active', ...ROW }], { 'tests/api/a.api.spec.ts': criticalSpec("['@catalog', '@critical']", 'CAT-READ-LIST') });
+
+  const found = errors(input);
+
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.where, 'tests/api/a.api.spec.ts:3');
+  assert.match(found[0]?.message ?? '', /tagged @critical but claims no critical row/);
+});
+
+test('Scenario check - A retired row marked critical fails', () => {
+  const found = errors(repo([{ ...CRITICAL_ROW, status: 'retired' }]));
+
+  assert.equal(found.length, 1);
+  assert.match(found[0]?.message ?? '', /retired but marked critical/);
+});
+
+test('Scenario check - An empty critical is refused by the schema', () => {
+  const found = errors(repo([{ ...CRITICAL_ROW, critical: '' }]));
+
+  assert.ok(found.some((p) => /critical/.test(p.message)), JSON.stringify(found));
+});
+
 test('Scenario check - Unclaimed rows produce no problems', () => {
   const result = runCheck(repo([{ id: 'CAT-READ-LIST', status: 'active', ...ROW }]));
 

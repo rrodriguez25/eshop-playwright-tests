@@ -81,6 +81,15 @@ pnpm test:tooling                  # the tooling's own tests
     not a row.
   - **A tester's scenario** is checked against eShop like any other evidence; one eShop doesn't
     meet gives a "Suspected eShop bug." row.
+- **`critical`** (optional) marks the row a critical flow: an end-to-end path the business can't
+  do without. Its value is the business risk in one sentence, what goes wrong for the business
+  if the behaviour breaks: "Customers can't buy: a checkout doesn't become a paid order, or stock
+  isn't taken off." Mark only a short list, chosen by business impact. There is no separate
+  list of flows: the rows are the list, and the reports read it from the catalogs (the summary's
+  Critical flows card, the critical-flows badge and the Coverage Metrics card,
+  [`reporting.md`](reporting.md)). A critical row is claimed by at least one `@critical` test,
+  and every `@critical` test claims a critical row (`check:scenarios` fails otherwise), so a flow
+  can't sit untested and the tag can't drift from the list.
 - **`lastUpdated`** is the day the row was written, and moves to today whenever `behaviour`,
   `screens`, `endpoints`, `kind` or `status` changes.
 
@@ -204,6 +213,8 @@ Runs without eShop or `.env`, so CI runs it. It prints every problem and exits 1
   doesn't match the spec's folder, a claim under `tests/db` or `tests/preflight`, or a `claims()`
   outside a test call's arguments.
 - A duplicate module id or prefix, or a missing or malformed inventory file.
+- A critical row no `@critical` test claims, a retired row marked critical, or a `@critical` test
+  that claims no critical row.
 
 **Warns:** a row naming another module's screen or endpoint; an active row that owes nothing.
 
