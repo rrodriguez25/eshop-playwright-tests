@@ -391,7 +391,7 @@ export class CheckoutPage extends BasePage {
   rows for the catalog. Rules: [`scenario-catalog.md`](scenario-catalog.md).
 - No `test.only`. `test.skip` and `test.fixme` include a reason.
 - A known eShop bug is logged in `data/bugs.json` first, with
-  `pnpm bugs:add --title "…" --priority <high|medium|low> [--module …] [--found <mining|writing|triage>]
+  `pnpm bugs:add --title "…" --priority <high|medium|low> [--module …] [--found <mining|writing|triage|manual>]
   [--expected …] [--actual …] [--source …]`, which prints its id. The test then wraps only the
   steps where the bug shows: `await knownBug('<bug id>', async () => { … })`. Usually that is one
   assertion, but a bug can surface at a different step depending on the run: an empty 404 makes
@@ -401,7 +401,7 @@ export class CheckoutPage extends BasePage {
   - `--found` names the step that logged the bug, not where it was first suspected: `mining` when
     it is logged while mining scenarios, `writing` when a test written for a catalog row fails on
     it (a row marked 'Suspected eShop bug.' included), `triage` when Loop B's writer logs it from
-    a failed Regression run.
+    a failed Regression run, `manual` when a person logs it by hand, outside any loop or skill step.
   - The id is `issue-<year>-<month>-<day>-<5 random digits>`: the date the bug was logged, such as
     `issue-2026-11-25-49350`. `bugs:add` makes it; never write one by hand. Loading `bugs.json`
     rejects any other id. Ids carry no meaning, so put a one-line comment naming the bug above

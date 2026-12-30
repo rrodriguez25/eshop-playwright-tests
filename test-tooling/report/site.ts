@@ -244,14 +244,14 @@ export function buildSite(input: SiteInput): SiteOutcome {
     };
   });
   const runUrl = `${input.siteUrl}/${input.runFolder}`;
-  // Coverage Metrics and Regression runs are main's pages: only a Regression on main links them.
+  // Coverage Metrics, Regression runs and Bugs are main's pages: only a Regression on main links them.
   const onMain = input.isMain && input.isScoped !== true && input.isSeeded !== true;
   const critical = summarizeCritical(tests, input.criticalFlows);
   write(`${input.runFolder}/summary/index.html`, renderSummaryPage({
     metadata, verdict, counts, durationMs: runResults.durationMs, workers: runResults.workers ?? null, tests: summaryTests,
     trend, trendNote: input.isSeeded === true ? SEEDED_TREND_NOTE : plan.appendHistory ? null : TREND_NOTE, coverage: readCoverage(coverageFile), critical,
     links: {
-      allure: '../allure/', playwright: '../playwright/', coverage: onMain ? `${input.siteUrl}/coverage/` : null, regressions: onMain ? `${input.siteUrl}/regressions/` : null,
+      allure: '../allure/', playwright: '../playwright/', coverage: onMain ? `${input.siteUrl}/coverage/` : null, regressions: onMain ? `${input.siteUrl}/regressions/` : null, bugs: onMain ? `${input.siteUrl}/bugs/` : null,
       evidenceBase: 'evidence/', siteUrl: `${runUrl}/summary/`,
     },
   }));

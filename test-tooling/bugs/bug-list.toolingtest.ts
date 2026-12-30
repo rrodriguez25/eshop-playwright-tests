@@ -100,6 +100,12 @@ test('Bug list - parseBugs rejects fixedOn on an open bug', () => {
     { message: `bugs.json: "${ID}".fixedOn is allowed only on a fixed bug` });
 });
 
+test('Bug list - parseBugs accepts found manual, a bug a person logged by hand', () => {
+  const bugs = parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'open', found: 'manual' } });
+
+  assert.equal(bugs[ID]?.found, 'manual');
+});
+
 test('Bug list - parseBugs accepts found triage', () => {
   const bugs = parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'open', found: 'triage' } });
 

@@ -1,7 +1,7 @@
 // Logs a known eShop bug in data/bugs.json as open, under a new
 // issue-<today>-<5 random digits> id, and prints the id for knownBug('<id>', …).
 // Usage: pnpm bugs:add --title "…" --priority <high|medium|low> [--module …]
-//   [--found <mining|writing|triage>] [--expected …] [--actual …] [--source …]
+//   [--found <mining|writing|triage|manual>] [--expected …] [--actual …] [--source …]
 // Needs neither eShop nor .env.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -22,7 +22,7 @@ const { values } = parseArgs({
 
 if (values.title === undefined || values.priority === undefined) {
   console.error('Usage: pnpm bugs:add --title "<what is wrong>" --priority <high|medium|low> [--module <id>] ' +
-    '[--found <mining|writing|triage>] [--expected "<…>"] [--actual "<…>"] [--source <eShop path>]');
+    '[--found <mining|writing|triage|manual>] [--expected "<…>"] [--actual "<…>"] [--source <eShop path>]');
   process.exit(1);
 }
 
