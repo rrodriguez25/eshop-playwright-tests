@@ -69,6 +69,25 @@ test('Coverage - A screen is covered by a covered row in another module\'s catal
   assert.deepEqual(catalog?.screens, { covered: 2, total: 2 });
 });
 
+test('Coverage - Critical flows are the active rows marked critical; one whose only test is a known bug is blocked, one with no test missing', () => {
+  const base = result();
+  const catalogs = base.catalogs.map((c) => ({ ...c, scenarios: c.scenarios.map((r) =>
+    r.id === 'CAT-READ-LIST' ? { ...r, critical: 'Shoppers see nothing' }
+      : r.id === 'CAT-READ-TYPES' ? { ...r, critical: 'Filters vanish' }
+        : r.id === 'CAT-UI-HOME' ? { ...r, critical: 'Retired risk', status: 'retired' as const }
+          : r.id === 'CAT-UI-ITEM' ? { ...r, critical: 'Nobody sees an item' } : r) }));
+
+  const critical = computeCoverage({ ...base, catalogs, obligations: computeObligations(catalogs, base.claims) }, 'd', 'c').critical;
+
+  assert.deepEqual(critical?.map((f) => [f.id, f.module, f.risk, f.state]), [
+    ['CAT-UI-ITEM', 'catalog', 'Nobody sees an item', 'missing'],
+    ['CAT-READ-LIST', 'catalog', 'Shoppers see nothing', 'covered'],
+    ['CAT-READ-TYPES', 'catalog', 'Filters vanish', 'blocked'],
+  ]);
+  assert.deepEqual(critical?.[1]?.tests, ['tests/api/a.spec.ts:3 Suite › CAT-READ-LIST']);
+  assert.deepEqual(critical?.[2]?.tests, ['tests/api/a.spec.ts:3 Suite › CAT-READ-TYPES'], 'a blocked flow names the test that shows the bug');
+});
+
 test('Coverage - Unreachable items are left out', () => {
   const catalog = computeCoverage(result(), 'd', 'c').modules.find((m) => m.id === 'catalog');
 

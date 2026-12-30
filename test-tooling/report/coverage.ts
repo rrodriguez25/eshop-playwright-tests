@@ -6,6 +6,8 @@
  */
 import type { CheckResult } from '../scenarios/check';
 import { buildModuleReport } from '../scenarios/report';
+import { criticalFlows } from '../scenarios/critical';
+import type { ObligationState } from '../scenarios/obligations';
 import type { ScenarioRow } from '../types';
 
 export interface Ratio {
@@ -43,11 +45,28 @@ export interface ModuleCoverage extends CoverageFigures {
   endpointItems: ItemCoverage[];
 }
 
+/**
+ * A critical flow (a row marked critical) and its coverage, as `scenarios:report` counts a row:
+ * `covered` when a test that runs and isn't a known bug claims it, `blocked` when its only tests are
+ * known bugs, `missing` when no test that runs claims it.
+ */
+export interface CriticalFlowCoverage {
+  id: string;
+  module: string;
+  behaviour: string;
+  risk: string;
+  state: ObligationState;
+  /** The tests claiming it, as `<file>:<line> <title>`. */
+  tests: string[];
+}
+
 export interface CoverageReport {
   measuredAt: string;
   commit: string;
   totals: CoverageFigures;
   modules: ModuleCoverage[];
+  /** Absent in reports measured before critical flows were marked on their rows. */
+  critical?: CriticalFlowCoverage[];
 }
 
 const HIGH = 0.8;
@@ -109,5 +128,13 @@ export function computeCoverage(result: CheckResult, measuredAt: string, commit:
       ui: totalOf((m) => m.ui), api: totalOf((m) => m.api), rows: totalOf((m) => m.rows), status: coverageStatus(scenarios),
     },
     modules,
+    critical: criticalFlows(result.catalogs).map((flow) => {
+      // Its best state on any layer: one covered layer makes the flow covered.
+      const states = result.obligations.filter((o) => o.rowId === flow.id).map((o) => o.state);
+      const state = states.includes('covered') ? 'covered' : states.includes('blocked') ? 'blocked' : 'missing';
+      // Its tests, known bugs included, so a blocked flow still names the test that shows the bug.
+      const tests = [...new Set(result.claims.filter((c) => !c.skipped && c.ids.includes(flow.id)).map((c) => `${c.file}:${c.line} ${c.title}`))];
+      return { ...flow, state, tests };
+    }),
   };
 }

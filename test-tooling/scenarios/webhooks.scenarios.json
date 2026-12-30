@@ -264,6 +264,7 @@
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "src/Webhooks.API/IntegrationEvents/OrderStatusChangedToPaidIntegrationEventHandler.cs:10-16; src/Webhooks.API/IntegrationEvents/OrderStatusChangedToPaidIntegrationEvent.cs:3; src/Webhooks.API/Model/WebhookData.cs:5-16 (body {When, Type, Payload}, Payload a JSON string); src/Webhooks.API/Services/WebhooksSender.cs:13-32 (POST to the partner address). Published by src/Ordering.API/Application/DomainEventHandlers/OrderStatusChangedToPaidDomainEventHandler.cs:32, about a minute after placing (OrderProcessor grace period). Seen live 2026-12-11: posted when the order turned paid, Payload OrderId and OrderStockItems [{ProductId, Units}].",
+      "critical": "Partners aren't told an order is paid, so they don't ship or bill it.",
       "status": "active",
       "lastUpdated": "2026-12-11"
     },

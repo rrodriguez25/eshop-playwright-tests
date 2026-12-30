@@ -7,7 +7,7 @@ import type { CoverageReport } from './coverage';
 import type { SummaryHistoryEntry } from './history';
 import { escapeHtml, formatDuration, renderLayout } from './html';
 import type { RunMetadata } from './metadata';
-import type { CriticalSummary } from './critical';
+import { CRITICAL_TAG, type CriticalSummary, type FlowStatus, type FlowTest } from './critical';
 import type { TestRecord } from './types';
 import { KINDS, SOURCES } from '../types';
 import { CATEGORY_LABELS, formatRate, healthRate, type Category, type RunCounts, type Verdict } from './verdict';
@@ -29,9 +29,6 @@ export interface SummaryTest extends TestRecord {
   crossTags: string[];
 }
 
-/** The cross tag the Critical flows card's button filters the Tests table by. */
-const CRITICAL_TAG = '@critical';
-
 export interface SummaryPageInput {
   metadata: RunMetadata;
   verdict: Verdict;
@@ -44,7 +41,7 @@ export interface SummaryPageInput {
   trend: SummaryHistoryEntry[];
   trendNote: string | null;
   coverage: CoverageReport | null;
-  /** How the @critical tests did; null when the run had none. */
+  /** How each critical flow did; null when no @critical test ran. */
   critical: CriticalSummary | null;
   /** `coverage` and `regressions` are main's pages: null on a run off main (a branch Regression, Scoped tests), which gets no tab for them. */
   links: { allure: string; playwright: string; coverage: string | null; regressions: string | null; evidenceBase: string; siteUrl: string };
@@ -92,18 +89,34 @@ function header(input: SummaryPageInput): string {
 <div class="banner ${verdict.kind.toLowerCase()}"><div class="verdict">${e(headline)}</div><div>${e(meaning)}</div>${reasons}${review}</div></section>`;
 }
 
-/** One card under the banner: how the critical flows did, naming each failure and known bug. */
+/** A flow's status as the card shows it: the label and the pill colour, reusing the report's pills. */
+const FLOW_STATUS: Record<FlowStatus, { label: string; pill: string }> = {
+  passing: { label: 'Passing', pill: 'ready' },
+  failing: { label: 'Failing', pill: 'blocked' },
+  'known-bug': { label: 'Known bug', pill: 'moderate' },
+  'not-run': { label: 'Not run', pill: 'none' },
+  'not-tested': { label: 'Not tested', pill: 'blocked' },
+};
+const TEST_RESULT: Record<FlowTest['result'], string> = { passed: 'passed', failed: 'failed', 'known-bug': 'known bug' };
+
+/**
+ * One card under the banner: every critical flow (a catalog row marked critical), its business
+ * risk, how its tests did and which they were, one test a line.
+ */
 function criticalFlows(input: SummaryPageInput): string {
   const c = input.critical;
   if (c === null) return '';
-  // One test a line: a title runs to a sentence, so several on one line are hard to tell apart.
-  const failed = c.failed.length === 0 ? ''
-    : `<div class="small">Failed:<ul>${c.failed.map((t) => `<li>${e(t)}</li>`).join('')}</ul></div>`;
-  const bugs = c.knownBugs.length === 0 ? ''
-    : `<div class="small">Known bugs:<ul>${c.knownBugs.map((k) => `<li>${e(k.title)} (<code>${e(k.bug)}</code>)</li>`).join('')}</ul></div>`;
+  const rows = c.flows.map((flow) => {
+    const status = FLOW_STATUS[flow.status];
+    const tests = flow.tests.length === 0 ? '<span class="muted">—</span>'
+      : flow.tests.map((t) => `${e(t.title)} <span class="muted">(${TEST_RESULT[t.result]}${t.bug ? `: <code>${e(t.bug)}</code>` : ''})</span>`).join('<br>');
+    return `<tr data-flow="${e(flow.id)}"><td>${e(flow.behaviour)}<div class="muted small"><code>${e(flow.id)}</code></div></td><td>${e(flow.risk)}</td>`
+      + `<td><span class="pill ${status.pill}">${status.label}</span></td><td class="small">${tests}</td></tr>`;
+  }).join('\n');
   // Sets the Tests table to every critical test, whatever its result (the script wires it up).
   const show = `<p><button type="button" data-show-tag="${CRITICAL_TAG}">Show critical tests</button></p>`;
-  return `<section class="card"><h2>Critical flows: ${c.passed} of ${c.total} critical tests passed</h2>${failed}${bugs}${show}</section>`;
+  return `<section class="card"><h2>Critical flows: ${c.passing} of ${c.flows.length} passing</h2>
+<table><thead><tr><th>Flow</th><th>Business risk</th><th>Status</th><th>Tests</th></tr></thead><tbody>${rows}</tbody></table>${show}</section>`;
 }
 
 function kpis(input: SummaryPageInput): string {

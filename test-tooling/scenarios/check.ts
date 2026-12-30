@@ -7,6 +7,8 @@ import { readInventory } from '../inventory/inventory';
 import { readModules } from '../modules';
 import { computeObligations, type Obligation } from './obligations';
 import { scanSpecs, type Claim, type UnclaimedTest } from './scan';
+import { criticalProblems } from './critical';
+import { scanTags } from '../tags/scan';
 import type { CatalogFile, Inventory, ModuleEntry, Problem } from '../types';
 
 export interface CheckInput {
@@ -73,6 +75,8 @@ export function runCheck(input: CheckInput): CheckResult {
     ...catalogReferenceProblems(catalogs, inventory),
     ...scanProblems,
     ...claimProblems(catalogs, claims),
+    // Tag problems are check:tags' to report; only the tests' tags and claims are read here.
+    ...criticalProblems(catalogs, scanTags(input.testsDir, input.repoRoot).tests),
     ...owesNothingWarnings(catalogs, obligations),
   ];
   return { problems, obligations, catalogs, modules, inventory, claims, unclaimed };

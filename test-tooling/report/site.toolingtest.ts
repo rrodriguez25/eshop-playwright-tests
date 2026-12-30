@@ -48,6 +48,10 @@ function setup(tests: TestRecord[], overrides: Partial<SiteInput> = {}, flaky: s
       ['ORD-X', { module: 'ordering', kind: 'happy', source: 'business-rule' }],
       ['CAT-Y', { module: 'catalog', kind: 'edge', source: 'bug' }],
     ]),
+    criticalFlows: [
+      { id: 'ORD-X', module: 'ordering', behaviour: 'A customer buys', risk: "Customers can't buy", tested: true },
+      { id: 'CAT-Y', module: 'catalog', behaviour: 'Stock drops', risk: 'Stock is oversold', tested: true },
+    ],
     allureResultDirs: [resultsDir], expectedTests: tests.length, shards: 1, shardsReported: 1,
     isMain: true, isScheduled: true, env: { GITHUB_RUN_ID: '1', GITHUB_SHA: 'abc' }, evidenceDir,
     generateAllure: (_dirs, output, historyPath) => {
@@ -98,6 +102,22 @@ test('Site - The Tag list filters on cross tags only: no area tag, no row id cla
   const html = read(siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html');
   assert.match(html, /<tr data-modules=" ordering " [^>]*data-tags=" @critical " /);
   assert.match(html, /<select data-list="tags" aria-label="Tag"><option value="">All tags<\/option><option value="@critical">@critical<\/option><\/select>/, 'only tags some test has');
+});
+
+test('Site - A complete main run writes the critical-flows badge and card from its @critical tests; a branch run writes no badge', () => {
+  const tests = () => [preflight(), record({ tags: ['@ordering', '@critical'], claims: ['ORD-X'] }), record({ tags: ['@catalog', '@critical'], claims: ['CAT-Y'], outcome: 'unexpected', status: 'failed' })];
+  const main = setup(tests());
+
+  buildSite(main.input);
+
+  assert.ok(read(main.siteDir, 'badge/critical-flows.svg').includes('1/2 passing'));
+  const summary = read(main.siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html');
+  assert.ok(summary.includes('<h2>Critical flows: 1 of 2 passing</h2>'));
+  assert.match(summary, /<tr data-flow="CAT-Y">[\s\S]*?<span class="pill blocked">Failing<\/span>/);
+
+  const branch = setup(tests(), { isMain: false });
+  buildSite(branch.input);
+  assert.equal(existsSync(path.join(branch.siteDir, 'badge/critical-flows.svg')), false);
 });
 
 test('Site - A complete main run writes summary, history, latest and badge', () => {

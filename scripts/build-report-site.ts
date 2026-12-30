@@ -8,8 +8,10 @@ import { REPO_ROOT } from '../config/paths';
 import { parseBugs } from '../test-tooling/bugs/bug-list';
 import { isRecord } from '../test-tooling/json';
 import { readModules } from '../test-tooling/modules';
-import { BUGS_FILE, MODULES_FILE, RUN_RESULTS_FILE, SCHEMA_FILE, TAGS_FILE, repoRelative, SCENARIOS_DIR } from '../test-tooling/paths';
+import { BUGS_FILE, MODULES_FILE, RUN_RESULTS_FILE, SCHEMA_FILE, TAGS_FILE, TESTS_DIR, repoRelative, SCENARIOS_DIR } from '../test-tooling/paths';
 import { loadCatalogs } from '../test-tooling/scenarios/catalog';
+import { CRITICAL_TAG, criticalFlows } from '../test-tooling/scenarios/critical';
+import { scanTags } from '../test-tooling/tags/scan';
 import { addBackButton } from '../test-tooling/report/allure-page';
 import { computeCoverage } from '../test-tooling/report/coverage';
 import type { RunMetadata } from '../test-tooling/report/metadata';
@@ -74,11 +76,14 @@ const { tags, problems: tagProblems } = readTagRegistry(TAGS_FILE, modules);
 const problems = [...moduleProblems, ...tagProblems].filter((p) => p.level === 'error');
 if (problems.length > 0) throw new Error(`build-report-site: ${problems.map((p) => p.message).join('; ')}`);
 
-// The catalogs only feed the summary's filters: a catalog that fails to load leaves its rows out of
-// them, and check:scenarios reports why.
+// The catalogs feed the summary's filters and its critical flows: a catalog that fails to load
+// leaves its rows out of them, and check:scenarios reports why.
 const { catalogs } = loadCatalogs(SCENARIOS_DIR, SCHEMA_FILE, modules);
 const scenarioRows = new Map(catalogs.flatMap((catalog) =>
   catalog.scenarios.map((row) => [row.id, { module: catalog.module, kind: row.kind, source: row.source }] as const)));
+// A flow is tested when a @critical test in the specs claims it, whether or not this run ran it.
+const criticalTests = scanTags(TESTS_DIR, REPO_ROOT).tests.filter((test) => test.tags.includes(CRITICAL_TAG));
+const flows = criticalFlows(catalogs).map((flow) => ({ ...flow, tested: criticalTests.some((test) => test.claimedIds.includes(flow.id)) }));
 
 const resultsRoot = required('ALLURE_RESULTS_DIR');
 const allureResultDirs = existsSync(resultsRoot)
@@ -103,6 +108,7 @@ const outcome = buildSite({
     blobBase: `${server}/${repository}/blob/${sha}/`,
   },
   scenarioRows,
+  criticalFlows: flows,
   allureResultDirs,
   expectedTests: count('EXPECTED_TESTS'),
   shards: count('SHARDS'),

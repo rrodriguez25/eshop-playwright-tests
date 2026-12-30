@@ -370,7 +370,9 @@ export class CheckoutPage extends BasePage {
   `@smoke` (the fast checks that prove the system is up), `@api-contract` (API responses against
   eShop's OpenAPI documents) and `@critical` (an end-to-end flow the business can't do without: a
   customer path or a business risk; a short list chosen by business impact, which blocks nothing
-  more than any other test). A test that claims rows has their module as its first area tag.
+  more than any other test). The list is the catalog rows marked `critical`: a `@critical` test
+  claims one, and each is claimed by a `@critical` test ([`scenario-catalog.md`](scenario-catalog.md)).
+  A test that claims rows has their module as its first area tag.
   Example: `test.describe('Catalog API contract', { tag: ['@catalog', '@api-contract'] }, …)`.
   A new tag is registered in `tags.json` and gets its Scoped tests checkbox, or `pnpm check:tags`
   fails. Why: `--grep` and the coming report group by these tags, so a test with none, or a typo,
