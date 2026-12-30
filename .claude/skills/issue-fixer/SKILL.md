@@ -113,7 +113,13 @@ One branch `fix/<bug id>` from the suite's `main`, one pull request to `main`.
    - the seeded rebase, from and to.
 6. **The proof is the PR's Scoped tests run.** A PR that changes CI files and specs runs
    `--only-changed` in 2 shards, so the unwrapped specs run against the new `ESHOP_REF`. Check
-   the plan job's log says `--only-changed`, and that the tests pass. Hand it to the person.
+   the plan job's log says `--only-changed`, and that the tests pass.
+7. **Run a seeded Regression on the branch** (`docs/seeded-faults.md`, "When ESHOP_REF moves",
+   step 4): `gh workflow run regression.yml --ref fix/<bug id> -f seed_faults=true`. Its failures
+   must be exactly the tests `data/seeded-faults.json` lists, no more and no fewer: the rebase and
+   the unwrap can change which tests catch a fault. Any difference stops the session: say which
+   tests and which fault, and let the person decide whether the key or the fault changes. Then
+   hand the PR to the person.
 
 ## Stop and say so
 
@@ -123,6 +129,7 @@ One branch `fix/<bug id>` from the suite's `main`, one pull request to `main`.
 - The suite's test looks wrong: the bug is in the test, not eShop. Don't weaken it to pass.
 - The fix needs more than the bug's cause (a design change, another bug fixed first).
 - A seeded rebase conflicts.
+- The seeded Regression fails tests the key doesn't list, or passes tests it does.
 
 ## Never
 
@@ -142,7 +149,7 @@ From a baseline run without this skill:
 | "I'll write the fix and its test together and run them once" | The test runs first and fails; a test never seen failing may not test the bug |
 | "I'll unwrap the suite's tests now, to save a sitting" | Nothing in the suite changes before the fork PR merges |
 | "The rebase should be clean, no need to say what happens if it isn't" | A conflict stops the session; the person decides |
-| "A Regression run on the branch proves it" | The Scoped tests run on the suite PR does, with the unwrapped specs and the new pin |
+| "A plain Regression run on the branch proves it" | The Scoped tests run on the suite PR does, with the unwrapped specs and the new pin; the seeded Regression then checks the key |
 
 From the first fix:
 
