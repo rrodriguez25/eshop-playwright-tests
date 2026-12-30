@@ -242,9 +242,21 @@
       "kind": "happy",
       "source": "business-rule",
       "sourceNote": "Proposed by tester: critical flow, a visitor can become a buyer; src/WebApp/Components/Pages/Item/ItemPage.razor:149 sends the visitor to login with the item as the return address, src/WebApp/Components/Pages/User/LogIn.razor:13-15 goes back to it.",
-      "critical": "A visitor can't become a buyer: logging in to purchase loses the item they wanted.",
+      "critical": "Lost conversions: visitors who sign in to buy drop off before they purchase.",
       "status": "active",
       "lastUpdated": "2026-12-18"
+    },
+    {
+      "id": "BSK-WRITE-MANAGE-BAG",
+      "behaviour": "A customer who adds several products, changes a quantity and removes one has a bag holding exactly the remaining products, at the chosen quantities, with the right total, after the cart is reloaded.",
+      "screens": ["webapp:/item/:itemId", "webapp:/cart"],
+      "endpoints": [],
+      "kind": "happy",
+      "source": "business-rule",
+      "sourceNote": "Proposed by tester: critical flow, a customer shapes the bag before buying; src/WebApp/Components/Pages/Item/ItemPage.razor:145 adds, src/WebApp/Components/Pages/Cart/CartPage.razor:133-137 sets a quantity (Remove posts 0, :69), src/WebApp/Services/BasketState.cs:33 and :58-69 keep the bag.",
+      "critical": "Abandoned carts and refunds: customers who can't adjust their bag leave, or pay for items they meant to remove.",
+      "status": "active",
+      "lastUpdated": "2026-12-30"
     },
     {
       "id": "BSK-AUTHZ-ADD-LOGGED-OUT",

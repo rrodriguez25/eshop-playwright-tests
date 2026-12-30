@@ -349,6 +349,40 @@ test.describe('Shopping bag, logged out', { tag: '@basket' }, () => {
   });
 });
 
+test.describe('Shopping bag, managing the bag, critical', { tag: ['@basket', '@catalog', '@critical'] }, () => {
+  // The bag starts empty and belongs to this test alone.
+  test.use({ user: 'new' });
+
+  test('Basket - A customer adds products, changes a quantity and removes one, and the bag keeps the rest at the right total', claims('BSK-WRITE-MANAGE-BAG', 'ui'), async ({ itemPage, cartPage, testData }) => {
+    const kept = await testData.catalogItems.create({ price: 12.5 });
+    const changed = await testData.catalogItems.create({ price: 7.25 });
+    const removed = await testData.catalogItems.create({ price: 3 });
+    for (const item of [kept, changed, removed]) {
+      await itemPage.goto({ itemId: item.id });
+      await itemPage.verifyPageIsOpen({ itemId: item.id });
+      await itemPage.addToBag();
+    }
+    await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
+
+    await cartPage.setQuantity(changed.name, 3);
+    await cartPage.removeButton(removed.name).click();
+    await expect(cartPage.item(removed.name)).toHaveCount(0);
+    // Read back from the bag, not from what the page last rendered.
+    await cartPage.goto();
+    await cartPage.verifyPageIsOpen();
+
+    await expect(cartPage.itemRows).toHaveCount(2);
+    await expect(cartPage.quantityInput(kept.name)).toHaveValue('1');
+    await expect(cartPage.itemTotal(kept.name)).toHaveText('$12.50');
+    await expect(cartPage.quantityInput(changed.name)).toHaveValue('3');
+    await expect(cartPage.itemTotal(changed.name)).toHaveText('$21.75');
+    await expect(cartPage.summaryQuantity).toHaveText('4');
+    // $12.50 + 3 × $7.25
+    await expect(cartPage.summaryTotal).toHaveText('$34.25');
+  });
+});
+
 test.describe('Shopping bag, a guest who logs in to buy', { tag: ['@basket', '@identity', '@catalog', '@critical'] }, () => {
   test('Basket - A guest logs in to buy, comes back to the item and adds it to the bag', claims('BSK-WRITE-GUEST-LOGIN-TO-BUY', 'ui'), async ({ itemPage, loginPage, cartPage, testData }) => {
     const user = await testData.users.create();

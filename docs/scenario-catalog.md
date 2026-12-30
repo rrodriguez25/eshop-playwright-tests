@@ -82,9 +82,13 @@ pnpm test:tooling                  # the tooling's own tests
   - **A tester's scenario** is checked against eShop like any other evidence; one eShop doesn't
     meet gives a "Suspected eShop bug." row.
 - **`critical`** (optional) marks the row a critical flow: an end-to-end path the business can't
-  do without. Its value is the business risk in one sentence, what goes wrong for the business
-  if the behaviour breaks: "Customers can't buy: a checkout doesn't become a paid order, or stock
-  isn't taken off." Mark only a short list, chosen by business impact. There is no separate
+  do without. Its value is the business risk in one sentence: what the business stands to lose
+  (revenue, refunds, customers, partners), the impact first, then how it comes about. Never the
+  defect itself: `behaviour` already says what must work, and a risk that reads as a bug report
+  ("a checkout doesn't become a paid order") says nothing about why the flow matters. Not
+  "Customers can't buy: a checkout doesn't become a paid order", but "Every sale is at risk:
+  revenue stops, and stock counts stop matching what was sold." Mark only a short list, chosen by
+  business impact. There is no separate
   list of flows: the rows are the list, and the reports read it from the catalogs (the summary's
   Critical flows card, the critical-flows badge and the Coverage Metrics card,
   [`reporting.md`](reporting.md)). A critical row is claimed by at least one `@critical` test,
