@@ -448,20 +448,24 @@ test('Coverage page - The trend card shows today and a column per window', () =>
   assert.doesNotMatch(card, /[+−-]\d+%/, 'a change is written in pts, never %');
 });
 
-test('Coverage page - Critical flows card counts the covered flows and lists each with its risk and tests, after the tiles', () => {
+test('Coverage page - Critical flows card sits below the modules, one line a flow: its name, business risk and coverage on the right', () => {
   const report: CoverageReport = { ...COVERAGE, critical: [
-    { id: 'ORD-FX-BUY', module: 'ordering', behaviour: 'A customer buys', risk: "Customers can't <buy>", state: 'covered', tests: ['tests/ui/ordering.ui.spec.ts:371 Buying, critical › Ordering - Buys'] },
+    { id: 'ORD-FX-BUY', module: 'ordering', behaviour: 'A customer buys', risk: "Customers can't <buy>", state: 'covered', tests: ['tests/ui/ordering.ui.spec.ts:371 Buying, critical › Ordering - Buys two products'] },
     { id: 'ORD-FX-LAST', module: 'ordering', behaviour: 'Last unit', risk: 'Sold twice', state: 'blocked', tests: ['tests/api/ordering.api.spec.ts:423 Last unit'] },
     { id: 'WHK-FX-PAID', module: 'webhooks', behaviour: 'Partners are told', risk: 'Partners never hear', state: 'missing', tests: [] },
   ] };
   const html = renderCoveragePage(report, [], LINKS);
-  const card = html.match(/<section class="card critical">[\s\S]*?<\/section>/)?.[0] ?? '';
+  const card = html.match(/<section class="card critical"[\s\S]*?<\/section>/)?.[0] ?? '';
+  const row = (id: string) => card.match(new RegExp(`<tr data-flow="${id}">[\\s\\S]*?</tr>`))?.[0] ?? '';
 
   assert.ok(card.includes('<h2>Critical flows: 1 of 3 covered</h2>'));
-  assert.match(card, /<span class="pill moderate">Blocked by a known bug<\/span><\/td><td class="small">tests\/api\/ordering\.api\.spec\.ts:423 Last unit/);
-  assert.match(card, /A customer buys<div class="muted small"><code>ORD-FX-BUY<\/code><\/div><\/td><td>Customers can&#39;t &lt;buy&gt;<\/td><td><span class="pill high">Covered<\/span><\/td><td class="small">tests\/ui\/ordering\.ui\.spec\.ts:371/);
-  assert.match(card, /<span class="pill low">Not covered<\/span><\/td><td class="small"><span class="muted">—<\/span>/);
-  assert.ok(html.indexOf('coverage-tiles') < html.indexOf('card critical'), 'right under the tiles');
+  assert.match(card, /<th>Flow<\/th><th>Business risk<\/th><th class="status">Coverage<\/th>/);
+  assert.match(row('ORD-FX-BUY'), /<summary>Buys two products<\/summary>/, 'named by its test, without the module prefix');
+  assert.match(row('ORD-FX-BUY'), /<td>Customers can&#39;t &lt;buy&gt;<\/td><td class="status"><span class="pill high">Covered<\/span><\/td><\/tr>$/, 'risk visible, coverage last');
+  assert.match(row('ORD-FX-BUY'), /A customer buys[\s\S]*<code>ORD-FX-BUY<\/code>[\s\S]*tests\/ui\/ordering\.ui\.spec\.ts:371/, 'behaviour, row id and tests inside');
+  assert.match(row('ORD-FX-LAST'), /<span class="pill moderate">Blocked by a known bug<\/span>/);
+  assert.match(row('WHK-FX-PAID'), /<summary>Partners are told<\/summary>[\s\S]*<span class="pill low">Not covered<\/span>/, 'no test: named by its behaviour');
+  assert.ok(html.indexOf('By module') < html.indexOf('card critical'), 'below the module table');
   assert.ok(!renderCoveragePage(COVERAGE, [], LINKS).includes('card critical'), 'a report measured before flows were marked has no card');
 });
 
@@ -592,14 +596,14 @@ test('Metadata - Versions read unknown when the packages are not where expected'
   assert.deepEqual(toolVersions(makeTempDir()), { playwright: 'unknown', chromium: 'unknown' });
 });
 
-test('Summary page - Critical flows card lists each flow with its risk, status and tests, one test a line', () => {
+test('Summary page - Critical flows card sits below the charts, one line a flow: its name, business risk and status on the right', () => {
   const flow = (id: string, status: FlowResult['status'], tests: FlowResult['tests'] = []): FlowResult =>
     ({ id, module: 'ordering', behaviour: `Behaviour <b>${id}</b>`, risk: `Risk of ${id}`, status, tests });
   const html = renderSummaryPage(input({
     critical: {
       passing: 1,
       flows: [
-        flow('ORD-FX-BUY', 'failing', [{ title: 'Ordering - Buy <b>now</b>', result: 'failed' }, { title: 'Ordering - Buy again', result: 'passed' }]),
+        flow('ORD-FX-BUY', 'failing', [{ title: 'Ordering - Buy again', result: 'passed' }, { title: 'Ordering - Buy <b>now</b>', result: 'failed' }]),
         flow('ORD-FX-LAST', 'known-bug', [{ title: 'Ordering - Last unit', result: 'known-bug', bug: 'issue-2026-12-18-24858' }]),
         flow('ORD-FX-OK', 'passing', [{ title: 'Ordering - Fine', result: 'passed' }]),
         flow('ORD-FX-SCOPED', 'not-run'),
@@ -607,17 +611,34 @@ test('Summary page - Critical flows card lists each flow with its risk, status a
       ],
     },
   }));
-  const row = (id: string) => html.match(new RegExp(`<tr data-flow="${id}">[\\s\\S]*?</tr>`))?.[0] ?? '';
+  const card = html.match(/<section class="card" id="critical">[\s\S]*?<\/section>/)?.[0] ?? '';
+  const row = (id: string) => card.match(new RegExp(`<tr data-flow="${id}">[\\s\\S]*?</tr>`))?.[0] ?? '';
 
-  assert.ok(html.includes('<h2>Critical flows: 1 of 5 passing</h2>'));
-  assert.match(html, /<th>Flow<\/th><th>Business risk<\/th><th>Status<\/th><th>Tests<\/th>/);
-  assert.match(row('ORD-FX-BUY'), /Behaviour &lt;b&gt;ORD-FX-BUY&lt;\/b&gt;<div class="muted small"><code>ORD-FX-BUY<\/code><\/div><\/td><td>Risk of ORD-FX-BUY<\/td><td><span class="pill blocked">Failing<\/span>/);
-  assert.match(row('ORD-FX-BUY'), /Ordering - Buy &lt;b&gt;now&lt;\/b&gt; <span class="muted">\(failed\)<\/span><br>Ordering - Buy again <span class="muted">\(passed\)<\/span>/, 'one test a line');
-  assert.match(row('ORD-FX-LAST'), /<span class="pill moderate">Known bug<\/span>[\s\S]*\(known bug: <code>issue-2026-12-18-24858<\/code>\)/);
-  assert.match(row('ORD-FX-OK'), /<span class="pill ready">Passing<\/span>/);
-  assert.match(row('ORD-FX-SCOPED'), /<span class="pill none">Not run<\/span><\/td><td class="small"><span class="muted">—<\/span>/);
+  assert.ok(card.includes('<h2>Critical flows: 1 of 5 passing</h2>'));
+  assert.match(card, /<th>Flow<\/th><th>Business risk<\/th><th class="status">Status<\/th>/);
+  assert.match(row('ORD-FX-OK'), /<summary>Fine<\/summary>[\s\S]*<td>Risk of ORD-FX-OK<\/td><td class="status"><span class="pill ready">Passing<\/span><\/td><\/tr>$/, 'named by its test, risk visible, status last');
+  assert.match(row('ORD-FX-BUY'), /<div class="small flow-note">Failed: Ordering - Buy &lt;b&gt;now&lt;\/b&gt;<\/div>/, 'a failing flow names its failed test in the row');
+  assert.match(row('ORD-FX-BUY'), /Behaviour &lt;b&gt;ORD-FX-BUY&lt;\/b&gt;[\s\S]*<code>ORD-FX-BUY<\/code>[\s\S]*Ordering - Buy again <span class="muted">\(passed\)<\/span><br>/, 'behaviour, row id and every test inside');
+  assert.match(row('ORD-FX-LAST'), /<div class="small flow-note">Known bug: <code>issue-2026-12-18-24858<\/code><\/div>[\s\S]*<span class="pill moderate">Known bug<\/span>/);
+  assert.match(row('ORD-FX-SCOPED'), /<summary>Behaviour &lt;b&gt;ORD-FX-SCOPED&lt;\/b&gt;<\/summary>[\s\S]*<span class="pill none">Not run<\/span>/, 'no test ran: named by its behaviour');
   assert.match(row('WHK-FX-PAID'), /<span class="pill blocked">Not tested<\/span>/);
-  assert.ok(html.includes('<button type="button" data-show-tag="@critical">Show critical tests</button>'), 'a button that filters the Tests table');
+  assert.ok(card.includes('<button type="button" data-show-tag="@critical">Show critical tests</button>'), 'a button that filters the Tests table');
+  assert.ok(html.indexOf('Hotspots') < html.indexOf('id="critical"') && html.indexOf('id="critical"') < html.indexOf('Failure analysis'), 'below Results, Health and Hotspots, above Failure analysis');
+});
+
+test('Summary page - A Critical flows tile among the counts jumps to the card, red when a flow fails or has no test', () => {
+  const flows = (status: FlowResult['status']): FlowResult[] => [
+    { id: 'A', module: 'ordering', behaviour: 'A', risk: 'R', status: 'passing', tests: [] },
+    { id: 'B', module: 'ordering', behaviour: 'B', risk: 'R', status, tests: [] },
+  ];
+  const tile = (status: FlowResult['status'], passing: number) =>
+    renderSummaryPage(input({ critical: { passing, flows: flows(status) } })).match(/<a class="kpi[^"]*" href="#critical">[\s\S]*?<\/a>/)?.[0] ?? '';
+
+  assert.match(tile('passing', 2), /^<a class="kpi" href="#critical"><div class="n">2 \/ 2<\/div><div class="l">Critical flows passing<\/div><\/a>$/);
+  assert.match(tile('failing', 1), /^<a class="kpi alert" href="#critical"><div class="n">1 \/ 2<\/div>/);
+  assert.match(tile('not-tested', 1), /^<a class="kpi alert" href="#critical">/);
+  assert.match(tile('known-bug', 1), /^<a class="kpi" href="#critical">/, 'a known bug is not a failure');
+  assert.ok(!renderSummaryPage(input()).includes('href="#critical"'), 'no tile without critical flows');
 });
 
 test('Summary page - The Tests table has a Tags list to tick several of the run\'s tags, and a Reset button', () => {

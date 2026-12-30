@@ -148,6 +148,13 @@ table.bugs .pill.high{background:${COLORS.noGo}}table.bugs .pill.low{background:
 .filters button.chip[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--c)}
 .filters button.chip[aria-pressed=true] .n{background:#fff;color:var(--c)}
 .filters button.chip.all[aria-pressed=true]{color:var(--surface)}.filters button.chip.all[aria-pressed=true] .n{background:var(--surface);color:var(--ink)}
+a.kpi{text-decoration:none;color:inherit}a.kpi:hover{border-color:var(--ink-soft)}
+.kpi.alert{border-color:${COLORS.noGo}}.kpi.alert .n{color:${COLORS.noGo}}
+table.flows th.status,table.flows td.status{text-align:right;white-space:nowrap;width:1%}
+table.flows td:first-child{width:45%}
+table.flows summary{font-weight:600}
+.flow-details{display:grid;gap:4px;padding:6px 0 2px 16px}
+.flow-note{color:${COLORS.noGo};margin-top:2px}
 .trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .trend-grid .small{font-variant-numeric:tabular-nums}

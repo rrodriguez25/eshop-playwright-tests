@@ -70,3 +70,16 @@ export function summarizeCritical(tests: readonly TestRecord[], flows: readonly 
   });
   return { flows: results, passing: results.filter((flow) => flow.status === 'passing').length };
 }
+
+/**
+ * A flow's name on the report pages: its first test's title, without the describe path before
+ * `›` and the feature before ` - ` ("Ordering - A customer buys two products" → "A customer buys
+ * two products"). With no test, its behaviour, which the page cuts to one line.
+ */
+export function flowName(testTitles: readonly string[], behaviour: string): string {
+  const title = testTitles[0];
+  if (title === undefined) return behaviour;
+  const last = title.split(' › ').pop() ?? title;
+  const dash = last.indexOf(' - ');
+  return dash === -1 ? last : last.slice(dash + ' - '.length);
+}

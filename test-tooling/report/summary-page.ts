@@ -7,7 +7,7 @@ import type { CoverageReport } from './coverage';
 import type { SummaryHistoryEntry } from './history';
 import { escapeHtml, formatDuration, renderLayout } from './html';
 import type { RunMetadata } from './metadata';
-import { CRITICAL_TAG, type CriticalSummary, type FlowStatus, type FlowTest } from './critical';
+import { CRITICAL_TAG, flowName, type CriticalSummary, type FlowStatus, type FlowTest } from './critical';
 import type { TestRecord } from './types';
 import { KINDS, SOURCES } from '../types';
 import { CATEGORY_LABELS, formatRate, healthRate, type Category, type RunCounts, type Verdict } from './verdict';
@@ -100,23 +100,37 @@ const FLOW_STATUS: Record<FlowStatus, { label: string; pill: string }> = {
 const TEST_RESULT: Record<FlowTest['result'], string> = { passed: 'passed', failed: 'failed', 'known-bug': 'known bug' };
 
 /**
- * One card under the banner: every critical flow (a catalog row marked critical), its business
- * risk, how its tests did and which they were, one test a line.
+ * Every critical flow (a catalog row marked critical), one line each: its name, its business risk
+ * and its status on the right; a failed test or a present known bug named under the name. The
+ * behaviour, the row id and every test with its result open under the name.
  */
 function criticalFlows(input: SummaryPageInput): string {
   const c = input.critical;
   if (c === null) return '';
   const rows = c.flows.map((flow) => {
     const status = FLOW_STATUS[flow.status];
-    const tests = flow.tests.length === 0 ? '<span class="muted">—</span>'
+    const failed = flow.tests.filter((t) => t.result === 'failed');
+    const bugs = flow.tests.filter((t) => t.result === 'known-bug');
+    const note = failed.length > 0 ? `<div class="small flow-note">Failed: ${failed.map((t) => e(t.title)).join(', ')}</div>`
+      : bugs.length > 0 ? `<div class="small flow-note">Known bug: ${bugs.map((t) => `<code>${e(t.bug ?? '')}</code>`).join(', ')}</div>` : '';
+    const tests = flow.tests.length === 0 ? '<span class="muted">No test ran</span>'
       : flow.tests.map((t) => `${e(t.title)} <span class="muted">(${TEST_RESULT[t.result]}${t.bug ? `: <code>${e(t.bug)}</code>` : ''})</span>`).join('<br>');
-    return `<tr data-flow="${e(flow.id)}"><td>${e(flow.behaviour)}<div class="muted small"><code>${e(flow.id)}</code></div></td><td>${e(flow.risk)}</td>`
-      + `<td><span class="pill ${status.pill}">${status.label}</span></td><td class="small">${tests}</td></tr>`;
+    const details = `<div class="flow-details small"><div>${e(flow.behaviour)}</div><div class="muted"><code>${e(flow.id)}</code></div><div>${tests}</div></div>`;
+    return `<tr data-flow="${e(flow.id)}"><td><details><summary>${e(flowName(flow.tests.map((t) => t.title), flow.behaviour))}</summary>${details}</details>${note}</td>`
+      + `<td>${e(flow.risk)}</td><td class="status"><span class="pill ${status.pill}">${status.label}</span></td></tr>`;
   }).join('\n');
   // Sets the Tests table to every critical test, whatever its result (the script wires it up).
   const show = `<p><button type="button" data-show-tag="${CRITICAL_TAG}">Show critical tests</button></p>`;
-  return `<section class="card"><h2>Critical flows: ${c.passing} of ${c.flows.length} passing</h2>
-<table><thead><tr><th>Flow</th><th>Business risk</th><th>Status</th><th>Tests</th></tr></thead><tbody>${rows}</tbody></table>${show}</section>`;
+  return `<section class="card" id="critical"><h2>Critical flows: ${c.passing} of ${c.flows.length} passing</h2>
+<table class="flows"><thead><tr><th>Flow</th><th>Business risk</th><th class="status">Status</th></tr></thead><tbody>${rows}</tbody></table>${show}</section>`;
+}
+
+/** The critical flows' count among the tiles, a link to their card; red when a flow failed or has no test. */
+function criticalTile(input: SummaryPageInput): string {
+  const c = input.critical;
+  if (c === null) return '';
+  const alert = c.flows.some((flow) => flow.status === 'failing' || flow.status === 'not-tested');
+  return `<a class="kpi${alert ? ' alert' : ''}" href="#critical"><div class="n">${c.passing} / ${c.flows.length}</div><div class="l">Critical flows passing</div></a>`;
 }
 
 function kpis(input: SummaryPageInput): string {
@@ -128,7 +142,7 @@ function kpis(input: SummaryPageInput): string {
     [String(c.knownBugs), 'Known bugs', null], [String(c.skipped), 'Skipped', null], [formatDuration(input.durationMs), 'Total duration', null],
   ];
   return `<section class="kpis">${tiles.map(([n, l, sub]) =>
-    `<div class="kpi"><div class="n">${e(n)}</div><div class="l">${l}</div>${sub === null ? '' : `<div class="sub">${e(sub)}</div>`}</div>`).join('')}</section>`;
+    `<div class="kpi"><div class="n">${e(n)}</div><div class="l">${l}</div>${sub === null ? '' : `<div class="sub">${e(sub)}</div>`}</div>`).join('')}${criticalTile(input)}</section>`;
 }
 
 function areaName(area: string, coverage: CoverageReport | null): string {
@@ -364,7 +378,7 @@ export function renderSummaryPage(input: SummaryPageInput): string {
       { label: 'Full Allure report ↗', href: input.links.allure, external: true },
       { label: 'Playwright report ↗', href: input.links.playwright, external: true },
     ],
-    body: [header(input), criticalFlows(input), kpis(input), cards(input), analysis(input), testsTable(input)].join('\n'),
+    body: [header(input), kpis(input), cards(input), criticalFlows(input), analysis(input), testsTable(input)].join('\n'),
     script: FILTER_SCRIPT,
   });
 }

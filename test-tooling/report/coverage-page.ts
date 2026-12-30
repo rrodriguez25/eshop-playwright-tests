@@ -3,6 +3,7 @@
  * daily scheduled Regression on main. Rules: docs/reporting.md.
  */
 import { lineChart } from './charts';
+import { flowName } from './critical';
 import { dailyPoints, lastDays, windowChange, WINDOWS, type Counts, type WindowDays } from './coverage-trend';
 import { percent, type CoverageFigures, type CoverageReport, type CoverageStatus, type CriticalFlowCoverage, type ItemCoverage, type Ratio } from './coverage';
 import type { CoverageHistoryEntry } from './history';
@@ -178,8 +179,9 @@ const FLOW_COVERAGE: Record<CriticalFlowCoverage['state'], { label: string; pill
 };
 
 /**
- * The critical flows (rows marked critical) and each one's coverage, counted as a row's. Left out
- * for a report measured before flows were marked.
+ * The critical flows (rows marked critical), one line each: its name, its business risk and its
+ * coverage, counted as a row's, on the right; the behaviour, the row id and the tests claiming it
+ * open under the name. Left out for a report measured before flows were marked.
  */
 function criticalCoverage(report: CoverageReport): string {
   const flows = report.critical;
@@ -187,12 +189,15 @@ function criticalCoverage(report: CoverageReport): string {
   const covered = flows.filter((flow) => flow.state === 'covered').length;
   const rows = flows.map((flow) => {
     const state = FLOW_COVERAGE[flow.state];
-    const tests = flow.tests.length === 0 ? '<span class="muted">—</span>' : flow.tests.map(e).join('<br>');
-    return `<tr><td>${e(flow.behaviour)}<div class="muted small"><code>${e(flow.id)}</code></div></td><td>${e(flow.risk)}</td>`
-      + `<td><span class="pill ${state.pill}">${state.label}</span></td><td class="small">${tests}</td></tr>`;
+    // A test is `<file>:<line> <describe> › <title>`; its name is the title.
+    const name = flowName(flow.tests.map((test) => test.replace(/^\S+:\d+ /, '')), flow.behaviour);
+    const tests = flow.tests.length === 0 ? '<span class="muted">No test claims it</span>' : flow.tests.map(e).join('<br>');
+    const details = `<div class="flow-details small"><div>${e(flow.behaviour)}</div><div class="muted"><code>${e(flow.id)}</code></div><div>${tests}</div></div>`;
+    return `<tr data-flow="${e(flow.id)}"><td><details><summary>${e(name)}</summary>${details}</details></td><td>${e(flow.risk)}</td>`
+      + `<td class="status"><span class="pill ${state.pill}">${state.label}</span></td></tr>`;
   }).join('\n');
   return `<section class="card critical"><h2>Critical flows: ${covered} of ${flows.length} covered</h2>
-<table><thead><tr><th>Flow</th><th>Business risk</th><th>Coverage</th><th>Tests</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+<table class="flows"><thead><tr><th>Flow</th><th>Business risk</th><th class="status">Coverage</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 }
 
 export function renderCoveragePage(report: CoverageReport | null, entries: CoverageHistoryEntry[], links: { summary: string; regressions: string }): string {
@@ -203,7 +208,7 @@ export function renderCoveragePage(report: CoverageReport | null, entries: Cover
 <li>A screen or endpoint is reached when a covered scenario row names it.</li>
 <li>Scenarios count the tests the catalog owes.</li>
 <li>High: 80% and over · Moderate: 50–79% · Low: under 50%.</li></ul></section>`,
-      totals(report.totals), criticalCoverage(report), modules(report), history(entries),
+      totals(report.totals), modules(report), criticalCoverage(report), history(entries),
     ].join('\n');
   return renderLayout({
     title: 'Coverage Metrics',
