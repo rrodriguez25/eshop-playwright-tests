@@ -7,6 +7,11 @@ import { createKnownBug } from '../known-bug';
 const knownBug = createKnownBug<string>({
   'probe-open': { title: 'Open probe bug', priority: 'low', status: 'open' },
   'probe-fixed': { title: 'Fixed probe bug', priority: 'low', status: 'fixed' },
+  'probe-obsolete': { title: 'Obsolete probe bug', priority: 'low', status: 'obsolete', removedBy: 'https://github.com/dotnet/eShop/pull/994' },
+});
+
+test('an obsolete bug', async () => {
+  await knownBug('probe-obsolete', async () => {});
 });
 
 test('open bug that still fails', async () => {

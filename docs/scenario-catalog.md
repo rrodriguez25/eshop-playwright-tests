@@ -97,7 +97,8 @@ Tests and history refer to ids, so an id is never renamed or reused:
 - To reword a row, edit `behaviour` and set `lastUpdated` to today.
 - To split a row, retire it and add new rows with new ids.
 - When the behaviour leaves eShop, set `status` to `retired` and keep the row. Tests stop
-  claiming it.
+  claiming it. An open bug only those tests showed is marked obsolete in the same change
+  (`pnpm bugs:obsolete`, conventions §9).
 
 ### Screens and endpoints decide what a row owes
 

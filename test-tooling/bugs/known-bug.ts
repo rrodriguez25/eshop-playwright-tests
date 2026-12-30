@@ -18,6 +18,7 @@ export type BugId = keyof typeof bugsJson;
  * - open bug, steps pass: `looks-fixed`; the test continues
  * - fixed bug, steps fail: `regressed`; a real failure
  * - fixed bug, steps pass: `stale`; the test continues, and the wrapper can be removed
+ * - obsolete bug: the steps don't run and the test fails, since it checks behaviour eShop removed
  */
 export function createKnownBug<Id extends string>(bugs: Record<Id, BugEntry>) {
   return async (bugId: Id, callback: () => Promise<void>): Promise<void> => {
@@ -25,6 +26,10 @@ export function createKnownBug<Id extends string>(bugs: Record<Id, BugEntry>) {
     if (entry === undefined) {
       throw new Error(`Unknown bug id "${bugId}": log it with pnpm bugs:add first`);
     }
+    if (entry.status === 'obsolete') {
+      throw new Error(`Known bug ${bugId} is obsolete: eShop removed the behaviour (${entry.removedBy ?? 'no link'}). Retire the test and its row`);
+    }
+    const status = entry.status;
     await test.step(`Known bug ${bugId}: ${entry.title}`, async () => {
       const errorsBefore = test.info().errors.length;
       let failure: { error: unknown } | undefined;
@@ -35,11 +40,11 @@ export function createKnownBug<Id extends string>(bugs: Record<Id, BugEntry>) {
       }
       // A soft assertion inside the callback fails without throwing; it still means the bug is there.
       const failed = failure !== undefined || test.info().errors.length > errorsBefore;
-      const outcome = outcomeFor(entry.status, failed);
+      const outcome = outcomeFor(status, failed);
       test.info().annotations.push({ type: KNOWN_BUG_ANNOTATION, description: `${bugId}: ${outcome}` });
       // Only a test with no earlier failure becomes an expected failure: a present bug never excuses
       // another failure that came before it.
-      if (failed && entry.status === 'open' && errorsBefore === 0) {
+      if (failed && status === 'open' && errorsBefore === 0) {
         test.info().fail();
       }
       if (failure !== undefined) {
@@ -49,7 +54,7 @@ export function createKnownBug<Id extends string>(bugs: Record<Id, BugEntry>) {
   };
 }
 
-function outcomeFor(status: BugEntry['status'], failed: boolean): KnownBugOutcome {
+function outcomeFor(status: 'open' | 'fixed', failed: boolean): KnownBugOutcome {
   if (status === 'open') return failed ? 'present' : 'looks-fixed';
   return failed ? 'regressed' : 'stale';
 }

@@ -127,6 +127,7 @@ Known eShop bugs are listed in `data/bugs.json`; the conventions say how a test 
 pnpm bugs:add --title "…" --priority <high|medium|low>  # log a bug, prints its id
 pnpm bugs:sync                 # after a run: suggest status changes (--apply reopens bugs back after a fix)
 pnpm bugs:fix <id> --by <issue-fixer|developer> --fix <link>  # mark a confirmed fix
+pnpm bugs:obsolete <id> --removed-by <link>  # eShop removed the behaviour before it was fixed
 ```
 
 The scenario catalog's commands need neither eShop nor `.env`, except `inventory:generate`, which

@@ -127,7 +127,7 @@ Source code wins on *what exists*; the live page wins on *how to locate it*.
   (`docs/scenario-catalog.md`). Catalogs: `catalog` (pilot, written from the existing tests),
   `basket` (27 rows, mined) and `ordering` (59 rows, mined by a fresh agent with the skill).
 - Known bugs: `data/bugs.json`, `knownBug()`, the known-bugs reporter, `pnpm bugs:add`,
-  `pnpm bugs:sync` and `pnpm bugs:fix`.
+  `pnpm bugs:sync`, `pnpm bugs:fix` and `pnpm bugs:obsolete`.
 - API access tokens: the `orderingApi` fixture calls the Ordering API as the logged-in user
   (`.as(user)` for another, `.anonymous()` for none), with tokens from eShop's public
   Swagger UI client, and `testData.orders.place()` seeds orders through the Ordering API.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addBug, markFixed, newBugId, parseBugs, type BugEntry } from './bug-list';
+import { addBug, markFixed, markObsolete, newBugId, parseBugs, type BugEntry } from './bug-list';
 
 const ID = 'issue-2026-11-25-00001';
 
@@ -16,7 +16,7 @@ test('Bug list - parseBugs rejects an id that is not issue-<year>-<month>-<day>-
 
 test('Bug list - parseBugs rejects an entry with an invalid status', () => {
   assert.throws(() => parseBugs({ [ID]: { title: 't', priority: 'low', status: 'closed' } }),
-    { message: `bugs.json: "${ID}".status must be "open" or "fixed"` });
+    { message: `bugs.json: "${ID}".status must be "open" or "fixed" or "obsolete"` });
 });
 
 test('Bug list - parseBugs rejects an entry without a title', () => {
@@ -169,4 +169,46 @@ test('Bug list - markFixed leaves the bugs it was given unchanged', () => {
   markFixed(given, OPEN_A, FIXED);
 
   assert.deepEqual(given, openBugs());
+});
+
+const REMOVED_BY = 'https://github.com/dotnet/eShop/commit/669682e724306a48f6c6ec4c8afea941658bf3a7';
+const OBSOLETE = { removedBy: REMOVED_BY, obsoleteOn: '2026-12-29' };
+
+test('Bug list - parseBugs keeps obsoleteOn and removedBy on an obsolete bug', () => {
+  const bugs = parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'obsolete', obsoleteOn: '2026-12-29', removedBy: REMOVED_BY } });
+
+  assert.deepEqual(bugs[ID], { title: 'T', priority: 'low', status: 'obsolete', obsoleteOn: '2026-12-29', removedBy: REMOVED_BY });
+});
+
+test('Bug list - parseBugs rejects an obsolete bug without obsoleteOn and removedBy, naming what is missing', () => {
+  assert.throws(() => parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'obsolete', obsoleteOn: '2026-12-29' } }),
+    new RegExp(`"${ID}" is obsolete, so it needs removedBy`));
+});
+
+test('Bug list - parseBugs rejects obsoleteOn and removedBy on a bug that is not obsolete', () => {
+  assert.throws(() => parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'open', removedBy: REMOVED_BY } }), /removedBy is allowed only on an obsolete bug/);
+  assert.throws(() => parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'open', obsoleteOn: '2026-12-29' } }), /obsoleteOn is allowed only on an obsolete bug/);
+});
+
+test('Bug list - parseBugs rejects a removedBy that is not an https link and an obsoleteOn that is not a date', () => {
+  assert.throws(() => parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'obsolete', obsoleteOn: '2026-12-29', removedBy: 'commit 669682e' } }), /removedBy must be a link starting https/);
+  assert.throws(() => parseBugs({ [ID]: { title: 'T', priority: 'low', status: 'obsolete', obsoleteOn: '29/12/2026', removedBy: REMOVED_BY } }), /obsoleteOn must be a date/);
+});
+
+test('Bug list - markObsolete sets status, obsoleteOn and removedBy and keeps the other bugs as they are', () => {
+  const bugs = markObsolete(openBugs(), OPEN_A, OBSOLETE);
+
+  assert.deepEqual(bugs[OPEN_A], { title: 'A', priority: 'high', status: 'obsolete', module: 'ordering', obsoleteOn: '2026-12-29', removedBy: REMOVED_BY });
+  assert.deepEqual(bugs[OPEN_B], openBugs()[OPEN_B]);
+});
+
+test('Bug list - markObsolete refuses an unknown id, a bug that is not open and a removedBy that is not an https link', () => {
+  assert.throws(() => markObsolete(openBugs(), 'issue-2026-12-29-99999', OBSOLETE), /no bug "issue-2026-12-29-99999" in bugs\.json/);
+  assert.throws(() => markObsolete(markFixed(openBugs(), OPEN_A, FIXED), OPEN_A, OBSOLETE), /is fixed, so it can't become obsolete/);
+  assert.throws(() => markObsolete(markObsolete(openBugs(), OPEN_A, OBSOLETE), OPEN_A, OBSOLETE), /is already obsolete/);
+  assert.throws(() => markObsolete(openBugs(), OPEN_A, { ...OBSOLETE, removedBy: 'http://example.com' }), /https/);
+});
+
+test('Bug list - markFixed refuses an obsolete bug', () => {
+  assert.throws(() => markFixed(markObsolete(openBugs(), OPEN_A, OBSOLETE), OPEN_A, FIXED), /is obsolete, so it can't be fixed/);
 });

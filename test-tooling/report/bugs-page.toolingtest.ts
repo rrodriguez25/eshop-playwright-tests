@@ -81,3 +81,23 @@ test('Bugs page - parseDrift reads ESHOP_MAIN_AHEAD only when it is a whole numb
 test('Bugs page - With no bug yet it says so', () => {
   assert.match(renderBugsPage({}, ON_MAIN, LINKS), /No bug found yet/);
 });
+
+const REMOVED_BY = 'https://github.com/dotnet/eShop/commit/669682e724306a48f6c6ec4c8afea941658bf3a7';
+const withObsolete: Record<string, BugEntry> = {
+  ...bugs,
+  'issue-2026-12-02-05007': { title: 'Card checks answer 200', priority: 'medium', status: 'obsolete', module: 'ordering', found: 'writing', obsoleteOn: '2026-12-29', removedBy: REMOVED_BY },
+};
+
+test('Bugs page - The header counts obsolete bugs apart from fixed ones, and only when there are some', () => {
+  assert.match(text(renderBugsPage(withObsolete, ON_MAIN, LINKS)), /5 found by the suite, 1 fixed, 1 obsolete/);
+  assert.doesNotMatch(text(renderBugsPage(bugs, ON_MAIN, LINKS)), /obsolete/);
+});
+
+test('Bugs page - An obsolete bug shows when it closed and a link to the change that removed it', () => {
+  const html = renderBugsPage(withObsolete, ON_MAIN, LINKS);
+  const row = html.match(/<tr data-bug="issue-2026-12-02-05007">.*?<\/tr>/s)?.[0] ?? '';
+
+  assert.match(row, /<td>obsolete<\/td>/);
+  assert.match(row, /2026-12-29/);
+  assert.match(row, new RegExp(`removed in <a href="${REMOVED_BY}">commit 669682e</a>`));
+});

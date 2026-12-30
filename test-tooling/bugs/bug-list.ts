@@ -1,6 +1,6 @@
 /**
  * The shape of `data/bugs.json`, its validation, and new entries. Pure: used by
- * `knownBug`, the reporter, `pnpm bugs:add`, `pnpm bugs:sync` and `pnpm bugs:fix`.
+ * `knownBug`, the reporter, `pnpm bugs:add`, `pnpm bugs:sync`, `pnpm bugs:fix` and `pnpm bugs:obsolete`.
  */
 import { randomInt } from 'node:crypto';
 
@@ -8,7 +8,8 @@ import { randomInt } from 'node:crypto';
 export interface BugEntry {
   title: string;
   priority: 'high' | 'medium' | 'low';
-  status: 'open' | 'fixed';
+  /** `obsolete`: eShop removed the behaviour before the bug was fixed, so there is nothing left to fix. */
+  status: 'open' | 'fixed' | 'obsolete';
   module?: string;
   found?: 'mining' | 'writing' | 'triage';
   expected?: string;
@@ -20,6 +21,10 @@ export interface BugEntry {
   fixedBy?: 'issue-fixer' | 'developer';
   /** The fork's pull request that fixes it. On an open bug, a fix no run has confirmed yet. */
   fix?: string;
+  /** The date the bug was marked obsolete, `YYYY-MM-DD`. Only on an obsolete bug. */
+  obsoleteOn?: string;
+  /** The change that removed the behaviour (an https link to a commit or pull request, upstream's included). Only on an obsolete bug. */
+  removedBy?: string;
 }
 
 /** What a run found for a known bug. */
@@ -31,7 +36,7 @@ export const KNOWN_BUG_OUTCOMES: readonly KnownBugOutcome[] = ['present', 'looks
 const BUG_ID = /^issue-\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])-\d{5}$/;
 
 const PRIORITIES = ['high', 'medium', 'low'] as const;
-const STATUSES = ['open', 'fixed'] as const;
+const STATUSES = ['open', 'fixed', 'obsolete'] as const;
 const FOUND = ['mining', 'writing', 'triage'] as const;
 export const FIXED_BY = ['issue-fixer', 'developer'] as const;
 const OPTIONAL_TEXT = ['module', 'expected', 'actual', 'source'] as const;
@@ -91,19 +96,40 @@ export function parseBugs(raw: unknown): Record<string, BugEntry> {
       }
       entry.fix = value.fix;
     }
-    if (entry.status === 'fixed') {
-      const missing = (['fixedOn', 'fixedBy', 'fix'] as const).filter(field => entry[field] === undefined);
-      if (missing.length > 0) {
-        const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`;
-        throw new Error(`bugs.json: "${id}" is fixed, so it needs ${list}`);
+    if (value.obsoleteOn !== undefined) {
+      if (typeof value.obsoleteOn !== 'string' || !DATE.test(value.obsoleteOn)) {
+        throw new Error(`bugs.json: "${id}".obsoleteOn must be a date written YYYY-MM-DD`);
+      }
+      entry.obsoleteOn = value.obsoleteOn;
+    }
+    if (value.removedBy !== undefined) {
+      if (typeof value.removedBy !== 'string' || !value.removedBy.startsWith('https://')) {
+        throw new Error(`bugs.json: "${id}".removedBy must be a link starting https://`);
+      }
+      entry.removedBy = value.removedBy;
+    }
+    for (const field of ['obsoleteOn', 'removedBy'] as const) {
+      if (entry[field] !== undefined && entry.status !== 'obsolete') {
+        throw new Error(`bugs.json: "${id}".${field} is allowed only on an obsolete bug`);
       }
     }
+    requireFields(id, entry, 'fixed', ['fixedOn', 'fixedBy', 'fix']);
+    requireFields(id, entry, 'obsolete', ['obsoleteOn', 'removedBy']);
     bugs[id] = inFileOrder(id, entry, Object.keys(value));
   }
   return bugs;
 }
 
-const KNOWN_FIELDS: readonly (keyof BugEntry)[] = ['title', 'priority', 'status', 'found', ...OPTIONAL_TEXT, 'fixedOn', 'fixedBy', 'fix'];
+/** A bug with `status` must have every one of `fields`; throws naming the missing ones. */
+function requireFields(id: string, entry: BugEntry, status: BugEntry['status'], fields: readonly (keyof BugEntry)[]): void {
+  if (entry.status !== status) return;
+  const missing = fields.filter(field => entry[field] === undefined);
+  if (missing.length === 0) return;
+  const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`;
+  throw new Error(`bugs.json: "${id}" is ${status}, so it needs ${list}`);
+}
+
+const KNOWN_FIELDS: readonly (keyof BugEntry)[] = ['title', 'priority', 'status', 'found', ...OPTIONAL_TEXT, 'fixedOn', 'fixedBy', 'fix', 'obsoleteOn', 'removedBy'];
 
 /**
  * The entry with its fields in the order the file has them, so writing it back (`bugs:sync --apply`, `bugs:fix`)
@@ -178,14 +204,40 @@ export function markFixed(bugs: Record<string, BugEntry>, id: string, change: { 
   if (entry.status === 'fixed') {
     throw new Error(`bugs.json: "${id}" is already fixed`);
   }
+  if (entry.status === 'obsolete') {
+    throw new Error(`bugs.json: "${id}" is obsolete, so it can't be fixed: eShop no longer has the behaviour`);
+  }
   // An open bug has no fixedOn or fixedBy; a fix it already has keeps its place when overwritten.
-  const raw = { ...entry, status: 'fixed', fixedOn: change.fixedOn, fixedBy: change.fixedBy, fix: change.fix };
-  const fixed = parseBugs({ [id]: raw })[id];
-  if (fixed === undefined) {
-    throw new Error(`bugs.json: "${id}" could not be marked fixed`);
+  return replaced(bugs, id, { ...entry, status: 'fixed', fixedOn: change.fixedOn, fixedBy: change.fixedBy, fix: change.fix });
+}
+
+/**
+ * A copy of `bugs` with open bug `id` marked obsolete: eShop removed the behaviour before the bug
+ * was fixed. Sets `status`, `obsoleteOn` and `removedBy`, every other field and bug as it was, key
+ * order kept. Throws for an unknown id, a bug that isn't open, or a value `bugs.json` would reject.
+ */
+export function markObsolete(bugs: Record<string, BugEntry>, id: string, change: { removedBy: string; obsoleteOn: string }): Record<string, BugEntry> {
+  const entry = bugs[id];
+  if (entry === undefined) {
+    throw new Error(`no bug "${id}" in bugs.json`);
+  }
+  if (entry.status === 'obsolete') {
+    throw new Error(`bugs.json: "${id}" is already obsolete`);
+  }
+  if (entry.status === 'fixed') {
+    throw new Error(`bugs.json: "${id}" is fixed, so it can't become obsolete: it was fixed before the behaviour went`);
+  }
+  return replaced(bugs, id, { ...entry, status: 'obsolete', obsoleteOn: change.obsoleteOn, removedBy: change.removedBy });
+}
+
+/** A copy of `bugs` with `raw` validated and put in place of bug `id`, key order kept. */
+function replaced(bugs: Record<string, BugEntry>, id: string, raw: Record<string, unknown>): Record<string, BugEntry> {
+  const entry = parseBugs({ [id]: raw })[id];
+  if (entry === undefined) {
+    throw new Error(`bugs.json: "${id}" could not be updated`);
   }
   const updated: Record<string, BugEntry> = {};
-  for (const [key, value] of Object.entries(bugs)) updated[key] = key === id ? fixed : { ...value };
+  for (const [key, value] of Object.entries(bugs)) updated[key] = key === id ? entry : { ...value };
   return updated;
 }
 

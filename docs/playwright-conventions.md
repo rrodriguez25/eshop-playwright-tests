@@ -426,6 +426,14 @@ export class CheckoutPage extends BasePage {
     requests: the bug's `fix` holds the link to its pull request (or, for a fix made elsewhere,
     the commit). A fixed bug has `fixedOn` (the day `bugs:fix` marked it), `fixedBy` and `fix`;
     `fixedOn` and `fixedBy` are allowed only on a fixed bug.
+  - When eShop removes the behaviour an open bug is about before anyone fixes it (an upstream
+    change drops an endpoint or a check), the bug is neither open nor fixed: mark it with
+    `pnpm bugs:obsolete <id> --removed-by <link>` in the pull request that retires its tests and
+    rows. An obsolete bug has `obsoleteOn` (the day it was marked) and `removedBy` (the change that
+    removed the behaviour), both allowed only on an obsolete bug, and stays in the file. A
+    `knownBug` wrapper of an obsolete bug fails its test, since the test checks behaviour that is
+    gone. A bug that still shows elsewhere stays open: drop the removed cases from its `expected`
+    instead. Why: counting it fixed would claim a fix nobody made.
 
 ## 10. File organization and naming
 
