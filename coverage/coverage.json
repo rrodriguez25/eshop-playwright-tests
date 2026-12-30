@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-29T22:52:21.796Z",
-  "commit": "c27e07e",
+  "measuredAt": "2026-12-30T16:31:56.152Z",
+  "commit": "3f1fca0",
   "totals": {
     "screens": {
       "covered": 13,
@@ -11,7 +11,7 @@
       "total": 43
     },
     "scenarios": {
-      "covered": 265,
+      "covered": 266,
       "total": 290
     },
     "ui": {
@@ -19,11 +19,11 @@
       "total": 141
     },
     "api": {
-      "covered": 133,
+      "covered": 134,
       "total": 149
     },
     "rows": {
-      "covered": 238,
+      "covered": 239,
       "total": 263
     },
     "status": "high"
@@ -41,7 +41,7 @@
         "total": 16
       },
       "scenarios": {
-        "covered": 78,
+        "covered": 79,
         "total": 87
       },
       "ui": {
@@ -49,11 +49,11 @@
         "total": 35
       },
       "api": {
-        "covered": 46,
+        "covered": 47,
         "total": 52
       },
       "rows": {
-        "covered": 72,
+        "covered": 73,
         "total": 81
       },
       "status": "high",
@@ -193,7 +193,7 @@
           ],
           "tests": [
             "tests/api/catalog-contract.api.spec.ts:40 Catalog API contract › success responses › Catalog - POST, PUT and DELETE /items responses match the contract",
-            "tests/api/catalog-contract.api.spec.ts:85 Catalog API contract › error responses › Catalog - DELETE /items/{id} for a missing item returns the documented 404",
+            "tests/api/catalog-contract.api.spec.ts:82 Catalog API contract › error responses › Catalog - DELETE /items/{id} for a missing item returns the documented 404",
             "tests/api/catalog.api.spec.ts:521 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Deleting an item removes it"
           ]
         },
@@ -242,10 +242,12 @@
             "CAT-READ-FILTER-BRAND-AND-TYPE",
             "CAT-READ-LIST-NAME-ORDER",
             "CAT-READ-LIST-PAST-LAST-PAGE",
+            "CAT-VAL-LIST-NEGATIVE-PAGE",
             "CAT-READ-LIST-V1-NO-FILTERS",
             "CAT-VAL-API-VERSION-REQUIRED"
           ],
           "tests": [
+            "tests/api/catalog-contract.api.spec.ts:52 Catalog API contract › error responses › Catalog - GET /items (v2) with a negative ${field} returns the documented 400",
             "tests/api/catalog.api.spec.ts:26 Catalog API › GET /api/catalog/items › Catalog - Item list is paginated with the documented shape",
             "tests/api/catalog.api.spec.ts:34 Catalog API › GET /api/catalog/items › Catalog - Item list filters by name prefix",
             "tests/api/catalog.api.spec.ts:40 Catalog API › GET /api/catalog/items › Catalog - Item list returns at most pageSize items",
@@ -353,7 +355,7 @@
             "CAT-VAL-SEMANTIC-NO-TEXT"
           ],
           "tests": [
-            "tests/api/catalog-contract.api.spec.ts:62 Catalog API contract › error responses › Catalog - GET /items/withsemanticrelevance (v2) with no search text returns the documented 400",
+            "tests/api/catalog-contract.api.spec.ts:59 Catalog API contract › error responses › Catalog - GET /items/withsemanticrelevance (v2) with no search text returns the documented 400",
             "tests/api/catalog.api.spec.ts:161 Catalog API › GET /api/catalog/items/withsemanticrelevance › Catalog - Relevance search with no AI (version ${version}) returns a page of the items whose names start with the text"
           ]
         },
@@ -380,8 +382,8 @@
           ],
           "tests": [
             "tests/api/catalog-contract.api.spec.ts:20 Catalog API contract › success responses › Catalog - GET /items/{id} response matches the contract",
-            "tests/api/catalog-contract.api.spec.ts:77 Catalog API contract › error responses › Catalog - GET /items/{id} with an invalid id returns the documented 400",
-            "tests/api/catalog-contract.api.spec.ts:81 Catalog API contract › error responses › Catalog - GET /items/{id} for a missing item returns the documented 404",
+            "tests/api/catalog-contract.api.spec.ts:74 Catalog API contract › error responses › Catalog - GET /items/{id} with an invalid id returns the documented 400",
+            "tests/api/catalog-contract.api.spec.ts:78 Catalog API contract › error responses › Catalog - GET /items/{id} for a missing item returns the documented 404",
             "tests/api/catalog.api.spec.ts:375 Catalog API › GET /api/catalog/items/:id › Catalog - Item by id returns that item",
             "tests/api/ordering.api.spec.ts:371 Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product's available stock by the units ordered"
           ]
@@ -423,8 +425,8 @@
             "CAT-VAL-UPDATE-MISSING"
           ],
           "tests": [
-            "tests/api/catalog-contract.api.spec.ts:96 Catalog API contract › error responses › Catalog - PUT /items (v1) for an item that doesn't exist returns the documented 404 and creates nothing",
-            "tests/api/catalog-contract.api.spec.ts:105 Catalog API contract › error responses › Catalog - PUT /items/{id} (v2) for an item that doesn't exist returns the documented 404 and creates nothing",
+            "tests/api/catalog-contract.api.spec.ts:93 Catalog API contract › error responses › Catalog - PUT /items (v1) for an item that doesn't exist returns the documented 404 and creates nothing",
+            "tests/api/catalog-contract.api.spec.ts:102 Catalog API contract › error responses › Catalog - PUT /items/{id} (v2) for an item that doesn't exist returns the documented 404 and creates nothing",
             "tests/api/catalog.api.spec.ts:481 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item changes the given field",
             "tests/api/catalog.api.spec.ts:500 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item's stock without its price (version ${version}) saves the new stock"
           ]
@@ -439,9 +441,9 @@
             "CAT-VAL-UPDATE-NO-BODY"
           ],
           "tests": [
-            "tests/api/catalog-contract.api.spec.ts:96 Catalog API contract › error responses › Catalog - PUT /items (v1) for an item that doesn't exist returns the documented 404 and creates nothing",
-            "tests/api/catalog-contract.api.spec.ts:105 Catalog API contract › error responses › Catalog - PUT /items/{id} (v2) for an item that doesn't exist returns the documented 404 and creates nothing",
-            "tests/api/catalog-contract.api.spec.ts:114 Catalog API contract › error responses › Catalog - PUT /items/{id} with no body returns the documented 400",
+            "tests/api/catalog-contract.api.spec.ts:93 Catalog API contract › error responses › Catalog - PUT /items (v1) for an item that doesn't exist returns the documented 404 and creates nothing",
+            "tests/api/catalog-contract.api.spec.ts:102 Catalog API contract › error responses › Catalog - PUT /items/{id} (v2) for an item that doesn't exist returns the documented 404 and creates nothing",
+            "tests/api/catalog-contract.api.spec.ts:111 Catalog API contract › error responses › Catalog - PUT /items/{id} with no body returns the documented 400",
             "tests/api/catalog.api.spec.ts:490 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item at its own address (version 2.0) changes the price it's fetched with",
             "tests/api/catalog.api.spec.ts:500 Catalog API › POST, PUT and DELETE /api/catalog/items › Catalog - Updating an item's stock without its price (version ${version}) saves the new stock"
           ]
@@ -1420,6 +1422,58 @@
         }
       ],
       "endpointItems": []
+    }
+  ],
+  "critical": [
+    {
+      "id": "BSK-WRITE-GUEST-LOGIN-TO-BUY",
+      "module": "basket",
+      "behaviour": "A logged-out visitor who chooses 'Log in to purchase' on an item, and logs in, comes back to that item and can add it to the bag.",
+      "risk": "A visitor can't become a buyer: logging in to purchase loses the item they wanted.",
+      "state": "covered",
+      "tests": [
+        "tests/ui/basket.ui.spec.ts:353 Shopping bag, a guest who logs in to buy › Basket - A guest logs in to buy, comes back to the item and adds it to the bag"
+      ]
+    },
+    {
+      "id": "ORD-FX-STOCK-REJECTED",
+      "module": "ordering",
+      "behaviour": "An order for more units than a product has in stock is cancelled once its stock is checked.",
+      "risk": "The shop sells stock it does not have: an order for more units than in stock goes through.",
+      "state": "covered",
+      "tests": [
+        "tests/ui/ordering.ui.spec.ts:333 Order status over time, critical › Ordering - Order for more units than in stock is cancelled"
+      ]
+    },
+    {
+      "id": "ORD-FX-BUY-PICKED-PAID",
+      "module": "ordering",
+      "behaviour": "A customer who puts products in the bag and checks out gets one order with those products, which is paid, and each product's stock drops by the units bought.",
+      "risk": "Customers can't buy: a checkout doesn't become a paid order, or stock isn't taken off.",
+      "state": "covered",
+      "tests": [
+        "tests/ui/ordering.ui.spec.ts:371 Buying, critical › Ordering - A customer buys two products: the order is Paid and the stock drops"
+      ]
+    },
+    {
+      "id": "ORD-FX-STOCK-LAST-UNIT",
+      "module": "ordering",
+      "behaviour": "When two customers order the last unit of a product at about the same time, one order is paid and the other is cancelled for lack of stock.",
+      "risk": "The last unit is sold twice: two customers ordering it at once are both charged.",
+      "state": "blocked",
+      "tests": [
+        "tests/api/ordering.api.spec.ts:423 Ordering API, the last unit › Ordering - Two orders for the last unit: one is paid, the other cancelled"
+      ]
+    },
+    {
+      "id": "WHK-FX-ORDER-PAID",
+      "module": "webhooks",
+      "behaviour": "When an order is paid, every partner subscribed to paid orders receives an 'OrderPaid' notification with the order's number and the products and units it holds.",
+      "risk": "Partners aren't told an order is paid, so they don't ship or bill it.",
+      "state": "covered",
+      "tests": [
+        "tests/api/webhooks.api.spec.ts:300 Webhooks, order-paid notifications, critical › Webhooks - An order-paid subscriber receives OrderPaid with its token, the order number, products and units"
+      ]
     }
   ]
 }
