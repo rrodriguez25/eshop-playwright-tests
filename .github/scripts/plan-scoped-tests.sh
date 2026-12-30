@@ -16,15 +16,21 @@ set -euo pipefail
 MAX_ONE_SHARD=${MAX_ONE_SHARD:-60}
 CI_FILES='^\.github/(workflows/(setup-eshop-tests|regression|scoped-tests)\.yml|scripts/)'
 
-# Lists the selection and prints how many tests it has. Listing loads playwright.config.ts, which
-# needs BASE_URL; nothing is contacted.
+# Lists the selection and sets count to how many tests it has. Listing loads playwright.config.ts,
+# which needs BASE_URL; nothing is contacted. A listing with no "Total:" line failed to load the
+# tests (a spec that throws on import, a config error): that stops the plan, so a PR whose tests
+# can't load never passes with no test run.
 count_tests() {
-  local args=(--list) listing count
+  local args=(--list) listing
   if [[ -n $grep ]]; then args+=(--grep "$grep"); fi
   if [[ -n $only_changed ]]; then args+=(--only-changed="$only_changed"); fi
   listing=$(BASE_URL=http://localhost:5045 pnpm exec playwright test "${args[@]}" 2>&1 || true)
   count=$(sed -n 's/^Total: \([0-9]*\) tests\{0,1\} in .*/\1/p' <<< "$listing")
-  echo "${count:-0}"
+  if [[ -z $count ]]; then
+    echo "$listing"
+    echo "::error::Listing the tests failed: playwright test --list printed no Total line."
+    exit 1
+  fi
 }
 
 grep=""
@@ -36,7 +42,7 @@ if [[ $EVENT == pull_request ]]; then
   only_changed="origin/$BASE_REF"
   if git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE "$CI_FILES"; then
     shards=2
-    count=$(count_tests)
+    count_tests
     if (( count == 0 )); then
       only_changed=""
       grep="@smoke"
@@ -59,7 +65,7 @@ else
   grep=$(IFS='|'; echo "${selected[*]}")
 fi
 
-if [[ -z $count ]]; then count=$(count_tests); fi
+if [[ -z $count ]]; then count_tests; fi
 
 if [[ -z $shards ]]; then
   if (( count > MAX_ONE_SHARD )); then shards=2; else shards=1; fi

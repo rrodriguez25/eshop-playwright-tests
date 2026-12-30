@@ -12,6 +12,7 @@ const BASH = process.env.CLAUDE_CODE_GIT_BASH_PATH
 
 /** A fake pnpm: `--only-changed` lists $FAKE_CHANGED tests, `--grep @smoke` lists 12. */
 const FAKE_PNPM = `#!/usr/bin/env bash
+if [[ -n $FAKE_BROKEN ]]; then echo "Error: tests/api/broken.api.spec.ts: SyntaxError"; exit 1; fi
 if [[ " $* " == *" --only-changed"* ]]; then n=$FAKE_CHANGED
 elif [[ " $* " == *" @smoke "* ]]; then n=12
 else n=0; fi
@@ -23,6 +24,13 @@ echo "Total: $n tests in 1 file"
  * --only-changed selecting `onlyChanged` tests. Returns what it wrote to GITHUB_OUTPUT.
  */
 function planPullRequest(changed: string[], onlyChanged: number): Record<string, string> {
+  const run = runPlanner(changed, onlyChanged, false);
+  assert.equal(run.status, 0, run.stderr);
+  return run.outputs;
+}
+
+/** The planner's exit status, its output and what it wrote to GITHUB_OUTPUT; `broken` makes listing fail. */
+function runPlanner(changed: string[], onlyChanged: number, broken: boolean): { status: number | null; stdout: string; outputs: Record<string, string> } {
   const dir = mkdtempSync(path.join(tmpdir(), 'plan-scoped-'));
   try {
     const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' });
@@ -44,13 +52,14 @@ function planPullRequest(changed: string[], onlyChanged: number): Record<string,
     const run = spawnSync(BASH, ['-c', `export PATH="$(cygpath -u '${bin}' 2>/dev/null || echo '${bin}'):$PATH"; bash "$0"`, SCRIPT], {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, EVENT: 'pull_request', BASE_REF: 'main', PR_NUMBER: '7', GITHUB_OUTPUT: output, FAKE_CHANGED: String(onlyChanged) },
+      env: { ...process.env, EVENT: 'pull_request', BASE_REF: 'main', PR_NUMBER: '7', GITHUB_OUTPUT: output, FAKE_CHANGED: String(onlyChanged), FAKE_BROKEN: broken ? '1' : '' },
     });
-    assert.equal(run.status, 0, run.stderr);
-    return Object.fromEntries(readFileSync(output, 'utf8').trim().split('\n').map((line) => {
+    const written = readFileSync(output, 'utf8').trim();
+    const outputs = Object.fromEntries((written === '' ? [] : written.split('\n')).map((line) => {
       const at = line.indexOf('=');
       return [line.slice(0, at), line.slice(at + 1)];
     }));
+    return { status: run.status, stdout: run.stdout, outputs };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -78,4 +87,14 @@ test('Scoped tests plan - A PR that changes only CI files runs @smoke in 2 shard
   const out = planPullRequest(['.github/workflows/regression.yml'], 0);
 
   assert.deepEqual([out.only_changed, out.grep, out.shards, out.count], ['', '@smoke', '2', '12']);
+});
+
+test('Scoped tests plan - A listing that fails stops the plan instead of selecting no test', () => {
+  for (const changed of [['tests/api/catalog.api.spec.ts'], ['.github/workflows/regression.yml', 'tests/api/catalog.api.spec.ts']]) {
+    const run = runPlanner(changed, 3, true);
+
+    assert.equal(run.status, 1, changed.join(', '));
+    assert.match(run.stdout, /::error::Listing the tests failed/);
+    assert.equal(run.outputs.count, undefined);
+  }
 });

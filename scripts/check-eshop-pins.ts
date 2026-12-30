@@ -9,7 +9,12 @@ import { env } from '../config/env';
 import { REPO_ROOT } from '../config/paths';
 import { pinReport, readPins } from '../test-tooling/eshop/pins';
 
-try {
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+});
+
+async function main(): Promise<void> {
   const pins = readPins(readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'setup-eshop-tests.yml'), 'utf8'));
   const dir = env.eshopSourceDir;
   const git = (...args: string[]): string => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -35,7 +40,4 @@ try {
   });
   for (const line of report.lines) console.log(line);
   process.exit(report.ok ? 0 : 1);
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exit(1);
 }

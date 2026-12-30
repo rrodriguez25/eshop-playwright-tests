@@ -67,3 +67,20 @@ test('eShop pins - The script says what to set when ESHOP_SOURCE_DIR is not a gi
     rmSync(empty, { recursive: true, force: true });
   }
 });
+
+test('eShop pins - The script runs without BASE_URL, which it never uses', () => {
+  const empty = mkdtempSync(path.join(tmpdir(), 'pins-'));
+  try {
+    const script = path.join(__dirname, '..', '..', 'scripts', 'check-eshop-pins.ts');
+    const run = spawnSync(process.execPath, ['--import', 'tsx', script], {
+      encoding: 'utf8',
+      env: { ...process.env, ESHOP_SOURCE_DIR: empty, BASE_URL: '' },
+    });
+
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /ESHOP_SOURCE_DIR .* is not a git clone/);
+    assert.doesNotMatch(run.stderr, /BASE_URL/);
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+});
