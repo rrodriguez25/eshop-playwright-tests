@@ -9,14 +9,17 @@ description: Use when a person names an open bug from data/bugs.json to fix in t
 
 A person names one open bug id. The fix happens in two sittings, never one:
 
-1. **The fork:** reproduce the bug, add eShop's own test and watch it fail, fix it, prove it with
-   the suite, then open a pull request in `rrodriguez25/eShop`. The person reviews and merges it.
-2. **The suite, after that merge:** one pull request that moves the pins, rebases the seeded
-   faults, removes every wrapper of the bug and records the fix. Its Scoped tests run is the proof.
+1. **Before the fork merge:** reproduce the bug, add eShop's own test and watch it fail, fix it,
+   and open a pull request in `rrodriguez25/eShop`. Then open the suite's pull request: it pins
+   `ESHOP_REF` to the fix commit and removes every wrapper of the bug, and its CI runs against
+   the fix. That run is what the person checks before merging the fork PR: a test still hitting
+   the bug fails it, and so does anything the fix broke elsewhere.
+2. **After the fork merge:** the same suite PR moves the pins to the merged commit, rebases the
+   seeded faults and records the fix. The person merges it.
 
-Nothing in the suite changes before the fork PR merges. Unwrapping early leaves a commit that fails
-CI against the pinned eShop, and a fork PR that changes during review would leave the suite
-proving a fix that isn't the merged one.
+The suite PR never merges while `ESHOP_REF` is the unmerged fix commit: `main` would test a
+commit the fork's `main` doesn't have. When the fork PR changes during review, the suite PR's pin
+follows its new head and CI runs again.
 
 The conventions (`docs/playwright-conventions.md`, §9 for known bugs, §12 for checks) and
 `docs/seeded-faults.md` ("When ESHOP_REF moves") apply. This skill is the procedure and doesn't
@@ -84,49 +87,50 @@ force-push is `--force-with-lease` to the fork's `seeded-faults`.
 
     The fork's CI runs on it. Switch the clone back to `main` (`git switch main`), so the
     person's eShop runs what the suite tests.
-11. **Show the suite passing in CI,** so the person sees it before merging: a local run is proof
-    only to you. Push a suite branch `verify/<bug id>` from the suite's `main` whose one commit
-    sets `ESHOP_REF` in `setup-eshop-tests.yml` to the fix commit, then
-    `gh workflow run regression.yml --ref verify/<bug id>`. A branch run publishes its own report
-    and adds nothing to `main`'s history. The wrappers are still in, so the run passes, with
-    `looks-fixed` for each of the bug's tests and `present` for the other bugs. Add the run's
-    link to the fork PR. Never open a PR for the branch; delete it once the fork PR merges.
-    **Hand the fork PR to the person to review, mark ready and merge,** and stop.
+11. **Open the suite PR,** one branch `fix/<bug id>` from the suite's `main`:
+    - `ESHOP_REF` in `.github/workflows/setup-eshop-tests.yml` to the fix commit (the fork
+      branch's head). `pnpm eshop:pins` fails now, saying `ESHOP_REF` isn't the fork's `main`:
+      expected until the fork PR merges.
+    - **Unwrap every wrapper** of the bug: remove each `knownBug('<id>', async () => { … })` call
+      and its comment line, keeping the steps inside as plain steps. Keep the `knownBug` import
+      if other wrappers use it. Never change an assertion.
+    - §12's checks, then the changed specs `--repeat-each=2` against eShop from the fix branch.
+      They pass with no wrapper.
+    - Open it as a draft, its body: the bug (Expected, Actual and Source each on its own
+      sub-bullet), the fork PR's link, the pin move from and to, and "Merge only after the fork
+      PR; sitting 2 moves the pin to the merged commit".
+12. **The proof, in CI, on the suite PR:**
+    - Its Scoped tests run: a PR that changes CI files and specs runs `--only-changed` in 2
+      shards. Check the plan job's log says `--only-changed`, and that the tests pass.
+    - A whole-suite Regression on the branch, for what the fix could break elsewhere:
+      `gh workflow run regression.yml --ref fix/<bug id>`. A branch run publishes its own report
+      and adds nothing to `main`'s history. It passes, with the other bugs still `present`.
 
-## Sitting 2: the suite, after the fork PR merged
+    Add both runs' links to the fork PR. **Hand both PRs to the person:** the fork PR to review,
+    mark ready and merge once the runs are green; the suite PR waits for sitting 2.
 
-One branch `fix/<bug id>` from the suite's `main`, one pull request to `main`.
+## Sitting 2: the suite PR, after the fork PR merged
+
+On the suite PR's branch `fix/<bug id>`:
 
 1. **Move the pins** (`docs/seeded-faults.md`, "When ESHOP_REF moves"):
-   - `ESHOP_REF` in `.github/workflows/setup-eshop-tests.yml` to the fork's merge commit (the
-     fork's `main` after `git fetch`).
+   - `ESHOP_REF` to the fork's merge commit (the fork's `main` after `git fetch`).
    - Rebase `seeded-faults` onto it in the fork clone, then
      `git push --force-with-lease=seeded-faults:<old head> origin <new head>:refs/heads/seeded-faults`.
      **A rebase conflict stops the session:** it means the fix touches a file a seeded fault
      changes, and the person decides how the fault should look now.
    - `ESHOP_SEEDED_REF` to the rebased head.
    - `pnpm eshop:pins` passes.
-2. **Unwrap every wrapper** of the bug: remove each `knownBug('<id>', async () => { … })` call and
-   its comment line, keeping the steps inside as plain steps. Keep the `knownBug` import if other
-   wrappers use it. Never change an assertion.
-3. **Record:** `pnpm bugs:fix <id> --by issue-fixer --fix <fork PR url>`. Review the diff of
+2. **Record:** `pnpm bugs:fix <id> --by issue-fixer --fix <fork PR url>`. Review the diff of
    `data/bugs.json`: status, `fixedOn`, `fixedBy` and `fix`, nothing else.
-4. **Checks:** §12, then the changed specs `--repeat-each=2` against eShop started from the fork's
-   new `main`. They pass with no wrapper.
-5. **Open the suite PR** (draft) with:
-   - the bug, with Expected, Actual and Source on their own sub-bullets;
-   - the fork PR's link;
-   - the pin move, from and to;
-   - the seeded rebase, from and to.
-6. **The proof is the PR's Scoped tests run.** A PR that changes CI files and specs runs
-   `--only-changed` in 2 shards, so the unwrapped specs run against the new `ESHOP_REF`. Check
-   the plan job's log says `--only-changed`, and that the tests pass.
-7. **Run a seeded Regression on the branch** (`docs/seeded-faults.md`, "When ESHOP_REF moves",
+3. **Push, and check the Scoped tests run** passes again against the merged commit.
+4. **Run a seeded Regression on the branch** (`docs/seeded-faults.md`, "When ESHOP_REF moves",
    step 4): `gh workflow run regression.yml --ref fix/<bug id> -f seed_faults=true`. Its failures
    must be exactly the tests `data/seeded-faults.json` lists, no more and no fewer: the rebase and
    the unwrap can change which tests catch a fault. Any difference stops the session: say which
-   tests and which fault, and let the person decide whether the key or the fault changes. Then
-   hand the PR to the person.
+   tests and which fault, and let the person decide whether the key or the fault changes.
+5. **Update the PR body** with the seeded rebase, from and to, and the seeded run's link; mark it
+   ready and hand it to the person to merge.
 
 ## Stop and say so
 
@@ -154,9 +158,9 @@ From a baseline run without this skill:
 | --- | --- |
 | "I can see the bug in the code, no need to reproduce it" | A `present` result before the edit is what makes the later `looks-fixed` mean something |
 | "I'll write the fix and its test together and run them once" | The test runs first and fails; a test never seen failing may not test the bug |
-| "I'll unwrap the suite's tests now, to save a sitting" | Nothing in the suite changes before the fork PR merges |
+| "I'll unwrap the suite's tests now, to save a sitting" | Unwrap only once the fork PR exists, on a suite PR pinned to its fix commit, and never merge that PR before the fork's |
 | "The rebase should be clean, no need to say what happens if it isn't" | A conflict stops the session; the person decides |
-| "A plain Regression run on the branch proves it" | The Scoped tests run on the suite PR does, with the unwrapped specs and the new pin; the seeded Regression then checks the key |
+| "The suite passed locally, the person can merge the fork PR" | A local run is proof only to you: the suite PR's CI runs against the fix commit are what the person checks |
 
 From the first fix:
 
