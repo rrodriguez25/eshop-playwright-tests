@@ -22,7 +22,7 @@ function summaryTest(overrides: Partial<SummaryTest> = {}): SummaryTest {
     title: `Catalog - Test ${line}`, file: 'tests/api/catalog.api.spec.ts', line, project: 'api', tags: ['@catalog'],
     claims: [], outcome: 'expected', status: 'passed', retries: 0, durationMs: 1000 + line, knownBug: null, error: null,
     steps: [], evidence: {}, area: 'catalog', category: null, allureLink: `https://site/allure/#${line}`,
-    modules: [overrides.area ?? 'catalog'], kinds: [], sources: [], crossTags: [], ...overrides,
+    modules: [overrides.area ?? 'catalog'], kinds: [], sources: [], registeredTags: [], ...overrides,
   };
 }
 
@@ -615,13 +615,15 @@ test('Summary page - Critical flows card lists each flow with its risk, status a
   assert.ok(html.includes('<button type="button" data-show-tag="@critical">Show critical tests</button>'), 'a button that filters the Tests table');
 });
 
-test('Summary page - The Tests table has a Tag list of the run\'s cross tags and a Reset button', () => {
+test('Summary page - The Tests table has a Tags list to tick several of the run\'s tags, and a Reset button', () => {
   const html = renderSummaryPage(input({
-    tests: [summaryTest({ crossTags: ['@critical', '@smoke'] }), summaryTest({ crossTags: ['@api-contract'] }), summaryTest()],
+    tests: [summaryTest({ registeredTags: ['@catalog', '@critical', '@smoke'] }), summaryTest({ registeredTags: ['@suite', '@api-contract'] }), summaryTest()],
   }));
 
-  assert.match(html, /<select data-list="tags" aria-label="Tag"><option value="">All tags<\/option><option value="@api-contract">@api-contract<\/option><option value="@critical">@critical<\/option><option value="@smoke">@smoke<\/option><\/select>/);
-  assert.match(html, /<tr [^>]*data-tags=" @critical @smoke " /);
+  assert.match(html, /<details class="multi" data-multi="tags"><summary data-multi-label aria-label="Tags">All tags<\/summary>/);
+  assert.deepEqual([...html.matchAll(/<input type="checkbox" data-tag value="([^"]+)"/g)].map((m) => m[1]), ['@api-contract', '@catalog', '@critical', '@smoke', '@suite']);
+  assert.ok(!html.includes('<select data-list="tags"'), 'no single-choice list');
+  assert.match(html, /<tr [^>]*data-tags=" @catalog @critical @smoke " /);
   assert.match(html, /<button type="button" data-reset>Reset<\/button>/);
   assert.match(html, /<section class="card" id="tests"><h2>Tests<\/h2>/, 'the critical button scrolls here');
 });
