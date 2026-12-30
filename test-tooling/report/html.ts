@@ -152,10 +152,13 @@ svg.arrow{color:var(--c);vertical-align:-2px;margin-right:4px}
 a.kpi{text-decoration:none;color:inherit}a.kpi:hover{border-color:var(--ink-soft)}
 .kpi.alert{border-color:${COLORS.noGo}}.kpi.alert .n{color:${COLORS.noGo}}
 table.flows th.status,table.flows td.status{text-align:right;white-space:nowrap;width:1%}
-table.flows td:first-child{width:45%}
-table.flows summary{font-weight:600}
-.flow-details{display:grid;gap:4px;padding:6px 0 2px 16px}
-.flow-note{color:${COLORS.noGo};margin-top:2px}
+table.flows td:first-child{white-space:nowrap;font-weight:600}table.flows td.behaviour{color:var(--ink-soft);font-size:13px}
+.paths-head{display:flex;align-items:center;gap:28px;margin:4px 0 12px}
+.paths-stat .n{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.paths-stat .l{color:var(--ink-soft)}
+.paths-facts{list-style:none;margin:0;padding:0;display:grid;gap:2px;color:var(--ink-soft)}
+.risks{margin-top:16px}.risks h3{font-size:15px;margin:0 0 8px}
+details.risk{border:1px solid var(--line);border-left:4px solid ${COLORS.noGo};border-radius:8px;padding:8px 12px;margin-bottom:8px}
+details.risk>summary{cursor:pointer;font-weight:600}details.risk>p{margin:8px 0 0}
 .trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .trend-grid .small{font-variant-numeric:tabular-nums}
