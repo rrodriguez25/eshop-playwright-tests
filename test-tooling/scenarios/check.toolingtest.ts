@@ -38,7 +38,7 @@ function repo(rows: Record<string, unknown>[], specs: Record<string, string> = {
 const spec = (line: string) => `import { claims, test } from '../../fixtures/test';\n${line}\n`;
 const errors = (input: CheckInput) => runCheck(input).problems.filter((p) => p.level === 'error');
 
-const CRITICAL_ROW = { id: 'CAT-FX-BUY', status: 'active', ...ROW, critical: "Customers can't buy." };
+const CRITICAL_ROW = { id: 'CAT-FX-BUY', status: 'active', ...ROW, critical: "Customers can't buy.", criticalName: 'Successful purchase' };
 const criticalSpec = (tag: string, id: string) =>
   spec(`test.describe('Buying', { tag: ${tag} }, () => {\n  test('Catalog - Buys', claims('${id}', 'api'), async () => {});\n});`);
 
@@ -79,6 +79,22 @@ test('Scenario check - An empty critical is refused by the schema', () => {
   const found = errors(repo([{ ...CRITICAL_ROW, critical: '' }]));
 
   assert.ok(found.some((p) => /critical/.test(p.message)), JSON.stringify(found));
+});
+
+test('Scenario check - A critical row without a criticalName fails', () => {
+  const { criticalName: _omitted, ...row } = CRITICAL_ROW;
+  const found = errors(repo([row], { 'tests/api/a.api.spec.ts': criticalSpec("['@catalog', '@critical']", 'CAT-FX-BUY') }));
+
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.where, 'catalog.scenarios.json CAT-FX-BUY');
+  assert.match(found[0]?.message ?? '', /is marked critical but has no criticalName/);
+});
+
+test('Scenario check - A criticalName on a row not marked critical fails', () => {
+  const found = errors(repo([{ id: 'CAT-READ-LIST', status: 'active', ...ROW, criticalName: 'Browsing' }]));
+
+  assert.equal(found.length, 1);
+  assert.match(found[0]?.message ?? '', /has a criticalName but isn't marked critical/);
 });
 
 test('Scenario check - Unclaimed rows produce no problems', () => {

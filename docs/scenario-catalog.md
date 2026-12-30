@@ -86,10 +86,13 @@ pnpm test:tooling                  # the tooling's own tests
   if the behaviour breaks: "Customers can't buy: a checkout doesn't become a paid order, or stock
   isn't taken off." Mark only a short list, chosen by business impact. There is no separate
   list of flows: the rows are the list, and the reports read it from the catalogs (the summary's
-  Critical flows card, the critical-flows badge and the Coverage Metrics card,
+  Critical business paths card, the critical-flows badge and the Coverage Metrics card,
   [`reporting.md`](reporting.md)). A critical row is claimed by at least one `@critical` test,
   and every `@critical` test claims a critical row (`check:scenarios` fails otherwise), so a flow
   can't sit untested and the tag can't drift from the list.
+- **`criticalName`** is required on a critical row and allowed on no other: the path's short name
+  on the report pages, a few words and at most 40 characters ("Successful purchase", "Concurrent
+  last-unit purchase"). The behaviour says what happens; the name is what a reader scans.
 - **`lastUpdated`** is the day the row was written, and moves to today whenever `behaviour`,
   `screens`, `endpoints`, `kind` or `status` changes.
 
@@ -213,8 +216,9 @@ Runs without eShop or `.env`, so CI runs it. It prints every problem and exits 1
   doesn't match the spec's folder, a claim under `tests/db` or `tests/preflight`, or a `claims()`
   outside a test call's arguments.
 - A duplicate module id or prefix, or a missing or malformed inventory file.
-- A critical row no `@critical` test claims, a retired row marked critical, or a `@critical` test
-  that claims no critical row.
+- A critical row no `@critical` test claims, a retired row marked critical, a critical row without
+  a `criticalName` or a `criticalName` on a row not marked critical, or a `@critical` test that
+  claims no critical row.
 
 **Warns:** a row naming another module's screen or endpoint; an active row that owes nothing.
 

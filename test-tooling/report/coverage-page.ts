@@ -179,25 +179,33 @@ const FLOW_COVERAGE: Record<CriticalFlowCoverage['state'], { label: string; pill
 };
 
 /**
- * The critical flows (rows marked critical), one line each: its name, its business risk and its
- * coverage, counted as a row's, on the right; the behaviour, the row id and the tests claiming it
- * open under the name. Left out for a report measured before flows were marked.
+ * The critical business paths (rows marked critical): how many are covered, each path with its
+ * coverage, counted as a row's, and the outstanding ones (blocked by a known bug, or not covered),
+ * each opening to its business risk. Left out for a report measured before flows were marked.
  */
 function criticalCoverage(report: CoverageReport): string {
   const flows = report.critical;
   if (flows === undefined || flows.length === 0) return '';
   const covered = flows.filter((flow) => flow.state === 'covered').length;
+  const blocked = flows.filter((flow) => flow.state === 'blocked').length;
+  const missing = flows.filter((flow) => flow.state === 'missing').length;
+  const facts = [`${Math.round((covered / flows.length) * 100)}% covered`, ...(blocked > 0 ? [`${blocked} blocked by a known bug`] : []), ...(missing > 0 ? [`${missing} not covered`] : [])];
+  // A test is `<file>:<line> <describe> › <title>`; a report measured before names were added names a path by its first test.
+  const titles = (flow: CriticalFlowCoverage) => flow.tests.map((test) => test.replace(/^\S+:\d+ /, '').split(' › ').pop() ?? test);
+  const name = (flow: CriticalFlowCoverage) => flow.name ?? flowName(titles(flow), flow.behaviour);
   const rows = flows.map((flow) => {
     const state = FLOW_COVERAGE[flow.state];
-    // A test is `<file>:<line> <describe> › <title>`; its name is the title.
-    const name = flowName(flow.tests.map((test) => test.replace(/^\S+:\d+ /, '')), flow.behaviour);
-    const tests = flow.tests.length === 0 ? '<span class="muted">No test claims it</span>' : flow.tests.map(e).join('<br>');
-    const details = `<div class="flow-details small"><div>${e(flow.behaviour)}</div><div class="muted"><code>${e(flow.id)}</code></div><div>${tests}</div></div>`;
-    return `<tr data-flow="${e(flow.id)}"><td><details><summary>${e(name)}</summary>${details}</details></td><td>${e(flow.risk)}</td>`
-      + `<td class="status"><span class="pill ${state.pill}">${state.label}</span></td></tr>`;
+    return `<tr data-flow="${e(flow.id)}"><td>${e(name(flow))}</td><td class="behaviour">${e(flow.behaviour)}</td><td class="status"><span class="pill ${state.pill}">${state.label}</span></td></tr>`;
   }).join('\n');
-  return `<section class="card critical"><h2>Critical flows: ${covered} of ${flows.length} covered</h2>
-<table class="flows"><thead><tr><th>Flow</th><th>Business risk</th><th class="status">Coverage</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+  const outstanding = flows.filter((flow) => flow.state !== 'covered');
+  const risks = outstanding.length === 0 ? '' : `<div class="risks"><h3>Outstanding critical risk${outstanding.length === 1 ? '' : 's'} (${outstanding.length})</h3>${outstanding.map((flow) => {
+    const state = FLOW_COVERAGE[flow.state];
+    const next = flow.tests.length === 0 ? 'No test claims this path.' : `Tested by: ${titles(flow).map(e).join('; ')}`;
+    return `<details class="risk"><summary><span class="pill ${state.pill}">${state.label}</span> ${e(name(flow))}</summary><p>${e(flow.risk)}</p><p class="small muted">${next}</p></details>`;
+  }).join('')}</div>`;
+  return `<section class="card critical"><h2>Critical business paths</h2>
+<div class="paths-head"><div class="paths-stat"><div class="n">${covered}/${flows.length}</div><div class="l">Critical paths covered</div></div><ul class="paths-facts">${facts.map((fact) => `<li>${fact}</li>`).join('')}</ul></div>
+<table class="flows"><thead><tr><th>Critical path</th><th>Behaviour</th><th class="status">Coverage</th></tr></thead><tbody>${rows}</tbody></table>${risks}</section>`;
 }
 
 export function renderCoveragePage(report: CoverageReport | null, entries: CoverageHistoryEntry[], links: { summary: string; regressions: string }): string {

@@ -49,8 +49,8 @@ function setup(tests: TestRecord[], overrides: Partial<SiteInput> = {}, flaky: s
       ['CAT-Y', { module: 'catalog', kind: 'edge', source: 'bug' }],
     ]),
     criticalFlows: [
-      { id: 'ORD-X', module: 'ordering', behaviour: 'A customer buys', risk: "Customers can't buy", tested: true },
-      { id: 'CAT-Y', module: 'catalog', behaviour: 'Stock drops', risk: 'Stock is oversold', tested: true },
+      { id: 'ORD-X', module: 'ordering', name: 'Successful purchase', behaviour: 'A customer buys', risk: "Customers can't buy", tested: true },
+      { id: 'CAT-Y', module: 'catalog', name: 'Stock handling', behaviour: 'Stock drops', risk: 'Stock is oversold', tested: true },
     ],
     allureResultDirs: [resultsDir], expectedTests: tests.length, shards: 1, shardsReported: 1,
     isMain: true, isScheduled: true, env: { GITHUB_RUN_ID: '1', GITHUB_SHA: 'abc' }, evidenceDir,
@@ -110,10 +110,10 @@ test('Site - A complete main run writes the critical-flows badge and card from i
 
   buildSite(main.input);
 
-  assert.ok(read(main.siteDir, 'badge/critical-flows.svg').includes('1/2 passing'));
+  assert.ok(read(main.siteDir, 'badge/critical-flows.svg').includes('1/2 passed'));
   const summary = read(main.siteDir, 'runs/2026-12-14-regression-1-1/summary/index.html');
-  assert.ok(summary.includes('<h2>Critical flows: 1 of 2 passing</h2>'));
-  assert.match(summary, /<tr data-flow="CAT-Y">[\s\S]*?<span class="pill blocked">Failing<\/span>/);
+  assert.ok(summary.includes('<h2>Critical business paths</h2>'));
+  assert.match(summary, /<tr data-flow="CAT-Y">[\s\S]*?<span class="pill blocked">Failed<\/span>/);
 
   const branch = setup(tests(), { isMain: false });
   buildSite(branch.input);

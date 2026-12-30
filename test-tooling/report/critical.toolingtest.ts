@@ -13,7 +13,7 @@ function record(overrides: Partial<TestRecord> = {}): TestRecord {
   };
 }
 const BUG = 'issue-2026-12-18-24858';
-const flow = (id: string, tested = true): CriticalFlowInput => ({ id, module: 'ordering', behaviour: `Behaviour of ${id}`, risk: `Risk of ${id}`, tested });
+const flow = (id: string, tested = true): CriticalFlowInput => ({ id, module: 'ordering', name: `Name of ${id}`, behaviour: `Behaviour of ${id}`, risk: `Risk of ${id}`, tested });
 const FLOWS = [flow('ORD-FX-BUY'), flow('ORD-FX-LAST-UNIT')];
 const statuses = (tests: TestRecord[], flows = FLOWS) => summarizeCritical(tests, flows)?.flows.map((f) => [f.id, f.status]);
 

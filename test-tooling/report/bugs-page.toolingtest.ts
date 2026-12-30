@@ -162,3 +162,26 @@ test('Bugs page - Module, found by and fixed by start with a capital letter', ()
   assert.match(row, /<td class="nowrap">Developer<\/td>/);
   assert.match(html, /<option value="assistant-bot">Assistant bot<\/option>/);
 });
+
+test('Bugs page - Priority is a coloured arrow beside its name, not a pill: two up for high, one up for medium, one down for low', () => {
+  const html = renderBugsPage(bugs, ON_MAIN, LINKS);
+  const cell = (priority: string) => html.match(new RegExp(`<tr [^>]*data-priority="${priority}"[^>]*>.*?<td class="nowrap priority ${priority}">(.*?)</td>`, 's'))?.[1] ?? '';
+  const strokes = (markup: string) => markup.match(/<polyline /g)?.length ?? 0;
+
+  assert.match(cell('high'), /^<svg class="arrow up" [^>]*aria-hidden="true"[\s\S]*<\/svg>High$/, 'the word carries the meaning; the arrow is decoration');
+  assert.equal(strokes(cell('high')), 2);
+  assert.match(cell('medium'), /^<svg class="arrow up" [\s\S]*<\/svg>Medium$/);
+  assert.equal(strokes(cell('medium')), 1);
+  assert.match(cell('low'), /^<svg class="arrow down" [\s\S]*<\/svg>Low$/);
+  assert.equal(strokes(cell('low')), 1);
+  assert.doesNotMatch(html, /<span class="pill (high|medium|low)">/, 'no priority pill');
+});
+
+test('Bugs page - The priority quick filters carry the same arrow as the rows', () => {
+  const html = renderBugsPage(bugs, ON_MAIN, LINKS);
+  const button = (priority: string) => html.match(new RegExp(`<button[^>]*data-priority-filter="${priority}"[^>]*>(.*?)</button>`, 's'))?.[1] ?? '';
+
+  assert.match(button('high'), /^<svg class="arrow up" [\s\S]*<\/svg>High <span class="n">1<\/span>$/);
+  assert.match(button('low'), /^<svg class="arrow down" [\s\S]*<\/svg>Low <span class="n">1<\/span>$/);
+  assert.match(button('all'), /^All open <span class="n">3<\/span>$/);
+});

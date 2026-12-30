@@ -66,13 +66,13 @@ export function summarizeCritical(tests: readonly TestRecord[], flows: readonly 
   if (critical.length === 0) return null;
   const results = flows.map((flow): FlowResult => {
     const ran = critical.filter((t) => t.claims.includes(flow.id));
-    return { id: flow.id, module: flow.module, behaviour: flow.behaviour, risk: flow.risk, status: flowStatus(flow, ran), tests: ran.map(testResult) };
+    return { id: flow.id, module: flow.module, name: flow.name, behaviour: flow.behaviour, risk: flow.risk, status: flowStatus(flow, ran), tests: ran.map(testResult) };
   });
   return { flows: results, passing: results.filter((flow) => flow.status === 'passing').length };
 }
 
 /**
- * A flow's name on the report pages: its first test's title, without the describe path before
+ * A name for a flow measured before critical rows had a `criticalName` (an old coverage.json): its first test's title, without the describe path before
  * `›` and the feature before ` - ` ("Ordering - A customer buys two products" → "A customer buys
  * two products"). With no test, its behaviour, which the page cuts to one line.
  */

@@ -139,8 +139,9 @@ table.bugs summary::before{content:"▸";flex:none;color:var(--ink-soft)}table.b
 table.bugs .pill.status-open{background:${COLORS.noGo}}table.bugs .pill.status-fixed{background:${COLORS.go}}table.bugs .pill.status-obsolete{background:${COLORS.grey}}
 table.bugs tr.status-open>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.noGo}}table.bugs tr.status-fixed>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.go}}table.bugs tr.status-obsolete>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.grey}}
 table.bugs td:first-child{padding-left:14px}
-table.bugs .pill.medium{background:${COLORS.amber}}
-table.bugs .pill.high{background:${COLORS.noGo}}table.bugs .pill.low{background:${COLORS.blue}}
+table.bugs td.priority.high{--c:${COLORS.noGo}}table.bugs td.priority.medium{--c:${COLORS.amber}}table.bugs td.priority.low{--c:${COLORS.blue}}
+svg.arrow{color:var(--c);vertical-align:-2px;margin-right:4px}
+.filters button.chip[aria-pressed=true] svg.arrow{color:#fff}
 .filters button.chip{--c:var(--ink);border-color:var(--c);color:var(--ink);font-weight:600}
 .filters button.chip .n{display:inline-block;min-width:1.6em;margin-left:4px;padding:0 6px;border-radius:10px;background:var(--c);color:#fff;font-size:12px;text-align:center}
 .filters button.chip.all .n{color:var(--surface)}
@@ -151,10 +152,13 @@ table.bugs .pill.high{background:${COLORS.noGo}}table.bugs .pill.low{background:
 a.kpi{text-decoration:none;color:inherit}a.kpi:hover{border-color:var(--ink-soft)}
 .kpi.alert{border-color:${COLORS.noGo}}.kpi.alert .n{color:${COLORS.noGo}}
 table.flows th.status,table.flows td.status{text-align:right;white-space:nowrap;width:1%}
-table.flows td:first-child{width:45%}
-table.flows summary{font-weight:600}
-.flow-details{display:grid;gap:4px;padding:6px 0 2px 16px}
-.flow-note{color:${COLORS.noGo};margin-top:2px}
+table.flows td:first-child{white-space:nowrap;font-weight:600}table.flows td.behaviour{color:var(--ink-soft);font-size:13px}
+.paths-head{display:flex;align-items:center;gap:28px;margin:4px 0 12px}
+.paths-stat .n{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.paths-stat .l{color:var(--ink-soft)}
+.paths-facts{list-style:none;margin:0;padding:0;display:grid;gap:2px;color:var(--ink-soft)}
+.risks{margin-top:16px}.risks h3{font-size:15px;margin:0 0 8px}
+details.risk{border:1px solid var(--line);border-left:4px solid ${COLORS.noGo};border-radius:8px;padding:8px 12px;margin-bottom:8px}
+details.risk>summary{cursor:pointer;font-weight:600}details.risk>p{margin:8px 0 0}
 .trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .trend-grid .small{font-variant-numeric:tabular-nums}

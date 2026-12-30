@@ -53,6 +53,8 @@ export interface ModuleCoverage extends CoverageFigures {
 export interface CriticalFlowCoverage {
   id: string;
   module: string;
+  /** Its short name; absent in reports measured before critical rows were named. */
+  name?: string;
   behaviour: string;
   risk: string;
   state: ObligationState;
