@@ -128,6 +128,9 @@ details[open]>summary .clamp{display:block;-webkit-line-clamp:none}
 table.bugs th{white-space:nowrap}
 table.bugs summary{list-style:none;display:flex;gap:6px}table.bugs summary::-webkit-details-marker{display:none}
 table.bugs summary::before{content:"▸";flex:none;color:var(--ink-soft)}table.bugs details[open]>summary::before{content:"▾"}
+table.bugs .pill.status-open{background:${COLORS.noGo}}table.bugs .pill.status-fixed{background:${COLORS.go}}table.bugs .pill.status-obsolete{background:${COLORS.grey}}
+table.bugs tr.status-open>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.noGo}}table.bugs tr.status-fixed>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.go}}table.bugs tr.status-obsolete>td:first-child{box-shadow:inset 4px 0 0 ${COLORS.grey}}
+table.bugs td:first-child{padding-left:14px}
 table.bugs .pill.medium{background:${COLORS.amber}}
 table.bugs .pill.high{background:${COLORS.noGo}}table.bugs .pill.low{background:${COLORS.blue}}
 .filters button.chip{--c:var(--ink);border-color:var(--c);color:var(--ink);font-weight:600}

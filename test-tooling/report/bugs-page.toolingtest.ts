@@ -27,14 +27,14 @@ test('Bugs page - The header counts the bugs tracked, found by each step, outsta
   const page = text(renderBugsPage(bugs, ON_MAIN, LINKS));
 
   assert.match(page, /4 tracked by the suite/);
-  assert.match(page, /Found by: 1 mining · 2 writing · 1 Loop B triage · 0 manual(?! ·)/);
+  assert.match(page, /Found by: 1 Mining · 2 Writing · 1 Loop B triage · 0 Manual(?! ·)/);
   assert.match(page, /Outstanding: 3 · Fixed: 1(?! ·)/);
 });
 
 test('Bugs page - A bug a person logged by hand counts as manual', () => {
   const page = text(renderBugsPage({ ...bugs, 'issue-2026-12-30-00001': { title: 'Seen by hand', priority: 'low', status: 'open', found: 'manual' } }, ON_MAIN, LINKS));
 
-  assert.match(page, /Found by: 1 mining · 2 writing · 1 Loop B triage · 1 manual/);
+  assert.match(page, /Found by: 1 Mining · 2 Writing · 1 Loop B triage · 1 Manual/);
 });
 
 test('Bugs page - The quick filters count open bugs in all and by priority', () => {
@@ -58,7 +58,7 @@ test('Bugs page - The Status and Module lists offer each value the bugs have', (
 test('Bugs page - Each row carries its status, module and priority for the filters', () => {
   const html = renderBugsPage(bugs, ON_MAIN, LINKS);
 
-  assert.match(html, /<tr data-bug="issue-2026-12-03-23858" data-status="fixed" data-module="ordering" data-priority="high">/);
+  assert.match(html, /<tr data-bug="issue-2026-12-03-23858" data-status="fixed" data-module="ordering" data-priority="high" class="status-fixed">/);
 });
 
 test('Bugs page - Dates and who fixed it stay on one line', () => {
@@ -67,13 +67,13 @@ test('Bugs page - Dates and who fixed it stay on one line', () => {
 
   assert.match(row, /<td class="nowrap">2026-12-03<\/td>/);
   assert.match(row, /<td class="nowrap">2027-01-05<\/td>/);
-  assert.match(row, /<td class="nowrap">issue-fixer<\/td>/);
+  assert.match(row, /<td class="nowrap">Issue fixer<\/td>/);
 });
 
 test('Bugs page - A bug without found is counted as not recorded', () => {
   const page = text(renderBugsPage({ ...bugs, 'issue-2026-12-23-00001': { title: 'Old', priority: 'low', status: 'open' } }, ON_MAIN, LINKS));
 
-  assert.match(page, /Found by: 1 mining · 2 writing · 1 Loop B triage · 0 manual · 1 not recorded/);
+  assert.match(page, /Found by: 1 Mining · 2 Writing · 1 Loop B triage · 0 Manual · 1 not recorded/);
 });
 
 test('Bugs page - Lists bugs newest first by the date in their id', () => {
@@ -89,7 +89,7 @@ test('Bugs page - A fixed bug shows when, who fixed it and a link to the pull re
 
   assert.match(row, /2026-12-03/);
   assert.match(row, /2027-01-05/);
-  assert.match(row, /issue-fixer/);
+  assert.match(row, /Issue fixer/);
   assert.match(row, new RegExp(`<a href="${PR}">PR #1</a>`));
 });
 
@@ -130,14 +130,35 @@ test('Bugs page - With no bug yet it says so', () => {
 test('Bugs page - The header counts obsolete bugs apart from fixed ones, and only when there are some', () => {
   assert.match(text(renderBugsPage(withObsolete, ON_MAIN, LINKS)), /5 tracked by the suite/);
   assert.match(text(renderBugsPage(withObsolete, ON_MAIN, LINKS)), /Outstanding: 3 · Fixed: 1 · Obsolete: 1/);
-  assert.doesNotMatch(text(renderBugsPage(bugs, ON_MAIN, LINKS)), /obsolete/);
+  assert.doesNotMatch(text(renderBugsPage(bugs, ON_MAIN, LINKS)), /Fixed: 1 · Obsolete/);
 });
 
 test('Bugs page - An obsolete bug shows when it closed and a link to the change that removed it', () => {
   const html = renderBugsPage(withObsolete, ON_MAIN, LINKS);
   const row = html.match(/<tr data-bug="issue-2026-12-02-05007".*?<\/tr>/s)?.[0] ?? '';
 
-  assert.match(row, /<td class="nowrap">obsolete<\/td>/);
+  assert.match(row, /<span class="pill status-obsolete">Obsolete<\/span>/);
   assert.match(row, /2026-12-29/);
   assert.match(row, new RegExp(`removed in <a href="${REMOVED_BY}">commit 669682e</a>`));
+});
+
+test('Bugs page - Status is a coloured pill and colours the start of its row: open red, fixed green, obsolete grey', () => {
+  const html = renderBugsPage(withObsolete, ON_MAIN, LINKS);
+  const row = (id: string) => html.match(new RegExp(`<tr data-bug="${id}".*?</tr>`, 's'))?.[0] ?? '';
+
+  assert.match(row('issue-2026-11-30-24324'), /^<tr [^>]*class="status-open"/);
+  assert.match(row('issue-2026-11-30-24324'), /<span class="pill status-open">Open<\/span>/);
+  assert.match(row('issue-2026-12-03-23858'), /^<tr [^>]*class="status-fixed"/);
+  assert.match(row('issue-2026-12-03-23858'), /<span class="pill status-fixed">Fixed<\/span>/);
+  assert.match(row('issue-2026-12-02-05007'), /^<tr [^>]*class="status-obsolete"/);
+});
+
+test('Bugs page - Module, found by and fixed by start with a capital letter', () => {
+  const html = renderBugsPage({ 'issue-2026-12-11-00001': { title: 'T', priority: 'medium', status: 'fixed', module: 'assistant-bot', found: 'manual', fixedOn: '2026-12-12', fixedBy: 'developer', fix: PR } }, ON_MAIN, LINKS);
+  const row = html.match(/<tr data-bug="issue-2026-12-11-00001".*?<\/tr>/s)?.[0] ?? '';
+
+  assert.match(row, /<td class="nowrap">Assistant bot<\/td>/);
+  assert.match(row, /<td class="nowrap">Manual<\/td>/);
+  assert.match(row, /<td class="nowrap">Developer<\/td>/);
+  assert.match(html, /<option value="assistant-bot">Assistant bot<\/option>/);
 });

@@ -49,8 +49,10 @@ function fixCell(bug: BugEntry): string {
 const PRIORITIES = ['high', 'medium', 'low'] as const;
 const STATUSES = ['open', 'fixed', 'obsolete'] as const;
 /** The step that logged a bug, as the page names it. */
-const FOUND_LABEL = { mining: 'mining', writing: 'writing', triage: 'Loop B triage', manual: 'manual' } as const;
+const FOUND_LABEL = { mining: 'Mining', writing: 'Writing', triage: 'Loop B triage', manual: 'Manual' } as const;
 const capital = (word: string) => `${word[0]?.toUpperCase() ?? ''}${word.slice(1)}`;
+/** An id as the page shows it: `assistant-bot` → Assistant bot, `issue-fixer` → Issue fixer. */
+const label = (id: string) => capital(id.replaceAll('-', ' '));
 
 /** The title, cut to two lines until opened; Expected, Actual and Source inside. */
 function bugCell(bug: BugEntry): string {
@@ -66,15 +68,15 @@ function row([id, bug]: [string, BugEntry]): string {
   const cells = [
     nowrap(found),
     `<td class="bug">${bugCell(bug)}</td>`,
-    nowrap(e(bug.module ?? '')),
+    nowrap(e(label(bug.module ?? ''))),
     `<td><span class="pill ${bug.priority}">${capital(bug.priority)}</span></td>`,
     nowrap(bug.found === undefined ? '<span class="muted">not recorded</span>' : FOUND_LABEL[bug.found]),
-    nowrap(bug.status),
+    `<td><span class="pill status-${bug.status}">${capital(bug.status)}</span></td>`,
     nowrap(bug.fixedOn ?? bug.obsoleteOn ?? ''),
-    nowrap(bug.fixedBy ?? ''),
+    nowrap(bug.fixedBy === undefined ? '' : e(label(bug.fixedBy))),
     nowrap(fixCell(bug)),
   ];
-  return `<tr data-bug="${e(id)}" data-status="${bug.status}" data-module="${e(bug.module ?? '')}" data-priority="${bug.priority}">${cells.join('')}</tr>`;
+  return `<tr data-bug="${e(id)}" data-status="${bug.status}" data-module="${e(bug.module ?? '')}" data-priority="${bug.priority}" class="status-${bug.status}">${cells.join('')}</tr>`;
 }
 
 /** Quick filters (open bugs, by priority) and the Status and Module lists, over the rows' data attributes. */
@@ -133,7 +135,7 @@ export function renderBugsPage(bugs: Record<string, BugEntry>, drift: EshopDrift
   const modules = [...new Set(entries.flatMap(([, bug]) => (bug.module === undefined ? [] : [bug.module])))].sort();
   const tools = `<div class="filters" role="group" aria-label="Quick filters">${quick}</div>
 <div class="table-tools"><select data-bug-list="status" aria-label="Status">${option('', 'All statuses')}${statuses.map((value) => option(value, capital(value))).join('')}</select>
-<select data-bug-list="module" aria-label="Module">${option('', 'All modules')}${modules.map((value) => option(value, capital(value))).join('')}</select>
+<select data-bug-list="module" aria-label="Module">${option('', 'All modules')}${modules.map((value) => option(value, label(value))).join('')}</select>
 <span class="muted small" data-bugs-shown></span></div>`;
   // Ids start with the date found, so sorting them newest first is by date, then by id.
   const newestFirst = [...entries].sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0));
