@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scoped tests on fix/issue-2026-12-03-23858: Ready</title><script>try{var t=localStorage.getItem('report-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script><style>
+:root{--ink:#191919;--ink-soft:#666666;--line:#e4e4e4;--plane:#f6f7f8;--surface:#ffffff;--link:#1757ac;--pass:#0aac23;--fail:#dc3c3d;--known-bug:#6a4ce2;--skipped:#c4c4c4;--s1:#257de0;--s2:#f47230;--s3:#00b894;color-scheme:light}
+:root[data-theme="dark"]{--ink:#efefef;--ink-soft:#9c9c9c;--line:#383838;--plane:#0b0b0b;--surface:#191919;--link:#84b9f3;--pass:#0aac23;--fail:#dc3c3d;--known-bug:#9887ef;--skipped:#5e5e5e;--s1:#338ced;--s2:#e76624;--s3:#00a888;color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ink:#efefef;--ink-soft:#9c9c9c;--line:#383838;--plane:#0b0b0b;--surface:#191919;--link:#84b9f3;--pass:#0aac23;--fail:#dc3c3d;--known-bug:#9887ef;--skipped:#5e5e5e;--s1:#338ced;--s2:#e76624;--s3:#00a888;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link)}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:0 0 6px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:var(--surface);border-bottom:1px solid var(--line);padding:0 24px}
+.tabs a{padding:12px 14px;text-decoration:none;color:var(--ink-soft);border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink);font-weight:600}
+#theme-toggle{margin-left:auto;font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+main{max-width:1280px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+.muted{color:var(--ink-soft)}.small{font-size:13px}
+.header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-start}
+.header>div:first-child{flex:1 1 480px}
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 18px;font-size:13px;color:var(--ink-soft)}
+.meta b{color:var(--ink);font-weight:600}
+@media (max-width: 640px){.meta{grid-template-columns:1fr}}
+.notes{margin:4px 0 0;padding-left:18px}.notes li{margin:2px 0}
+.banner{border-radius:10px;padding:14px 18px;color:#fff;min-width:240px}
+.banner .verdict{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.banner.ready{background:#2e7d32}.banner.blocked{background:#c62828}.banner.incomplete{background:#616161}
+.banner ul{margin:6px 0 0;padding-left:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:13px;color:var(--ink-soft)}
+.kpi .sub{font-size:12px;color:var(--ink-soft);margin-top:2px}
+.kpi .t{font-size:16px;font-weight:600;color:var(--ink);margin-bottom:2px}
+.coverage-tiles{grid-template-columns:2fr 1fr 1fr}
+.coverage-tiles .kpi:not(.lead) .n{font-size:20px}
+.kpi.lead .n{font-size:34px}
+@media (max-width:720px){.coverage-tiles{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--ink-soft);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.num .muted{display:inline-block;min-width:3.3em}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:4px;background:var(--s1)}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600;color:#fff}
+.pill.high{background:#2e7d32}.pill.moderate{background:#b26a00}.pill.low{background:#c62828}.pill.none{background:#616161}
+.pill.ready{background:#2e7d32}.pill.blocked{background:#c62828}.pill.incomplete{background:#616161}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{font:inherit;font-size:13px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.table-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.table-tools input,.table-tools select{font:inherit;font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.table-tools input[type=search]{min-width:240px}
+.multi-menu input{margin:0}
+.multi{position:relative;font-size:13px}
+.multi>summary{list-style:none;padding:5px 28px 5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);position:relative;white-space:nowrap}
+.multi>summary::-webkit-details-marker{display:none}
+.multi>summary::after{content:"▾";position:absolute;right:10px;color:var(--ink-soft)}
+.multi-menu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;min-width:180px;max-height:320px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.multi-menu label{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.multi-menu label:hover{background:var(--plane)}
+th button[data-sort]{font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+th[aria-sort=ascending] button::after{content:" ▲"}th[aria-sort=descending] button::after{content:" ▼"}
+details>summary{cursor:pointer}
+.evidence{display:grid;gap:8px;padding:8px 0 4px}
+.evidence pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--plane);padding:10px;border-radius:6px;font-size:12px;margin:0;max-height:320px;overflow:auto}
+.evidence img{max-width:100%;border:1px solid var(--line);border-radius:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink-soft)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.series-toggle{cursor:pointer;user-select:none}
+.series-toggle input{margin:0 6px 0 0;vertical-align:-2px}
+.series-toggle i{width:14px}
+.placeholder{color:var(--ink-soft);font-style:italic}
+.nowrap{white-space:nowrap}
+table.bugs td.bug{min-width:260px;width:100%}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+details[open]>summary .clamp{display:block;-webkit-line-clamp:none}
+table.bugs th{white-space:nowrap}
+table.bugs summary{list-style:none;display:flex;gap:6px}table.bugs summary::-webkit-details-marker{display:none}
+table.bugs summary::before{content:"▸";flex:none;color:var(--ink-soft)}table.bugs details[open]>summary::before{content:"▾"}
+table.bugs .pill.status-open{background:#c62828}table.bugs .pill.status-fixed{background:#2e7d32}table.bugs .pill.status-obsolete{background:#616161}
+table.bugs tr.status-open>td:first-child{box-shadow:inset 4px 0 0 #c62828}table.bugs tr.status-fixed>td:first-child{box-shadow:inset 4px 0 0 #2e7d32}table.bugs tr.status-obsolete>td:first-child{box-shadow:inset 4px 0 0 #616161}
+table.bugs td:first-child{padding-left:14px}
+table.bugs td.priority.high{--c:#c62828}table.bugs td.priority.medium{--c:#b26a00}table.bugs td.priority.low{--c:#1565c0}
+svg.arrow{color:var(--c);vertical-align:-2px;margin-right:4px}
+.filters button.chip[aria-pressed=true] svg.arrow{color:#fff}
+.filters button.chip{--c:var(--ink);border-color:var(--c);color:var(--ink);font-weight:600}
+.filters button.chip .n{display:inline-block;min-width:1.6em;margin-left:4px;padding:0 6px;border-radius:10px;background:var(--c);color:#fff;font-size:12px;text-align:center}
+.filters button.chip.all .n{color:var(--surface)}
+.filters button.chip.high{--c:#c62828}.filters button.chip.medium{--c:#b26a00}.filters button.chip.low{--c:#1565c0}
+.filters button.chip[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--c)}
+.filters button.chip[aria-pressed=true] .n{background:#fff;color:var(--c)}
+.filters button.chip.all[aria-pressed=true]{color:var(--surface)}.filters button.chip.all[aria-pressed=true] .n{background:var(--surface);color:var(--ink)}
+a.kpi{text-decoration:none;color:inherit}a.kpi:hover{border-color:var(--ink-soft)}
+.kpi.alert{border-color:#c62828}.kpi.alert .n{color:#c62828}
+table.flows th.status,table.flows td.status{text-align:right;white-space:nowrap;width:1%}
+table.flows td:first-child{white-space:nowrap;font-weight:600}table.flows td.behaviour{color:var(--ink-soft);font-size:13px}
+.paths-head{display:flex;align-items:center;gap:28px;margin:4px 0 12px}
+.paths-stat .n{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.paths-stat .l{color:var(--ink-soft)}
+.paths-facts{list-style:none;margin:0;padding:0;display:grid;gap:2px;color:var(--ink-soft)}
+.risks{margin-top:16px}.risks h3{font-size:15px;margin:0 0 8px}
+details.risk{border:1px solid var(--line);border-left:4px solid #c62828;border-radius:8px;padding:8px 12px;margin-bottom:8px}
+details.risk>summary{cursor:pointer;font-weight:600}details.risk>p{margin:8px 0 0}
+.trend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+.trend-grid .pts{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.trend-grid .small{font-variant-numeric:tabular-nums}
+</style></head>
+<body><nav class="tabs" aria-label="Report"><a href="./" aria-current="page">Run summary</a><a href="../allure/" target="_blank" rel="noopener">Full Allure report ↗</a><a href="../playwright/" target="_blank" rel="noopener">Playwright report ↗</a><button type="button" id="theme-toggle" aria-pressed="false">☾ Dark mode</button></nav><main><section class="card header"><div><h1>Scoped tests on fix/issue-2026-12-03-23858</h1><p class="muted small"><a href="https://github.com/rrodriguez25/eshop-playwright-tests/actions/runs/52903536716">GitHub Actions run</a></p>
+<div class="meta"><span>Environment: <b>Local</b></span><span>Branch: <b>fix/issue-2026-12-03-23858</b></span><span>Started: <b>2026-12-31 04:48 UTC</b></span><span>eShop: <b><a href="https://github.com/rrodriguez25/eShop/commit/8a49b3840e82b2aa61be43a5465527723ff29a25">8a49b38</a></b></span><span>Suite commit: <b>655903f</b></span><span>Shards: <b>2</b></span><span>Runner: <b>Linux ubuntu24</b></span><span>Node: <b>v26.13.1</b></span><span>Workers: <b>5 per shard</b></span><span>Playwright: <b>1.65.1</b></span><span>Chromium: <b>159.0.8154.6</b></span></div></div>
+<div class="banner ready"><div class="verdict">Ready · 77% health</div><div>No new failures</div></div></section>
+<section class="kpis"><div class="kpi"><div class="n">49</div><div class="l">Total</div></div><div class="kpi"><div class="n">37</div><div class="l">Passed</div></div><div class="kpi"><div class="n">0</div><div class="l">Failed</div></div><div class="kpi"><div class="n">11</div><div class="l">Known bugs</div></div><div class="kpi"><div class="n">1</div><div class="l">Skipped</div></div><div class="kpi"><div class="n">4m 14s</div><div class="l">Total duration</div></div><a class="kpi" href="#critical"><div class="n">0 / 5</div><div class="l">Critical paths passed</div></a></section>
+<div class="grid3"><section class="card"><h2>Results</h2><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+<svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="Results: Passed 37, Failed 0, Known bug 11, Skipped 1">
+<circle r="52" cx="70" cy="70" fill="none" style="stroke:var(--pass)" stroke-width="18"
+      stroke-dasharray="244.71119451048008 326.7256359733385" stroke-dashoffset="0"
+      transform="rotate(-90 70 70)"><title>Passed: 37</title></circle><circle r="52" cx="70" cy="70" fill="none" style="stroke:var(--known-bug)" stroke-width="18"
+      stroke-dasharray="71.34657134095355 326.7256359733385" stroke-dashoffset="-246.71119451048008"
+      transform="rotate(-90 70 70)"><title>Known bug: 11</title></circle><circle r="52" cx="70" cy="70" fill="none" style="stroke:var(--skipped)" stroke-width="18"
+      stroke-dasharray="4.667870121904867 326.7256359733385" stroke-dashoffset="-320.0577658514336"
+      transform="rotate(-90 70 70)"><title>Skipped: 1</title></circle><text x="70" y="76" text-anchor="middle" font-size="20" font-weight="700" style="fill:var(--ink)">77%</text></svg>
+<div class="legend" style="flex-direction:column"><span><i style="background:var(--pass)"></i>Passed 37</span><span><i style="background:var(--fail)"></i>Failed 0</span><span><i style="background:var(--known-bug)"></i>Known bug 11</span><span><i style="background:var(--skipped)"></i>Skipped 1</span></div></div></section>
+<section class="card"><h2>Health, last 20 runs</h2><p class="muted small">main&#39;s trend; this run is not in it</p><svg viewBox="0 0 320 130" width="100%" role="img" aria-label="Regression health of the last 20 runs">
+<line x1="0" x2="320" y1="110" y2="110" style="stroke:var(--line)"/>
+<rect x="1.0" y="19.0" width="14.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-18: Ready 89.1% health (325 tests)</title></rect><rect x="17.0" y="19.0" width="14.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-18: Ready 89.1% health (325 tests)</title></rect><rect x="33.0" y="19.0" width="14.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-19: Ready 89.2% health (345 tests)</title></rect><rect x="49.0" y="19.0" width="14.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-19: Ready 89.2% health (345 tests)</title></rect><rect x="65.0" y="19.0" width="14.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-20: Ready 89.2% health (345 tests)</title></rect><rect x="81.0" y="19.0" width="14.0" height="91.0" rx="2" style="fill:var(--s1)">
+<title>2026-12-21: Ready 89.2% health (345 tests)</title></rect><rect x="97.0" y="17.8" width="14.0" height="92.2" rx="2" style="fill:var(--s1)">
+<title>2026-12-22: Ready 90.3% health (395 tests)</title></rect><rect x="113.0" y="17.7" width="14.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-22: Ready 90.5% health (433 tests)</title></rect><rect x="129.0" y="17.7" width="14.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-22: Ready 90.5% health (433 tests)</title></rect><rect x="145.0" y="17.7" width="14.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-23: Ready 90.5% health (433 tests)</title></rect><rect x="161.0" y="17.7" width="14.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-24: Ready 90.5% health (433 tests)</title></rect><rect x="177.0" y="17.7" width="14.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-25: Ready 90.5% health (433 tests)</title></rect><rect x="193.0" y="17.7" width="14.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-26: Ready 90.5% health (433 tests)</title></rect><rect x="209.0" y="17.7" width="14.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-27: Ready 90.5% health (433 tests)</title></rect><rect x="225.0" y="17.7" width="14.0" height="92.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-29: Ready 90.5% health (433 tests)</title></rect><rect x="241.0" y="16.7" width="14.0" height="93.3" rx="2" style="fill:var(--s1)">
+<title>2026-12-29: Ready 91.4% health (424 tests)</title></rect><rect x="257.0" y="16.2" width="14.0" height="93.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-30: Ready 91.9% health (424 tests)</title></rect><rect x="273.0" y="16.2" width="14.0" height="93.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-30: Ready 91.9% health (424 tests)</title></rect><rect x="289.0" y="16.2" width="14.0" height="93.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-30: Ready 91.9% health (424 tests)</title></rect><rect x="305.0" y="16.2" width="14.0" height="93.8" rx="2" style="fill:var(--s1)">
+<title>2026-12-30: Ready 91.9% health (424 tests)</title></rect>
+<text x="0" y="126" font-size="10" style="fill:var(--ink-soft)">2026-12-18</text>
+<text x="320" y="126" text-anchor="end" font-size="10" style="fill:var(--ink-soft)">2026-12-30</text>
+</svg><div class="legend"><span><i style="background:var(--s1)"></i>Ready</span><span><i style="background:var(--fail)"></i>Blocked</span></div></section><section class="card"><h2>Hotspots</h2><table><thead><tr><th>Area</th><th class="num">Health</th><th></th>
+<th class="num">Scenarios covered</th></tr></thead><tbody><tr><td>Ordering</td><td class="num">73.8%</td>
+<td style="width:40%"><div class="bar"><span style="width:74%"></span></div></td><td class="num">44 / 54</td></tr><tr><td>Suite</td><td class="num">100%</td>
+<td style="width:40%"><div class="bar"><span style="width:100%"></span></div></td><td class="num">—</td></tr></tbody></table></section></div>
+<section class="card" id="critical"><h2>Critical business paths</h2>
+<div class="paths-head"><div class="paths-stat"><div class="n">0/5</div><div class="l">Critical paths passed</div></div><ul class="paths-facts"><li>0% validated successfully</li><li>1 known defect</li><li>4 not run</li></ul></div>
+<table class="flows"><thead><tr><th>Critical path</th><th>Behaviour</th><th class="status">Status</th></tr></thead><tbody><tr data-flow="BSK-WRITE-GUEST-LOGIN-TO-BUY"><td>Guest login to purchase</td><td class="behaviour">A logged-out visitor who chooses &#39;Log in to purchase&#39; on an item, and logs in, comes back to that item and can add it to the bag.</td><td class="status"><span class="pill none">Not run</span></td></tr>
+<tr data-flow="ORD-FX-STOCK-REJECTED"><td>Insufficient stock handling</td><td class="behaviour">An order for more units than a product has in stock is cancelled once its stock is checked.</td><td class="status"><span class="pill none">Not run</span></td></tr>
+<tr data-flow="ORD-FX-BUY-PICKED-PAID"><td>Successful purchase</td><td class="behaviour">A customer who puts products in the bag and checks out gets one order with those products, which is paid, and each product&#39;s stock drops by the units bought.</td><td class="status"><span class="pill none">Not run</span></td></tr>
+<tr data-flow="ORD-FX-STOCK-LAST-UNIT"><td>Concurrent last-unit purchase</td><td class="behaviour">When two customers order the last unit of a product at about the same time, one order is paid and the other is cancelled for lack of stock.</td><td class="status"><span class="pill moderate">Known bug</span></td></tr>
+<tr data-flow="WHK-FX-ORDER-PAID"><td>Order-paid notifications</td><td class="behaviour">When an order is paid, every partner subscribed to paid orders receives an &#39;OrderPaid&#39; notification with the order&#39;s number and the products and units it holds.</td><td class="status"><span class="pill none">Not run</span></td></tr></tbody></table><div class="risks"><h3>Outstanding critical risk (1)</h3><details class="risk"><summary><span class="pill moderate">Known bug</span> Concurrent last-unit purchase</summary><p>The last unit is sold twice: two customers ordering it at once are both charged.</p><p class="small muted">Tracking: <code>issue-2026-12-18-24858</code></p></details></div><p><button type="button" data-show-tag="@critical">Show critical tests</button></p></section>
+<div class="grid2"><section class="card"><h2>Failure analysis</h2><table><tbody><tr><td>Known bug<ul class="small"><li><code>issue-2026-12-18-24858</code></li><li><code>issue-2026-12-03-32108</code></li><li><code>issue-2026-12-03-24653</code></li><li><code>issue-2026-12-02-05007</code></li></ul></td><td class="num">11</td></tr><tr><td>Flaky</td><td class="num">0</td></tr><tr><td>Not yet triaged</td><td class="num">0</td></tr></tbody></table></section>
+<section class="card"><h2>Flaky &amp; slow</h2><h3>Marked flaky by Allure, most runs</h3><table><tbody><tr><td class="placeholder" colspan="2">None</td></tr></tbody></table>
+<h3 style="margin-top:12px">Slowest in this run</h3><table><tbody><tr><td>Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product&#39;s available stock by the units ordered</td><td class="num">2m 56s</td></tr><tr><td>Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid</td><td class="num">2m 46s</td></tr><tr><td>Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped</td><td class="num">2m 36s</td></tr><tr><td>Ordering API, orders eShop moves on › Ordering - PUT /api/orders/ship ships a Paid order</td><td class="num">2m 26s</td></tr><tr><td>Ordering API, orders eShop moves on › Ordering - Order cancelled for lack of stock names the products without stock</td><td class="num">2m 15s</td></tr></tbody></table></section></div>
+<section class="card" id="tests"><h2>Tests</h2><div class="filters" role="group" aria-label="Show"><button type="button" data-filter="not-triaged" aria-pressed="true">Failed</button><button type="button" data-filter="known-bug" aria-pressed="false">Known bug</button><button type="button" data-filter="flaky" aria-pressed="false">Flaky</button><button type="button" data-filter="all" aria-pressed="false">All</button></div>
+<div class="table-tools"><input type="search" data-search placeholder="Search tests, files or rows" aria-label="Search tests">
+<select data-list="modules" aria-label="Module"><option value="">All modules</option><option value="ordering">Ordering</option><option value="suite">Suite</option></select>
+<select data-list="kinds" aria-label="Scenario kind"><option value="">All scenario kinds</option><option value="happy">Happy</option><option value="error">Error</option><option value="edge">Edge</option></select>
+<select data-list="sources" aria-label="Scenario source"><option value="">All scenario sources</option><option value="screen">Screen</option><option value="business-rule">Business rule</option></select>
+<details class="multi" data-multi="tags"><summary data-multi-label aria-label="Tags">All tags</summary><div class="multi-menu"><label><input type="checkbox" data-tag value="@catalog"> @catalog</label><label><input type="checkbox" data-tag value="@critical"> @critical</label><label><input type="checkbox" data-tag value="@ordering"> @ordering</label><label><input type="checkbox" data-tag value="@suite"> @suite</label></div></details>
+<button type="button" data-reset>Reset</button>
+<span data-count class="muted small">Showing 0 of 49</span></div>
+<table><thead><tr><th aria-sort="none"><button type="button" data-sort="title">Test</button></th><th aria-sort="none"><button type="button" data-sort="module">Module</button></th><th aria-sort="none"><button type="button" data-sort="category">Category</button></th><th>Rows claimed</th><th class="num" aria-sort="none"><button type="button" data-sort="time">Time</button></th></tr></thead>
+<tbody data-tests><tr data-modules=" suite " data-kinds="  " data-sources="  " data-tags=" @suite " data-time="72" data-text="database connections › database - connects to orderingdb and reads data tests/preflight/database.preflight.ts" data-category="passed" hidden><td><details><summary>Database connections › Database - Connects to orderingdb and reads data</summary><div class="evidence"><div class="small">tests/preflight/database.preflight.ts:19 · <a href="../allure/#e7a45457221ac60d46af70aa96fb8116" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-modules=" suite " data-kinds="  " data-sources="  " data-tags=" @suite " data-time="21" data-text="database connections › database - connects to webhooksdb and reads data tests/preflight/database.preflight.ts" data-category="passed" hidden><td><details><summary>Database connections › Database - Connects to webhooksdb and reads data</summary><div class="evidence"><div class="small">tests/preflight/database.preflight.ts:19 · <a href="../allure/#68fe0d1d178d7cd35cd6b6b8898cea7e" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-modules=" suite " data-kinds="  " data-sources="  " data-tags=" @suite " data-time="54" data-text="database connections › database - connects to catalogdb and reads data tests/preflight/database.preflight.ts" data-category="passed" hidden><td><details><summary>Database connections › Database - Connects to catalogdb and reads data</summary><div class="evidence"><div class="small">tests/preflight/database.preflight.ts:19 · <a href="../allure/#c703a0d1e17fa3dadb8c2004eaebccfd" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-modules=" suite " data-kinds="  " data-sources="  " data-tags=" @suite " data-time="89" data-text="database connections › database - connects to identitydb and reads data tests/preflight/database.preflight.ts" data-category="passed" hidden><td><details><summary>Database connections › Database - Connects to identitydb and reads data</summary><div class="evidence"><div class="small">tests/preflight/database.preflight.ts:19 · <a href="../allure/#9d504f38e338439668be6f471c7d4c24" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">0s</td></tr><tr data-modules=" suite " data-kinds="  " data-sources="  " data-tags=" @suite " data-time="1443" data-text="static users › static users - alice logs in with user_password tests/preflight/auth.preflight.ts" data-category="passed" hidden><td><details><summary>Static users › Static users - alice logs in with USER_PASSWORD</summary><div class="evidence"><ol class="small"><li>Log in as alice over HTTP</li></ol><div class="small">tests/preflight/auth.preflight.ts:8 · <a href="../allure/#1d89e3b3897c714fe019973c61d431f1" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">1s</td></tr><tr data-modules=" suite " data-kinds="  " data-sources="  " data-tags=" @suite " data-time="1036" data-text="static users › static users - bob logs in with user_password tests/preflight/auth.preflight.ts" data-category="passed" hidden><td><details><summary>Static users › Static users - bob logs in with USER_PASSWORD</summary><div class="evidence"><ol class="small"><li>Log in as bob over HTTP</li></ol><div class="small">tests/preflight/auth.preflight.ts:8 · <a href="../allure/#91ab22650c718e1194ac13e0bea60ef9" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Suite</td><td>Passed</td><td class="small">—</td>
+<td class="num">1s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="154" data-text="ordering api, no token › ordering - get /api/orders returns 401 without a token tests/api/ordering.api.spec.ts ord-authz-api-token" data-category="passed" hidden><td><details><summary>Ordering API, no token › Ordering - GET /api/orders returns 401 without a token</summary><div class="evidence"><div class="small">tests/api/ordering.api.spec.ts:42 · <a href="../allure/#aff081b765c3f2444446781822c5c3bc" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-AUTHZ-API-TOKEN</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="178" data-text="ordering api, no token › ordering - post /api/orders returns 401 without a token tests/api/ordering.api.spec.ts ord-authz-api-token" data-category="passed" hidden><td><details><summary>Ordering API, no token › Ordering - POST /api/orders returns 401 without a token</summary><div class="evidence"><div class="small">tests/api/ordering.api.spec.ts:50 · <a href="../allure/#c19031bf940e42f8998d9f7d1f953fa6" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-AUTHZ-API-TOKEN</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="152" data-text="ordering api, no token › ordering - post /api/orders/draft returns 401 without a token tests/api/ordering.api.spec.ts ord-authz-api-token" data-category="passed" hidden><td><details><summary>Ordering API, no token › Ordering - POST /api/orders/draft returns 401 without a token</summary><div class="evidence"><div class="small">tests/api/ordering.api.spec.ts:54 · <a href="../allure/#81223a32fb0ac5ccec84cf9a1ab1968c" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-AUTHZ-API-TOKEN</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="162" data-text="ordering api, no token › ordering - get /api/orders/{orderid} returns 401 without a token tests/api/ordering.api.spec.ts ord-authz-api-token" data-category="passed" hidden><td><details><summary>Ordering API, no token › Ordering - GET /api/orders/{orderId} returns 401 without a token</summary><div class="evidence"><div class="small">tests/api/ordering.api.spec.ts:46 · <a href="../allure/#a17cc038e3b6c82aada97002c7bb1f8f" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-AUTHZ-API-TOKEN</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="62" data-text="ordering api, no token › ordering - put /api/orders/ship returns 401 without a token tests/api/ordering.api.spec.ts ord-authz-api-token" data-category="passed" hidden><td><details><summary>Ordering API, no token › Ordering - PUT /api/orders/ship returns 401 without a token</summary><div class="evidence"><div class="small">tests/api/ordering.api.spec.ts:62 · <a href="../allure/#e1d2f734d85ae42872d4664052391e49" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-AUTHZ-API-TOKEN</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="147" data-text="ordering api, no token › ordering - put /api/orders/cancel returns 401 without a token tests/api/ordering.api.spec.ts ord-authz-api-token" data-category="passed" hidden><td><details><summary>Ordering API, no token › Ordering - PUT /api/orders/cancel returns 401 without a token</summary><div class="evidence"><div class="small">tests/api/ordering.api.spec.ts:58 · <a href="../allure/#02a5b71c8fe0d67f2b1efcb87e895615" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-AUTHZ-API-TOKEN</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="1943" data-text="ordering api, reads › ordering - get /api/orders/{orderid} returns 404 for an order that does not exist tests/api/ordering.api.spec.ts ord-read-detail-not-found" data-category="passed" hidden><td><details><summary>Ordering API, reads › Ordering - GET /api/orders/{orderId} returns 404 for an order that does not exist</summary><div class="evidence"><ol class="small"><li>Get a &#39;orders&#39; access token for alice</li></ol><div class="small">tests/api/ordering.api.spec.ts:71 · <a href="../allure/#efb44598475b546f292753e0c3b67401" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-READ-DETAIL-NOT-FOUND</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" edge " data-sources=" business-rule " data-tags=" @ordering " data-time="1871" data-text="ordering api, a buyer of its own › ordering - get /api/orders is empty for a user with no orders tests/api/ordering.api.spec.ts ord-read-list-empty" data-category="passed" hidden><td><details><summary>Ordering API, a buyer of its own › Ordering - GET /api/orders is empty for a user with no orders</summary><div class="evidence"><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-0ac24701</li></ol><div class="small">tests/api/ordering.api.spec.ts:89 · <a href="../allure/#12604247a76bf943ace1549b6087fc10" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-READ-LIST-EMPTY</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="1850" data-text="ordering api, a buyer of its own › ordering - post /api/orders with an empty request id returns 400 and creates no order tests/api/ordering.api.spec.ts ord-val-create-empty-request-id" data-category="passed" hidden><td><details><summary>Ordering API, a buyer of its own › Ordering - POST /api/orders with an empty request id returns 400 and creates no order</summary><div class="evidence"><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-8234ac54</li></ol><div class="small">tests/api/ordering.api.spec.ts:97 · <a href="../allure/#dd55936bc805720ca92f8876ca5d0cc6" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-VAL-CREATE-EMPTY-REQUEST-ID</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="2345" data-text="ordering api, reads › ordering - put /api/orders/cancel refuses an order that does not exist tests/api/ordering.api.spec.ts ord-val-cancel-not-found" data-category="passed" hidden><td><details><summary>Ordering API, reads › Ordering - PUT /api/orders/cancel refuses an order that does not exist</summary><div class="evidence"><ol class="small"><li>Get a &#39;orders&#39; access token for alice</li></ol><div class="small">tests/api/ordering.api.spec.ts:75 · <a href="../allure/#993ef39ee082e9df3e4a649170b2db62" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-VAL-CANCEL-NOT-FOUND</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="2239" data-text="ordering api, reads › ordering - put /api/orders/ship refuses an order that does not exist tests/api/ordering.api.spec.ts ord-val-ship-not-found" data-category="passed" hidden><td><details><summary>Ordering API, reads › Ordering - PUT /api/orders/ship refuses an order that does not exist</summary><div class="evidence"><ol class="small"><li>Get a &#39;orders&#39; access token for alice</li></ol><div class="small">tests/api/ordering.api.spec.ts:81 · <a href="../allure/#90bc37dc0a784c5ba0f947e9c25e7a7d" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-VAL-SHIP-NOT-FOUND</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="2182" data-text="ordering api, a buyer of its own › ordering - put /api/orders/ship with an empty request id returns 400 and leaves the order submitted tests/api/ordering.api.spec.ts ord-val-ship-empty-request-id" data-category="passed" hidden><td><details><summary>Ordering API, a buyer of its own › Ordering - PUT /api/orders/ship with an empty request id returns 400 and leaves the order Submitted</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-8c1a02d5: 1 × test-item-4e07e587, 2 × test-item-72a1510a</li></ol><div class="small">tests/api/ordering.api.spec.ts:120 · <a href="../allure/#0b85417cbcaf9580fab66793f8d91d91" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-VAL-SHIP-EMPTY-REQUEST-ID</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" happy " data-sources=" business-rule " data-tags=" @ordering " data-time="2050" data-text="ordering api, one order › ordering - post /api/orders creates an order that starts submitted tests/api/ordering.api.spec.ts ord-write-place-order-submitted" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - POST /api/orders creates an order that starts Submitted</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-e1cbc4dd: 1 × test-item-3f6e6dbd, 2 × test-item-40e4f282</li></ol><div class="small">tests/api/ordering.api.spec.ts:136 · <a href="../allure/#34c51c3e9c1e56478cf747cce2cd2518" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-WRITE-PLACE-ORDER-SUBMITTED</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="2363" data-text="ordering api, a buyer of its own › ordering - put /api/orders/cancel with an empty request id returns 400 and leaves the order submitted tests/api/ordering.api.spec.ts ord-val-cancel-empty-request-id" data-category="passed" hidden><td><details><summary>Ordering API, a buyer of its own › Ordering - PUT /api/orders/cancel with an empty request id returns 400 and leaves the order Submitted</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-e610e988: 1 × test-item-0e3d4825, 2 × test-item-5d3084bd</li></ol><div class="small">tests/api/ordering.api.spec.ts:108 · <a href="../allure/#bdab26590b23483d1c5e2c5ab5a07440" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-VAL-CANCEL-EMPTY-REQUEST-ID</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" happy " data-sources=" screen " data-tags=" @ordering " data-time="2100" data-text="ordering api, one order › ordering - get /api/orders lists each order&#39;s number, date, status and total tests/api/ordering.api.spec.ts ord-read-orders-row" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - GET /api/orders lists each order&#39;s number, date, status and total</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-450aeb09: 1 × test-item-2518f2cf, 2 × test-item-4b7554a9</li></ol><div class="small">tests/api/ordering.api.spec.ts:144 · <a href="../allure/#e41adfe3eb0d121534507a1964028dc7" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-READ-ORDERS-ROW</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" happy " data-sources=" business-rule " data-tags=" @ordering " data-time="2400" data-text="ordering api, one order › ordering - get /api/orders lists only the caller&#39;s orders tests/api/ordering.api.spec.ts ord-read-orders-own" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - GET /api/orders lists only the caller&#39;s orders</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-826f2085: 1 × test-item-2b865ed6, 2 × test-item-e5ca581c</li><li>Place an order for test-user-2d607d01: 1 × test-item-9f546738, 2 × test-item-1d8ee06a</li></ol><div class="small">tests/api/ordering.api.spec.ts:156 · <a href="../allure/#6090161c7899c7cc3a8285a48cb65b3e" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-READ-ORDERS-OWN</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" edge " data-sources=" business-rule " data-tags=" @ordering " data-time="1058" data-text="ordering api, one order › ordering - post /api/orders/draft merges a product posted twice into one line tests/api/ordering.api.spec.ts ord-read-draft-same-product" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - POST /api/orders/draft merges a product posted twice into one line</summary><div class="evidence"><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-f62a0993</li></ol><div class="small">tests/api/ordering.api.spec.ts:201 · <a href="../allure/#12a57d46918e4bccf97f6e97ca1f082a" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-READ-DRAFT-SAME-PRODUCT</td>
+<td class="num">1s</td></tr><tr data-modules=" ordering " data-kinds=" happy " data-sources=" business-rule " data-tags=" @ordering " data-time="1221" data-text="ordering api, one order › ordering - post /api/orders/draft prices one line per product and creates no order tests/api/ordering.api.spec.ts ord-read-draft-total" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - POST /api/orders/draft prices one line per product and creates no order</summary><div class="evidence"><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-36f473ae</li></ol><div class="small">tests/api/ordering.api.spec.ts:185 · <a href="../allure/#f1354eadac5f5c01d3f47f6858f2462d" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-READ-DRAFT-TOTAL</td>
+<td class="num">1s</td></tr><tr data-modules=" ordering " data-kinds=" happy " data-sources=" business-rule " data-tags=" @ordering " data-time="1411" data-text="ordering api, one order › ordering - get /api/orders/{orderid} shows the order&#39;s status, address, lines and total tests/api/ordering.api.spec.ts ord-read-detail" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - GET /api/orders/{orderId} shows the order&#39;s status, address, lines and total</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-92d3ee60: 1 × test-item-aa27ad6e, 2 × test-item-2112af5b</li></ol><div class="small">tests/api/ordering.api.spec.ts:167 · <a href="../allure/#0080c28f532e8c82440e66cfe1543139" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-READ-DETAIL</td>
+<td class="num">1s</td></tr><tr data-modules=" ordering " data-kinds=" edge " data-sources=" business-rule " data-tags=" @ordering " data-time="1391" data-text="ordering api, one order › ordering - post /api/orders merges a product posted twice into one line tests/api/ordering.api.spec.ts ord-write-create-same-product" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - POST /api/orders merges a product posted twice into one line</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-511caccf: 1 × test-item-0a847f2b, 2 × test-item-0a847f2b</li></ol><div class="small">tests/api/ordering.api.spec.ts:211 · <a href="../allure/#2506ef02be726055d2617f8cb36bdb7d" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-WRITE-CREATE-SAME-PRODUCT</td>
+<td class="num">1s</td></tr><tr data-modules=" ordering " data-kinds=" edge " data-sources=" business-rule " data-tags=" @ordering " data-time="1263" data-text="ordering api, one order › ordering - post /api/orders twice with one request id creates one order tests/api/ordering.api.spec.ts ord-write-create-duplicate-request" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - POST /api/orders twice with one request id creates one order</summary><div class="evidence"><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-785e7a1a</li></ol><div class="small">tests/api/ordering.api.spec.ts:221 · <a href="../allure/#42413acfb35f90a562041f5ab9fdfaa1" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-WRITE-CREATE-DUPLICATE-REQUEST</td>
+<td class="num">1s</td></tr><tr data-modules=" ordering " data-kinds=" edge " data-sources=" business-rule " data-tags=" @ordering " data-time="2197" data-text="ordering api, one order › ordering - put /api/orders/cancel on a cancelled order leaves it cancelled tests/api/ordering.api.spec.ts ord-write-cancel-again" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - PUT /api/orders/cancel on a Cancelled order leaves it Cancelled</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-0a082891: 1 × test-item-b54f4a1b, 2 × test-item-cb10939e</li></ol><div class="small">tests/api/ordering.api.spec.ts:245 · <a href="../allure/#5e7aed0893a0ebc1a05d2c175534dca9" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-WRITE-CANCEL-AGAIN</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="2284" data-text="ordering api, one order › ordering - put /api/orders/ship refuses a cancelled order, which stays cancelled tests/api/ordering.api.spec.ts ord-val-ship-cancelled" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Cancelled order, which stays Cancelled</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-d485aaca: 1 × test-item-1f9bd450, 2 × test-item-ad86d2fa</li></ol><div class="small">tests/api/ordering.api.spec.ts:268 · <a href="../allure/#0afe84ad411fead233e8608f8df6f509" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-VAL-SHIP-CANCELLED</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" happy " data-sources=" business-rule " data-tags=" @ordering " data-time="2126" data-text="ordering api, one order › ordering - put /api/orders/cancel cancels a submitted order tests/api/ordering.api.spec.ts ord-write-cancel" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - PUT /api/orders/cancel cancels a Submitted order</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-1fad3684: 1 × test-item-899776c0, 2 × test-item-2773a022</li></ol><div class="small">tests/api/ordering.api.spec.ts:235 · <a href="../allure/#faa122f1046bee7888fd53f36fbdbad0" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-WRITE-CANCEL</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="2316" data-text="ordering api, one order › ordering - put /api/orders/ship refuses a submitted order, which stays submitted tests/api/ordering.api.spec.ts ord-val-ship-not-paid" data-category="passed" hidden><td><details><summary>Ordering API, one order › Ordering - PUT /api/orders/ship refuses a Submitted order, which stays Submitted</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-198c99ee: 1 × test-item-9fedefad, 2 × test-item-7d9af297</li></ol><div class="small">tests/api/ordering.api.spec.ts:257 · <a href="../allure/#99af4b7ee1de55a281c1c97b4bf4e222" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-VAL-SHIP-NOT-PAID</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="2232" data-text="ordering api, another buyer&#39;s order › ordering - get /api/orders/{orderid} refuses another buyer&#39;s order tests/api/ordering.api.spec.ts ord-authz-detail-own" data-category="passed" hidden><td><details><summary>Ordering API, another buyer&#39;s order › Ordering - GET /api/orders/{orderId} refuses another buyer&#39;s order</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-02e15f6d: 1 × test-item-bfb51756, 2 × test-item-1ae08ac2</li><li>Get a &#39;orders&#39; access token for test-user-e7f31fd0</li></ol><div class="small">tests/api/ordering.api.spec.ts:284 · <a href="../allure/#af935c5f3e2a35b3432f02411856ab92" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-AUTHZ-DETAIL-OWN</td>
+<td class="num">2s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="767" data-text="ordering api, another buyer&#39;s order › ordering - put /api/orders/cancel by another buyer leaves the order submitted tests/api/ordering.api.spec.ts ord-authz-cancel-own" data-category="known-bug" hidden><td><details><summary>Ordering API, another buyer&#39;s order › Ordering - PUT /api/orders/cancel by another buyer leaves the order Submitted</summary><div class="evidence"><pre>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: &quot;Submitted&quot;
+Received: &quot;Cancelled&quot;</pre><ol class="small"><li>Place an order for test-user-9f0a97a5: 1 × test-item-10a2ed09, 2 × test-item-8b3c271c</li><li>Get a &#39;orders&#39; access token for test-user-4f504326</li><li>Known bug issue-2026-12-03-24653: PUT /api/orders/cancel lets any logged-in user cancel another user&#39;s order</li></ol><div class="small">tests/api/ordering.api.spec.ts:294 · <a href="../allure/#a9a38464bf8c77170d8e0d5aba0a6fea" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-AUTHZ-CANCEL-OWN</td>
+<td class="num">1s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="961" data-text="ordering api, another buyer&#39;s order › ordering - post /api/orders naming another user places the order for the caller tests/api/ordering.api.spec.ts ord-authz-create-own" data-category="known-bug" hidden><td><details><summary>Ordering API, another buyer&#39;s order › Ordering - POST /api/orders naming another user places the order for the caller</summary><div class="evidence"><pre>Error: no order for the user the body names
+
+expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 8
+
+- Array []
++ Array [
++   Object {
++     &quot;date&quot;: &quot;2026-12-31T04:48:26.681576Z&quot;,
++     &quot;orderNumber&quot;: 8,
++     &quot;status&quot;: &quot;Submitted&quot;,
++     &quot;total&quot;: 9.99,
++   },
++ ]</pre><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-cf168f97</li><li>Get a &#39;orders&#39; access token for test-user-7306fb43</li><li>Known bug issue-2026-12-03-32108: POST /api/orders places the order for the user named in the body, not the caller</li></ol><div class="small">tests/api/ordering.api.spec.ts:309 · <a href="../allure/#effa9aa53d6b073ecf077d1b3a2a2b67" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-AUTHZ-CREATE-OWN</td>
+<td class="num">1s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="0" data-text="ordering api, orders eshop moves on › ordering - order whose payment fails is cancelled tests/api/ordering.api.spec.ts ord-fx-payment-failed" data-category="skipped" hidden><td><details><summary>Ordering API, orders eShop moves on › Ordering - Order whose payment fails is cancelled</summary><div class="evidence"><div class="small">tests/api/ordering.api.spec.ts:383 · <a href="../allure/#0be29aa5797e14cb327218ab7275455e" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Skipped</td><td class="small">ORD-FX-PAYMENT-FAILED</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" edge " data-sources=" business-rule " data-tags=" @ordering " data-time="135479" data-text="ordering api, orders eshop moves on › ordering - order cancelled for lack of stock names the products without stock tests/api/ordering.api.spec.ts ord-fx-stock-rejected-description" data-category="passed" hidden><td><details><summary>Ordering API, orders eShop moves on › Ordering - Order cancelled for lack of stock names the products without stock</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-54846fd7: 1 × test-item-85266bf4, 2 × test-item-a597c7db</li><li>Wait for order 12 to be Cancelled</li></ol><div class="small">tests/api/ordering.api.spec.ts:398 · <a href="../allure/#f3e09cc5edbb519f2b1f3cae6ab6a623" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-FX-STOCK-REJECTED-DESCRIPTION</td>
+<td class="num">2m 15s</td></tr><tr data-modules=" ordering " data-kinds=" happy " data-sources=" business-rule " data-tags=" @ordering " data-time="145832" data-text="ordering api, orders eshop moves on › ordering - put /api/orders/ship ships a paid order tests/api/ordering.api.spec.ts ord-write-ship" data-category="passed" hidden><td><details><summary>Ordering API, orders eShop moves on › Ordering - PUT /api/orders/ship ships a Paid order</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-a766605b: 1 × test-item-100ef184, 2 × test-item-9a73cbba</li><li>Wait for order 6 to be Paid</li></ol><div class="small">tests/api/ordering.api.spec.ts:332 · <a href="../allure/#e9dba529466ba69a9bdd32b7a0f41161" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-WRITE-SHIP</td>
+<td class="num">2m 26s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="167" data-text="ordering api, invalid orders › ordering - post /api/orders with no items returns 400 and creates no order tests/api/ordering.api.spec.ts ord-val-create-no-items" data-category="known-bug" hidden><td><details><summary>Ordering API, invalid orders › Ordering - POST /api/orders with no items returns 400 and creates no order</summary><div class="evidence"><pre>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 400
+Received: 200</pre><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-573ec901</li><li>Known bug issue-2026-12-02-05007: POST /api/orders answers 200 to an invalid order it refuses</li></ol><div class="small">tests/api/ordering.api.spec.ts:477 · <a href="../allure/#f32949b24bbba953220cf00e2ef14bfe" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-VAL-CREATE-NO-ITEMS</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="190" data-text="ordering api, invalid orders › ordering - post /api/orders with an empty street returns 400 and creates no order tests/api/ordering.api.spec.ts ord-val-create-address-required" data-category="known-bug" hidden><td><details><summary>Ordering API, invalid orders › Ordering - POST /api/orders with an empty street returns 400 and creates no order</summary><div class="evidence"><pre>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 400
+Received: 200</pre><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-9c51bd85</li><li>Known bug issue-2026-12-02-05007: POST /api/orders answers 200 to an invalid order it refuses</li></ol><div class="small">tests/api/ordering.api.spec.ts:488 · <a href="../allure/#8e7008c937b719c41096e3e76a63b346" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-VAL-CREATE-ADDRESS-REQUIRED</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="144" data-text="ordering api, invalid orders › ordering - post /api/orders with an empty city returns 400 and creates no order tests/api/ordering.api.spec.ts ord-val-create-address-required" data-category="known-bug" hidden><td><details><summary>Ordering API, invalid orders › Ordering - POST /api/orders with an empty city returns 400 and creates no order</summary><div class="evidence"><pre>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 400
+Received: 200</pre><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-24246ede</li><li>Known bug issue-2026-12-02-05007: POST /api/orders answers 200 to an invalid order it refuses</li></ol><div class="small">tests/api/ordering.api.spec.ts:488 · <a href="../allure/#61a757164e0beacd1cc83c8eb2b5ef3b" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-VAL-CREATE-ADDRESS-REQUIRED</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="203" data-text="ordering api, invalid orders › ordering - post /api/orders with an empty state returns 400 and creates no order tests/api/ordering.api.spec.ts ord-val-create-address-required" data-category="known-bug" hidden><td><details><summary>Ordering API, invalid orders › Ordering - POST /api/orders with an empty state returns 400 and creates no order</summary><div class="evidence"><pre>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 400
+Received: 200</pre><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-d33a6f9f</li><li>Known bug issue-2026-12-02-05007: POST /api/orders answers 200 to an invalid order it refuses</li></ol><div class="small">tests/api/ordering.api.spec.ts:488 · <a href="../allure/#50e80fab5e5819419512627f79439655" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-VAL-CREATE-ADDRESS-REQUIRED</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="169" data-text="ordering api, invalid orders › ordering - post /api/orders with an empty country returns 400 and creates no order tests/api/ordering.api.spec.ts ord-val-create-address-required" data-category="known-bug" hidden><td><details><summary>Ordering API, invalid orders › Ordering - POST /api/orders with an empty country returns 400 and creates no order</summary><div class="evidence"><pre>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 400
+Received: 200</pre><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-db647061</li><li>Known bug issue-2026-12-02-05007: POST /api/orders answers 200 to an invalid order it refuses</li></ol><div class="small">tests/api/ordering.api.spec.ts:488 · <a href="../allure/#177cb65702eb630d5b5343746f899d55" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-VAL-CREATE-ADDRESS-REQUIRED</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="173" data-text="ordering api, invalid orders › ordering - post /api/orders with an empty zip code returns 400 and creates no order tests/api/ordering.api.spec.ts ord-val-create-address-required" data-category="known-bug" hidden><td><details><summary>Ordering API, invalid orders › Ordering - POST /api/orders with an empty zip code returns 400 and creates no order</summary><div class="evidence"><pre>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 400
+Received: 200</pre><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-63b1b407</li><li>Known bug issue-2026-12-02-05007: POST /api/orders answers 200 to an invalid order it refuses</li></ol><div class="small">tests/api/ordering.api.spec.ts:488 · <a href="../allure/#0a1a56387409fdcde76c616478cb1435" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-VAL-CREATE-ADDRESS-REQUIRED</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" edge " data-sources=" business-rule " data-tags=" @ordering " data-time="185" data-text="ordering api, invalid orders › ordering - post /api/orders with an item of 0 units returns 400 and creates no order tests/api/ordering.api.spec.ts ord-val-create-zero-units" data-category="known-bug" hidden><td><details><summary>Ordering API, invalid orders › Ordering - POST /api/orders with an item of 0 units returns 400 and creates no order</summary><div class="evidence"><pre>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 400
+Received: 200</pre><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-93e6c6e8</li><li>Known bug issue-2026-12-02-05007: POST /api/orders answers 200 to an invalid order it refuses</li></ol><div class="small">tests/api/ordering.api.spec.ts:499 · <a href="../allure/#6e5a3f97f92307bff57579c7006b486a" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-VAL-CREATE-ZERO-UNITS</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" edge " data-sources=" business-rule " data-tags=" @ordering " data-time="144" data-text="ordering api, invalid orders › ordering - post /api/orders with an item of -1 units returns 400 and creates no order tests/api/ordering.api.spec.ts ord-val-create-zero-units" data-category="known-bug" hidden><td><details><summary>Ordering API, invalid orders › Ordering - POST /api/orders with an item of -1 units returns 400 and creates no order</summary><div class="evidence"><pre>Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 400
+Received: 200</pre><ol class="small"><li>Get a &#39;orders&#39; access token for test-user-2c9f802c</li><li>Known bug issue-2026-12-02-05007: POST /api/orders answers 200 to an invalid order it refuses</li></ol><div class="small">tests/api/ordering.api.spec.ts:499 · <a href="../allure/#08967addb096616986ed16b3242b851d" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-VAL-CREATE-ZERO-UNITS</td>
+<td class="num">0s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="155844" data-text="ordering api, orders eshop moves on › ordering - put /api/orders/cancel refuses a shipped order, which stays shipped tests/api/ordering.api.spec.ts ord-val-cancel-shipped" data-category="passed" hidden><td><details><summary>Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Shipped order, which stays Shipped</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-f8178cf3: 1 × test-item-722116d2, 2 × test-item-f3817a27</li><li>Wait for order 9 to be Paid</li></ol><div class="small">tests/api/ordering.api.spec.ts:355 · <a href="../allure/#e4377a6f3a2c02f0d59668b4af67ad77" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-VAL-CANCEL-SHIPPED</td>
+<td class="num">2m 36s</td></tr><tr data-modules=" ordering " data-kinds=" error " data-sources=" business-rule " data-tags=" @ordering " data-time="165872" data-text="ordering api, orders eshop moves on › ordering - put /api/orders/cancel refuses a paid order, which stays paid tests/api/ordering.api.spec.ts ord-val-cancel-paid" data-category="passed" hidden><td><details><summary>Ordering API, orders eShop moves on › Ordering - PUT /api/orders/cancel refuses a Paid order, which stays Paid</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-42f73a3a: 1 × test-item-fad30719, 2 × test-item-d1f0a5e7</li><li>Wait for order 10 to be Paid</li></ol><div class="small">tests/api/ordering.api.spec.ts:343 · <a href="../allure/#6a8fb60dc9c22ead500815f08cdd3e6c" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-VAL-CANCEL-PAID</td>
+<td class="num">2m 46s</td></tr><tr data-modules=" ordering " data-kinds=" happy " data-sources=" business-rule " data-tags=" @ordering " data-time="175598" data-text="ordering api, orders eshop moves on › ordering - paying an order lowers each product&#39;s available stock by the units ordered tests/api/ordering.api.spec.ts ord-fx-stock-removed" data-category="passed" hidden><td><details><summary>Ordering API, orders eShop moves on › Ordering - Paying an order lowers each product&#39;s available stock by the units ordered</summary><div class="evidence"><ol class="small"><li>Place an order for test-user-6b1b4af2: 2 × test-item-d7f2fb41</li><li>Wait for order 11 to be Paid</li></ol><div class="small">tests/api/ordering.api.spec.ts:368 · <a href="../allure/#861382906b30284ae613326e8e091b0e" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Passed</td><td class="small">ORD-FX-STOCK-REMOVED</td>
+<td class="num">2m 56s</td></tr><tr data-modules=" ordering " data-kinds=" edge " data-sources=" business-rule " data-tags=" @ordering @catalog @critical " data-time="110572" data-text="ordering api, the last unit › ordering - two orders for the last unit: one is paid, the other cancelled tests/api/ordering.api.spec.ts ord-fx-stock-last-unit" data-category="known-bug" hidden><td><details><summary>Ordering API, the last unit › Ordering - Two orders for the last unit: one is paid, the other cancelled</summary><div class="evidence"><pre>Error: one unit in stock, two orders
+
+expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 1
+
+  Array [
+-   &quot;Cancelled&quot;,
++   &quot;Paid&quot;,
+    &quot;Paid&quot;,
+  ]</pre><ol class="small"><li>Place an order for test-user-b1860c31: 1 × test-item-8d613c4a</li><li>Place an order for test-user-efb1831a: 1 × test-item-8d613c4a</li><li>Known bug issue-2026-12-18-24858: Two orders for the last unit are both paid</li></ol><div class="small">tests/api/ordering.api.spec.ts:420 · <a href="../allure/#85ab50e168c3e209ca06878740f342e2" target="_blank" rel="noopener">Open in Allure</a></div></div></details></td>
+<td>Ordering</td><td>Known bug</td><td class="small">ORD-FX-STOCK-LAST-UNIT</td>
+<td class="num">1m 51s</td></tr></tbody></table></section></main><script>
+(function () {
+  var button = document.getElementById('theme-toggle');
+  var root = document.documentElement;
+  function current() {
+    var chosen = root.getAttribute('data-theme');
+    if (chosen === 'dark' || chosen === 'light') return chosen;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var dark = current() === 'dark';
+    button.textContent = dark ? '☀ Light mode' : '☾ Dark mode';
+    button.setAttribute('aria-pressed', String(dark));
+  }
+  button.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('report-theme', next); } catch (e) {}
+    label();
+  });
+  label();
+})();
+(function () {
+  var body = document.querySelector('tbody[data-tests]');
+  if (!body) return;
+  var rows = Array.prototype.slice.call(body.querySelectorAll('tr[data-category]'));
+  var search = document.querySelector('[data-search]');
+  var lists = Array.prototype.slice.call(document.querySelectorAll('select[data-list]'));
+  var count = document.querySelector('[data-count]');
+  var tagBoxes = Array.prototype.slice.call(document.querySelectorAll('input[data-tag]'));
+  var tagLabel = document.querySelector('[data-multi-label]');
+  function tickedTags() { return tagBoxes.filter(function (box) { return box.checked; }).map(function (box) { return box.value; }); }
+  function labelTags() {
+    var ticked = tickedTags();
+    if (tagLabel) tagLabel.textContent = ticked.length === 0 ? 'All tags' : ticked.length === 1 ? ticked[0] : ticked.length + ' tags';
+  }
+  var pressed = document.querySelector('[data-filter][aria-pressed="true"]');
+  var category = pressed ? pressed.getAttribute('data-filter') : 'all';
+  // What Reset goes back to: the category the page opened on and the rows' first order.
+  var startCategory = category;
+  var startOrder = rows.slice();
+  function setCategory(id) {
+    category = id;
+    document.querySelectorAll('[data-filter]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-filter') === id)); });
+  }
+  function clearFilters() {
+    search.value = '';
+    lists.forEach(function (list) { list.value = ''; });
+    tagBoxes.forEach(function (box) { box.checked = false; });
+    labelTags();
+  }
+  function apply() {
+    var words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = 0;
+    var ticked = tickedTags();
+    rows.forEach(function (row) {
+      var text = row.getAttribute('data-text');
+      row.hidden = !((category === 'all' || row.getAttribute('data-category') === category)
+        && lists.every(function (list) {
+          return !list.value || row.getAttribute('data-' + list.getAttribute('data-list')).indexOf(' ' + list.value + ' ') !== -1;
+        })
+        && (ticked.length === 0 || ticked.some(function (tag) { return row.getAttribute('data-tags').indexOf(' ' + tag + ' ') !== -1; }))
+        && words.every(function (word) { return text.indexOf(word) !== -1; }));
+      if (!row.hidden) shown += 1;
+    });
+    count.textContent = 'Showing ' + shown + ' of ' + rows.length;
+  }
+  document.querySelectorAll('[data-filter]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      setCategory(button.getAttribute('data-filter'));
+      apply();
+    });
+  });
+  search.addEventListener('input', apply);
+  lists.forEach(function (list) { list.addEventListener('change', apply); });
+  tagBoxes.forEach(function (box) { box.addEventListener('change', function () { labelTags(); apply(); }); });
+  // The Tags list closes on a click outside it.
+  var multi = document.querySelector('details[data-multi]');
+  if (multi) document.addEventListener('click', function (event) { if (multi.open && !multi.contains(event.target)) multi.open = false; });
+  var reset = document.querySelector('[data-reset]');
+  if (reset) reset.addEventListener('click', function () {
+    setCategory(startCategory);
+    clearFilters();
+    document.querySelectorAll('th[aria-sort]').forEach(function (h) { h.setAttribute('aria-sort', 'none'); });
+    rows = startOrder.slice();
+    rows.forEach(function (row) { body.appendChild(row); });
+    apply();
+  });
+  // A button elsewhere on the page that shows every test with one tag, whatever its result.
+  document.querySelectorAll('[data-show-tag]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var tag = button.getAttribute('data-show-tag');
+      var box = tagBoxes.filter(function (b) { return b.value === tag; })[0];
+      if (!box) return;
+      setCategory('all');
+      clearFilters();
+      box.checked = true;
+      labelTags();
+      apply();
+      var section = document.getElementById('tests');
+      if (section) section.scrollIntoView();
+    });
+  });
+  function key(row, by) {
+    if (by === 'time') return Number(row.getAttribute('data-time'));
+    var cell = by === 'title' ? row.querySelector('summary') : row.cells[by === 'module' ? 1 : 2];
+    return cell ? cell.textContent.toLowerCase() : '';
+  }
+  document.querySelectorAll('[data-sort]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var th = button.parentNode;
+      var by = button.getAttribute('data-sort');
+      var direction = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+      document.querySelectorAll('th[aria-sort]').forEach(function (h) { h.setAttribute('aria-sort', 'none'); });
+      th.setAttribute('aria-sort', direction);
+      var sign = direction === 'ascending' ? 1 : -1;
+      rows.sort(function (a, b) {
+        var x = key(a, by), y = key(b, by);
+        return sign * (x < y ? -1 : x > y ? 1 : 0);
+      });
+      rows.forEach(function (row) { body.appendChild(row); });
+    });
+  });
+})();</script></body></html>
