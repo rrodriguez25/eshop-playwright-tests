@@ -116,23 +116,33 @@ force-push is `--force-with-lease` to the fork's `seeded-faults`.
 
 On the suite PR's branch `fix/<bug id>`:
 
-1. **Move the pins** (`docs/seeded-faults.md`, "When ESHOP_REF moves"):
+1. **Catch up with the suite's `main`** when it moved since sitting 1 (another pull request
+   merged): `git merge origin/main` into `fix/<bug id>` and push. A merge, never a rebase: the
+   branch is already pushed, and a rebase would need a force-push. A conflict in `data/bugs.json`
+   keeps both sides' entries.
+2. **Move the pins** (`docs/seeded-faults.md`, "When ESHOP_REF moves"):
    - `ESHOP_REF` to the fork's merge commit (the fork's `main` after `git fetch`).
+   - **The fork clone must be clean before the rebase:** `git status --short` lists nothing. Running
+     or building eShop since sitting 1 rewrites the OpenAPI JSON (sitting 1, step 7): restore those
+     files. Anything else uncommitted is the person's: stop and ask.
    - Rebase `seeded-faults` onto it in the fork clone, then
      `git push --force-with-lease=seeded-faults:<old head> origin <new head>:refs/heads/seeded-faults`.
      **A rebase conflict stops the session:** it means the fix touches a file a seeded fault
      changes, and the person decides how the fault should look now.
    - `ESHOP_SEEDED_REF` to the rebased head.
    - `pnpm eshop:pins` passes.
-2. **Record:** `pnpm bugs:fix <id> --by issue-fixer --fix <fork PR url>`. Review the diff of
+   - **Bring the clone's `main` up to the fix:** `git switch main`, then
+     `git merge --ff-only origin/main`, so the person's eShop runs the merged fix. If it can't
+     fast-forward, `main` has the person's own commits: leave it and say so.
+3. **Record:** `pnpm bugs:fix <id> --by issue-fixer --fix <fork PR url>`. Review the diff of
    `data/bugs.json`: status, `fixedOn`, `fixedBy` and `fix`, nothing else.
-3. **Push, and check the Scoped tests run** passes again against the merged commit.
-4. **Run a seeded Regression on the branch** (`docs/seeded-faults.md`, "When ESHOP_REF moves",
+4. **Push, and check the Scoped tests run** passes again against the merged commit.
+5. **Run a seeded Regression on the branch** (`docs/seeded-faults.md`, "When ESHOP_REF moves",
    step 4): `gh workflow run regression.yml --ref fix/<bug id> -f seed_faults=true`. Its failures
    must be exactly the tests `data/seeded-faults.json` lists, no more and no fewer: the rebase and
    the unwrap can change which tests catch a fault. Any difference stops the session: say which
    tests and which fault, and let the person decide whether the key or the fault changes.
-5. **Update the PR body** with the seeded rebase, from and to, and the seeded run's link; mark it
+6. **Update the PR body** with the seeded rebase, from and to, and the seeded run's link; mark it
    ready and hand it to the person to merge.
 
 ## Stop and say so
@@ -143,6 +153,7 @@ On the suite PR's branch `fix/<bug id>`:
 - The suite's test looks wrong: the bug is in the test, not eShop. Don't weaken it to pass.
 - The fix needs more than the bug's cause (a design change, another bug fixed first).
 - A seeded rebase conflicts.
+- The fork clone has uncommitted changes other than the rebuilt OpenAPI JSON.
 - The seeded Regression fails tests the key doesn't list, or passes tests it does.
 
 ## Never
