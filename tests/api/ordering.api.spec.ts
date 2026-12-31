@@ -288,10 +288,7 @@ test.describe("Ordering API, another buyer's order", { tag: '@ordering' }, () =>
 
     const status = await orderingApi.as(other).getOrderStatus(placed.orderNumber);
 
-    // GET /api/orders/{orderId} returns any user's order to any logged-in user
-    await knownBug('issue-2026-12-03-23858', async () => {
-      expect([403, 404], 'forbidden, or hidden as not found').toContain(status);
-    });
+    expect([403, 404], 'forbidden, or hidden as not found').toContain(status);
   });
 
   test("Ordering - PUT /api/orders/cancel by another buyer leaves the order Submitted", claims('ORD-AUTHZ-CANCEL-OWN', 'api'), async ({ orderingApi, testData }) => {
